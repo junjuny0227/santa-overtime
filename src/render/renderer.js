@@ -338,7 +338,6 @@ export function drawScene(frame, game, fxm, state) {
     }
     // after the houses, under the gifts and hazards so nothing the player must see is hidden
     if (windy && w.gustWarn) drawChevron(p, w, v.t);
-    if (windy) for (const cw of w.crowWarn) drawCrowWarn(p, w, cw, v.t);
     for (const g of w.gifts) {
       let i = state.giftColor.get(g);
       if (i === undefined) state.giftColor.set(g, (i = state.nextGift++ % GIFTS.length));
@@ -349,6 +348,8 @@ export function drawScene(frame, game, fxm, state) {
       p.sprite(COCOA, PALS.cocoa, Math.round(c.x), Math.round(c.y));
     }
     for (const c of w.crows) drawCrow(p, c, v.t);
+    // over the crows, so the lead bird slides out from behind it
+    if (windy) for (const cw of w.crowWarn) drawCrowWarn(p, w, cw, v.t);
   }
 
   if (v.sleighY !== null) drawSleigh(p, v, state);
