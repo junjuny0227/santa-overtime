@@ -96,3 +96,22 @@ test("paused: no change and no events", () => {
   stepGame(g, DT, {});
   assert.ok(g.timer > timer);
 });
+
+test("startGame from result fully resets the run", () => {
+  const g = createGame(1225);
+  startGame(g);
+  const oldWorld = g.world;
+  g.mode = "result";
+  g.stageIndex = 2;
+  g.cleared = true;
+  g.score.score = 999;
+  g.score.hearts = 0;
+  startGame(g);
+  assert.equal(g.mode, "countdown");
+  assert.equal(g.stageIndex, 0);
+  assert.equal(g.cleared, false);
+  assert.equal(g.score.score, 0);
+  assert.equal(g.score.hearts > 0, true);
+  assert.notEqual(g.world, oldWorld);
+  assert.equal(g.world.score, g.score);
+});

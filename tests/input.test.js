@@ -58,3 +58,25 @@ test("dispose removes listeners", () => {
   t.dispatchEvent(key("keydown", "Space"));
   assert.equal(input.consumePressed("drop"), false);
 });
+
+test("reset clears held and pressed state", () => {
+  const t = new EventTarget();
+  const input = createInput(t);
+  t.dispatchEvent(key("keydown", "ArrowUp"));
+  t.dispatchEvent(key("keydown", "Space"));
+  input.reset();
+  assert.equal(input.isDown("up"), false);
+  assert.equal(input.consumePressed("drop"), false);
+});
+
+test("keys pressed with ctrl or meta are ignored and not prevented", () => {
+  const t = new EventTarget();
+  const input = createInput(t);
+  let prevented = 0;
+  for (const mod of ["ctrlKey", "metaKey"]) {
+    const e = Object.assign(new Event("keydown"), { code: "KeyP", repeat: false, [mod]: true, preventDefault() { prevented++; } });
+    t.dispatchEvent(e);
+  }
+  assert.equal(input.consumePressed("pause"), false);
+  assert.equal(prevented, 0);
+});

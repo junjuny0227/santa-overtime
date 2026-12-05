@@ -31,8 +31,77 @@ body {
 }
 
 #overlay {
+  --s: 1;
+  --ink: #fff3b8;
+  --panel: #0a1a16;
+  --edge: #e8a828;
+  --red: #d0302e;
+  --red-dark: #5a1020;
+  --green: #48a650;
   position: absolute;
   inset: 0 auto auto 0;
   width: 320px;
   height: 180px;
+  line-height: 1.4;
+  color: var(--ink);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#overlay [hidden] { display: none !important; }
+
+#overlay .screen { position: absolute; text-align: center; }
+
+#overlay p, #overlay h1, #overlay h2 { margin: 0; }
+
+#overlay .panel {
+  pointer-events: auto;
+  box-sizing: border-box;
+  padding: calc(var(--s) * 4px) calc(var(--s) * 6px);
+  background: var(--panel);
+  border: calc(var(--s) * 1px) solid var(--edge);
+  box-shadow: calc(var(--s) * 2px) calc(var(--s) * 2px) 0 rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--s) * 3px);
+  max-width: calc(var(--s) * 280px);
+}
+
+#overlay h1 { font-size: calc(var(--s) * 11px); color: #ff9a7e; text-shadow: calc(var(--s) * 0.5px) calc(var(--s) * 0.5px) 0 var(--red-dark); }
+#overlay h2 { font-size: calc(var(--s) * 8.25px); }
+#overlay .lead { font-size: calc(var(--s) * 5.5px); }
+#overlay .keys { font-size: calc(var(--s) * 4px); color: #a8bedc; }
+#overlay .best { font-size: calc(var(--s) * 4.5px); color: #ffd85a; }
+#overlay .rank { font-size: calc(var(--s) * 11px); color: #ffd85a; }
+#overlay .newbest { font-size: calc(var(--s) * 5.5px); color: #8cd270; }
+
+#overlay .buttons { display: flex; gap: calc(var(--s) * 3px); flex-wrap: wrap; justify-content: center; }
+
+#overlay .btn {
+  font: inherit;
+  font-size: calc(var(--s) * 5.5px);
+  color: var(--ink);
+  background: #123426;
+  border: calc(var(--s) * 1px) solid var(--green);
+  box-shadow: 0 calc(var(--s) * 1px) 0 #0a1a16;
+  padding: calc(var(--s) * 2px) calc(var(--s) * 5px);
+  cursor: pointer;
+}
+#overlay .btn.primary { background: var(--red); border-color: #ff9a7e; box-shadow: 0 calc(var(--s) * 1px) 0 var(--red-dark); }
+#overlay .btn:hover { filter: brightness(1.2); }
+#overlay .btn:active { transform: translateY(calc(var(--s) * 1px)); box-shadow: none; }
+#overlay .btn:focus-visible { outline: calc(var(--s) * 1px) solid #fff; outline-offset: calc(var(--s) * 1px); }
+
+#overlay .banner {
+  top: calc(var(--s) * 28px);
+  font-size: calc(var(--s) * 8.25px);
+  color: #ffd85a;
+  text-shadow: calc(var(--s) * 0.5px) calc(var(--s) * 0.5px) 0 #000;
+  background: rgba(10, 26, 22, 0.8);
+  border-top: calc(var(--s) * 1px) solid var(--edge);
+  border-bottom: calc(var(--s) * 1px) solid var(--edge);
+  padding: calc(var(--s) * 2px) calc(var(--s) * 8px);
 }

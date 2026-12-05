@@ -5,6 +5,9 @@ import { createInput } from "./input.js";
 import { createGame, startGame, setPaused, stepGame } from "./game/state.js";
 import { createFxManager } from "./render/fx.js";
 import { createRenderer, viewOf } from "./render/renderer.js";
+import { createOverlay } from "./ui/overlay.js";
+import { STAGES } from "./game/stages.js";
+import { rankFor } from "./game/rank.js";
 
 document.title = TITLE;
 
@@ -18,6 +21,7 @@ function resize() {
   canvas.style.height = `${h}px`;
   overlay.style.width = `${w}px`;
   overlay.style.height = `${h}px`;
+  overlay.style.setProperty("--s", String(k));
 }
 window.addEventListener("resize", resize);
 resize();
@@ -27,18 +31,47 @@ const input = createInput(window);
 const fxm = createFxManager();
 const renderer = createRenderer(canvas);
 
+// Task 9 fills in best score, card saving and clipboard
+const ui = createOverlay(overlay, {
+  onStart: begin,
+  onRetry: begin,
+  onSaveCard() {},
+  onCopy() {},
+});
+ui.showTitle(0);
+
+function begin() {
+  if (game.mode !== "title" && game.mode !== "result") return;
+  onEvents(startGame(game));
+}
+
+function onEvents(events) {
+  const shake = fxm.handle(events, game);
+  if (shake) renderer.shake(shake);
+  for (const e of events) {
+    if (e.type !== "mode") continue;
+    if (e.mode === "countdown") {
+      ui.hideAll();
+      ui.showStageBanner(STAGES[e.stageIndex]);
+    } else if (e.mode === "result") {
+      const { score, delivered, maxStreak } = game.score;
+      ui.showResult({ cleared: game.cleared, score, delivered, maxStreak, rank: rankFor(score), best: 0, isNewBest: false });
+    }
+  }
+}
+
 function step(dt) {
   if (input.consumePressed("pause") && game.mode !== "title" && game.mode !== "result") setPaused(game, !game.paused);
   const actions = { up: input.isDown("up"), down: input.isDown("down"), drop: input.consumePressed("drop") };
   if (game.paused) return;
-  const shake = fxm.handle(stepGame(game, dt, actions), game);
-  if (shake) renderer.shake(shake);
+  onEvents(stepGame(game, dt, actions));
   fxm.update(dt);
 }
 
 const loop = createLoop({
   step,
   render() {
+    ui.showPause(game.paused && game.mode !== "title" && game.mode !== "result");
     fxm.setBackground(viewOf(game).stage.bg);
     renderer.draw(game, fxm);
   },
@@ -47,14 +80,16 @@ const loop = createLoop({
 // a hidden tab or a lost focus pauses a run
 function autoPause() {
   if (game.mode !== "title" && game.mode !== "result") setPaused(game, true);
+  input.reset();
 }
 window.addEventListener("blur", autoPause);
 document.addEventListener("visibilitychange", () => document.hidden && autoPause());
 
-// temporary until the title screen (Task 8): Enter starts a run
+// Space or Enter starts a run from the title screen
 window.addEventListener("keydown", (e) => {
-  if (e.code !== "Enter" || e.repeat || (game.mode !== "title" && game.mode !== "result")) return;
-  fxm.handle(startGame(game), game);
+  if ((e.code !== "Space" && e.code !== "Enter") || e.repeat || e.ctrlKey || e.metaKey || game.mode !== "title") return;
+  e.preventDefault();
+  begin();
 });
 
 if (new URLSearchParams(location.search).has("debug")) {

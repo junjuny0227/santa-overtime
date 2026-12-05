@@ -18,6 +18,7 @@ export function createInput(target) {
   const pressed = new Set();
 
   function onKeyDown(e) {
+    if (e.ctrlKey || e.metaKey) return; // keep browser shortcuts working
     const action = keyToAction(e.code);
     if (!action) return;
     e.preventDefault();
@@ -38,6 +39,11 @@ export function createInput(target) {
   return {
     isDown: (a) => down.has(a),
     consumePressed: (a) => pressed.delete(a),
+    /** Forget held and pending keys (e.g. when the window loses focus). */
+    reset() {
+      down.clear();
+      pressed.clear();
+    },
     dispose() {
       target.removeEventListener("keydown", onKeyDown);
       target.removeEventListener("keyup", onKeyUp);
