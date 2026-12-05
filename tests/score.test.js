@@ -11,6 +11,10 @@ import {
   onMiss,
   onHit,
   onCocoa,
+  HEIGHT_BONUS,
+  HEIGHT_MID,
+  HEIGHT_HIGH,
+  heightTier,
 } from "../src/game/score.js";
 
 test("constants match the spec", () => {
@@ -91,4 +95,32 @@ test("cocoa adds one heart below the max", () => {
   const s = newScore();
   s.hearts = 1;
   assert.equal(onCocoa(s), 2);
+});
+
+test("height tiers: low under HEIGHT_MID px of fall, mid from it, high from HEIGHT_HIGH", () => {
+  assert.deepEqual(HEIGHT_BONUS, [1, 1.2, 1.5]);
+  assert.equal(HEIGHT_MID, 20);
+  assert.equal(HEIGHT_HIGH, 52);
+  const cases = [[-6, 0], [0, 0], [19.99, 0], [20, 1], [20.01, 1], [51.99, 1], [52, 2], [82, 2]];
+  for (const [fall, tier] of cases) assert.equal(heightTier(fall), tier, `fall ${fall}`);
+});
+
+test("points = base x lit x combo x height, for every lit/height mix at x1 and at the cap", () => {
+  // [lit][height] at streak 0 (x1) and streak 12 (x5)
+  const x1 = { false: [100, 120, 150], true: [150, 180, 225] };
+  const x5 = { false: [500, 600, 750], true: [750, 900, 1125] };
+  for (const lit of [false, true]) {
+    for (const height of [0, 1, 2]) {
+      for (const [streak, table] of [[0, x1], [12, x5]]) {
+        const s = newScore();
+        s.streak = streak;
+        assert.equal(onDeliver(s, { lit, height }), table[lit][height], `lit ${lit} height ${height} streak ${streak}`);
+        assert.equal(s.score, table[lit][height]);
+      }
+    }
+  }
+});
+
+test("a delivery without a height scores as low", () => {
+  assert.equal(onDeliver(newScore(), { lit: false }), 100);
 });

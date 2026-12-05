@@ -1,5 +1,5 @@
 import { GROUND_Y, VIEW_W } from "../config.js";
-import { onDeliver, onMiss, onHit, onCocoa, multiplier } from "./score.js";
+import { onDeliver, onMiss, onHit, onCocoa, multiplier, heightTier } from "./score.js";
 import { bodyRect, chimneyRect } from "./houses.js";
 import { overlaps } from "./collide.js";
 
@@ -111,7 +111,7 @@ export function stepWorld(w, dt, actions) {
 
   // drop
   if (actions.drop && w.cooldown <= 0) {
-    w.gifts.push({ x: SLEIGH.x + 12, y: w.sleigh.y + 12, vy: 0 });
+    w.gifts.push({ x: SLEIGH.x + 12, y: w.sleigh.y + 12, vy: 0, y0: w.sleigh.y + 12 }); // y0: where it was dropped
     w.cooldown = GIFT_COOLDOWN;
     events.push({ type: "drop" });
   }
@@ -146,8 +146,10 @@ export function stepWorld(w, dt, actions) {
       const chimney = chimneyRect(house, sx);
       if (overlaps(rect, chimney)) {
         const mult = multiplier(score.streak);
-        const points = onDeliver(score, { lit: house.lit });
-        events.push({ type: "deliver", ...center(chimney), lit: house.lit, points, mult });
+        // the fall: from the gift's bottom where it was dropped to the chimney opening it entered
+        const height = heightTier(chimney.y - (g.y0 + GIFT_SIZE));
+        const points = onDeliver(score, { lit: house.lit, height });
+        events.push({ type: "deliver", ...center(chimney), lit: house.lit, points, mult, height });
         return false;
       }
     }

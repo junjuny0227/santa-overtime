@@ -8,6 +8,7 @@ import { VIEW_W, COURSE_SEED } from "../src/config.js";
 import { STEP_DT } from "../src/loop.js";
 import { crowGroups } from "./crow-groups.js";
 import { overlaps } from "../src/game/collide.js";
+import { chimneyRect } from "../src/game/houses.js";
 import { SLEIGH, GIFT_COOLDOWN, GUST_PUSH, GUST_WARN, CROW, CROW_WARN, INVULN, PAIR_GAP, laneRange, aimFlock, createWorld, stepWorld, screenX } from "../src/game/world.js";
 
 const DT = 1 / 60;
@@ -74,10 +75,10 @@ test("a delivery reports the combo multiplier it scored with", () => {
   stepWorld(w, DT, { ...NONE, drop: true });
   const [d] = run(w, 2).filter((e) => e.type === "deliver");
   assert.equal(d.mult, 3);
-  assert.equal(d.points, 300);
+  assert.equal(d.points, 450); // 100 x combo 3 x high drop 1.5
 });
 
-test("a gift landing in a chimney delivers 100 points", () => {
+test("a gift landing in a chimney from the top delivers 150 points (100 x high drop 1.5)", () => {
   // Free fall from y=28 (sleigh y 16): gift bottom reaches chimney top (116) at d = 82.
   const { w, score } = make();
   w.sleigh.y = SLEIGH.minY;
@@ -90,11 +91,57 @@ test("a gift landing in a chimney delivers 100 points", () => {
   const events = run(w, 2);
   const delivers = events.filter((e) => e.type === "deliver");
   assert.equal(delivers.length, 1);
-  assert.equal(delivers[0].points, 100);
+  assert.equal(delivers[0].points, 150);
   assert.equal(delivers[0].lit, false);
   assert.equal(events.filter((e) => e.type === "miss").length, 0);
   assert.equal(score.delivered, 1);
   assert.equal(w.gifts.length, 0);
+});
+
+// Drop one gift from sleigh height y into a lone house of `kind`, placed so the gift meets the chimney's middle.
+// `during` is held while the gift falls. Returns the deliver event (or undefined) and the score.
+function dropInto(kind, y, { lit = false, during = NONE } = {}) {
+  const { w, score } = make(emptyCourse(), HUGE);
+  w.sleigh.y = y;
+  const top = chimneyRect({ kind }, 0).y, fall = top - (y + 12 + 6);
+  const T = Math.sqrt((2 * Math.max(0, fall)) / 220);
+  w.course.houses.push({ x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 4 - HOUSE_KINDS[kind].cx, kind, lit });
+  stepWorld(w, DT, { ...NONE, drop: true });
+  const [d] = run(w, 2, during).filter((e) => e.type === "deliver");
+  return { d, score, fall };
+}
+
+test("a delivery carries its height tier: high from the top, mid from halfway, low just over the roof", () => {
+  // house kind 0: chimney opening at y 116
+  const high = dropInto(0, SLEIGH.minY), mid = dropInto(0, 60), low = dropInto(0, 90);
+  assert.deepEqual([high.fall, mid.fall, low.fall], [82, 38, 8]);
+  assert.deepEqual([high.d.height, mid.d.height, low.d.height], [2, 1, 0]);
+  assert.deepEqual([high.d.points, mid.d.points, low.d.points], [150, 120, 100]);
+  assert.equal(high.score.score, 150);
+});
+
+test("the height bonus multiplies the lit bonus", () => {
+  const { d } = dropInto(0, SLEIGH.minY, { lit: true });
+  assert.equal(d.height, 2);
+  assert.equal(d.points, 225);
+});
+
+test("the tier comes from the fall to the chimney opening, not the sleigh's height", () => {
+  // from sleigh y 40 a gift falls 58 px into a low house (kind 0) but only 46 px into the tall one (kind 2)
+  assert.equal(dropInto(0, 40).d.height, 2);
+  assert.equal(dropInto(2, 40).d.height, 1);
+});
+
+test("the tier edges hold in the world: a 52 px fall is high, 51.75 px is mid", () => {
+  const edge = dropInto(0, 46), under = dropInto(0, 46.25);
+  assert.deepEqual([edge.fall, under.fall], [52, 51.75]);
+  assert.equal(edge.d.height, 2);
+  assert.equal(under.d.height, 1);
+});
+
+test("the gift keeps the height it was dropped from while the sleigh moves on", () => {
+  const { d } = dropInto(0, SLEIGH.minY, { during: { ...NONE, down: true } });
+  assert.equal(d.height, 2);
 });
 
 test("a drop over empty ground misses and resets the streak", () => {

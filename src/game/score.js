@@ -3,6 +3,12 @@ export const LIT_BONUS = 1.5;
 export const MAX_MULT = 5;
 export const MAX_HEARTS = 3;
 export const COMBO_STEP = 3;
+// Height bonus by how far a gift fell, in px, from its drop to the chimney opening it entered: low, mid, high.
+// The longest falls are 82/76/70 px over the three house kinds (sleigh at minY). Mid starts once the sleigh's bottom
+// is a sleigh-height (about 18 px) clear of the chimney; high is roughly the top third of the range (a 0.69 s fall).
+export const HEIGHT_BONUS = [1, 1.2, 1.5];
+export const HEIGHT_MID = 20;
+export const HEIGHT_HIGH = 52;
 
 export function newScore() {
   return { score: 0, streak: 0, maxStreak: 0, delivered: 0, hearts: MAX_HEARTS };
@@ -12,9 +18,14 @@ export function multiplier(streak) {
   return Math.min(MAX_MULT, 1 + Math.floor(streak / COMBO_STEP));
 }
 
-/** Points use the streak before this delivery is counted. */
-export function onDeliver(s, { lit }) {
-  const points = Math.round(BASE_POINTS * (lit ? LIT_BONUS : 1) * multiplier(s.streak));
+/** Height tier (an index into HEIGHT_BONUS) of a gift that fell `fall` px into a chimney. */
+export function heightTier(fall) {
+  return fall >= HEIGHT_HIGH ? 2 : fall >= HEIGHT_MID ? 1 : 0;
+}
+
+/** Points use the streak before this delivery is counted. `height` is the heightTier. */
+export function onDeliver(s, { lit, height = 0 }) {
+  const points = Math.round(BASE_POINTS * (lit ? LIT_BONUS : 1) * multiplier(s.streak) * HEIGHT_BONUS[height]);
   s.streak++;
   s.maxStreak = Math.max(s.maxStreak, s.streak);
   s.delivered++;
