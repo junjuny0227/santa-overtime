@@ -6,8 +6,8 @@ import { createView } from "../render/renderer.js";
 
 const W = 1200, H = 630, K = 4;
 const FONT = "Galmuri11";
-// the 300x157 window of the 320x180 view that becomes the card background (the ground stays in)
-const CROP = { x: 10, y: 23, w: W / K, h: Math.ceil(H / K) };
+// rows 22..179 (158 rows x4 = 632) of the 320x180 view, cropped to 630 by the canvas; the ground stays in
+const CROP = { x: 10, y: 22, w: W / K, h: Math.ceil(H / K) };
 const SCENE_SECONDS = 9;
 
 export function shareText({ delivered, maxStreak, score, rank }) {
@@ -50,6 +50,8 @@ export async function renderCard(summary) {
   src.width = VIEW_W;
   src.height = VIEW_H;
   src.getContext("2d").putImageData(new ImageData(sceneBytes(), VIEW_W, VIEW_H), 0, 0);
+  ctx.fillStyle = "#0b0a14";
+  ctx.fillRect(0, 0, W, H);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(src, CROP.x, CROP.y, CROP.w, CROP.h, 0, 0, CROP.w * K, CROP.h * K);
 

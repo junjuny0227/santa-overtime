@@ -47,8 +47,15 @@ let lastSummary = null;
 const ui = createOverlay(overlay, {
   onStart: begin,
   onRetry: begin,
-  async onSaveCard() {
-    if (lastSummary) downloadCard(await renderCard(lastSummary), "santa-overtime.png");
+  async onSaveCard(btn) {
+    if (!lastSummary) return;
+    try {
+      downloadCard(await renderCard(lastSummary), "santa-overtime.png");
+    } catch {
+      const label = (btn.dataset.label ??= btn.textContent);
+      btn.textContent = "저장 실패";
+      setTimeout(() => (btn.textContent = label), 1500);
+    }
   },
   async onCopy(btn) {
     if (!lastSummary) return;
