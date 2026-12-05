@@ -26,7 +26,12 @@ http://localhost:8080 을 열어주세요.
 npm test
 ```
 
-폰트는 게임에 쓰이는 글자만 남긴 서브셋이에요. 문구를 바꾸면 `.superpowers/sdd/2026-12-05-santa-overtime/font-charset.mjs`의 안내대로 다시 만들어 주세요.
+폰트는 게임에 쓰이는 글자만 남긴 서브셋이에요. 문구를 바꾸면 원본 폰트(`git show 5b5c425:assets/fonts/Galmuri11.woff2 > Galmuri11-full.woff2`)로 다시 만들어 주세요. `pyftsubset`은 저장소 밖의 임시 venv에 `pip install fonttools brotli`로 설치해요.
+
+```
+node tools/font-charset.mjs > chars.txt
+pyftsubset Galmuri11-full.woff2 --text-file=chars.txt --flavor=woff2 --output-file=assets/fonts/Galmuri11.woff2
+```
 
 ## 크레딧 / 라이선스
 
