@@ -18,10 +18,13 @@ export function startsRun(e, mode) {
   return false;
 }
 
-/** Does this keydown close (or continue from) the how-to screen? Space never does: it is the drop key. */
+/**
+ * Does this keydown close (or continue from) the how-to screen? Space never does: it is the drop key.
+ * A focused button handles its own Enter (the close button, or the mute button); Esc always closes.
+ */
 export function howtoKey(e) {
   if (e.repeat || e.ctrlKey || e.metaKey) return false;
-  return e.code === "Enter" || e.code === "Escape";
+  return e.code === "Escape" || (e.code === "Enter" && !e.target?.closest?.("button"));
 }
 
 /** H on the title opens the how-to screen. */
@@ -64,7 +67,8 @@ export function createOverlay(root, handlers) {
   const title = el("section", "screen panel title");
   const startBtn = button("출근하기", onStart, "primary");
   const titleButtons = el("div", "buttons");
-  titleButtons.append(startBtn, button("게임 방법", onHowto));
+  const howtoBtn = button("게임 방법", onHowto);
+  titleButtons.append(startBtn, howtoBtn);
   const bestLine = el("p", "best");
   title.append(
     el("h1", "", "산타의 야근"),
@@ -154,6 +158,11 @@ export function createOverlay(root, handlers) {
       hideAll();
       howtoClose.textContent = startsRun ? "출근하기" : "닫기";
       howto.hidden = false;
+      howtoClose.focus();
+    },
+    /** Back on the title after the how-to opened from its button: keep the keyboard place. */
+    focusHowtoButton() {
+      howtoBtn.focus();
     },
     showStageBanner(stage) {
       banner.textContent = `STAGE ${stage.id} · ${stage.name}`;

@@ -145,8 +145,12 @@ function startGameApp() {
   function closeHowto() {
     const kind = howtoOpen;
     howtoOpen = null;
+    input.reset(); // a key pressed inside the how-to (Esc is "pause") must not leak into the game
     if (kind === "start") begin();
-    else ui.showTitle(best);
+    else {
+      ui.showTitle(best);
+      ui.focusHowtoButton();
+    }
   }
 
   function begin() {

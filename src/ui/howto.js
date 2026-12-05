@@ -1,4 +1,4 @@
-import { BASE_POINTS, LIT_BONUS, MAX_MULT, COMBO_STEP } from "../game/score.js";
+import { MAX_HEARTS, BASE_POINTS, LIT_BONUS, MAX_MULT, COMBO_STEP } from "../game/score.js";
 import { RANKS } from "../game/rank.js";
 import { STAGES, FINALE_DURATION } from "../game/stages.js";
 
@@ -61,7 +61,7 @@ export function howtoSections() {
       id: "danger",
       title: "위험",
       items: [
-        "하트 3개, 까마귀에 맞으면 -1",
+        `하트 ${MAX_HEARTS}개, 까마귀에 맞으면 -1`,
         "오른쪽 끝에 ! 표시가 뜨면 그 높이로 까마귀가 온다는 신호",
         "썰매 위/아래 화살표는 돌풍이 그 방향으로 민다는 신호",
         "핫초코를 먹으면 하트 +1",

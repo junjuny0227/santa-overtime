@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHowtoSeen, howtoSections, STAGE_TRAITS } from "../src/ui/howto.js";
 import { howtoKey, opensHowto, startsRun } from "../src/ui/overlay.js";
-import { BASE_POINTS, LIT_BONUS, MAX_MULT, COMBO_STEP, multiplier } from "../src/game/score.js";
+import { BASE_POINTS, LIT_BONUS, MAX_MULT, MAX_HEARTS, COMBO_STEP, multiplier } from "../src/game/score.js";
 import { RANKS } from "../src/game/rank.js";
 import { STAGES } from "../src/game/stages.js";
 
@@ -66,6 +66,15 @@ test("Enter and Esc close the how-to; Space and repeats do not", () => {
   assert.equal(howtoKey(key("Space")), false);
   assert.equal(howtoKey(key("Enter", { repeat: true })), false);
   assert.equal(howtoKey(key("Enter", { metaKey: true })), false);
+});
+
+test("Enter on a focused button leaves the click to the button, Esc still closes", () => {
+  assert.equal(howtoKey(key("Enter", { target: onButton })), false);
+  assert.equal(howtoKey(key("Escape", { target: onButton })), true);
+});
+
+test("how-to mentions MAX_HEARTS", () => {
+  assert.match(flat(), new RegExp(`하트 ${MAX_HEARTS}개`));
 });
 
 test("H opens the how-to from the title only", () => {
