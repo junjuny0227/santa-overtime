@@ -5,7 +5,7 @@ import { createInput } from "./input.js";
 import { createGame, startGame, setPaused, stepGame } from "./game/state.js";
 import { createFxManager } from "./render/fx.js";
 import { createRenderer, viewOf } from "./render/renderer.js";
-import { createOverlay, bannerVisible } from "./ui/overlay.js";
+import { createOverlay, bannerVisible, startsRun } from "./ui/overlay.js";
 import { STAGES } from "./game/stages.js";
 import { rankFor } from "./game/rank.js";
 import { loadBest, saveBest } from "./game/best.js";
@@ -155,9 +155,9 @@ function startGameApp() {
   window.addEventListener("blur", autoPause);
   document.addEventListener("visibilitychange", () => document.hidden && autoPause());
 
-  // Space or Enter starts a run from the title screen
+  // Space or Enter starts a run from the title screen; Enter retries from the result screen
   window.addEventListener("keydown", (e) => {
-    if ((e.code !== "Space" && e.code !== "Enter") || e.repeat || e.ctrlKey || e.metaKey || game.mode !== "title") return;
+    if (!startsRun(e, game.mode)) return;
     e.preventDefault();
     begin();
   });

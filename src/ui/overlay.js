@@ -5,6 +5,17 @@ export function bannerVisible(g) {
   return g.mode === "countdown" && g.timer < BANNER_SECONDS && !g.paused;
 }
 
+/**
+ * Does this keydown start a run? On the title, Space or Enter. On the result screen only Enter: Space is the
+ * drop key and would restart by accident, and a focused result button handles its own Enter.
+ */
+export function startsRun(e, mode) {
+  if (e.repeat || e.ctrlKey || e.metaKey) return false;
+  if (mode === "title") return e.code === "Space" || e.code === "Enter";
+  if (mode === "result") return e.code === "Enter" && !e.target?.closest?.("button");
+  return false;
+}
+
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
