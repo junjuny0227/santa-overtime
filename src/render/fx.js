@@ -15,6 +15,8 @@ import { XMAS } from "./palette.js";
 import * as feathers from "./feathers.js";
 import * as bonusPop from "./bonus-pop.js";
 import * as bonusLabel from "./bonus-label.js";
+import { ICE } from "./bonus-label.js";
+import { HEIGHT_BONUS } from "../game/score.js";
 
 export const SHAKE = 0.2;
 const FIREWORK_EVERY = 0.8;
@@ -25,6 +27,8 @@ const BACKGROUNDS = { snow: [snow], blizzard: [blizzard], aurora: [aurora, shoot
 const COLLECT_CY = 30;
 // feathers and the bonus pop are drawn only between the HUD and the ground
 const HUD_BOTTOM = 22;
+// a lit label sits this far above the height label: the big font's 7 rows, both outlines and a 1 px gap
+const LABEL_STACK = 10;
 
 // Draw an effect through a scratch frame and keep only its pixels in rows y0..y1 (screen space); its light,
 // soft already, is kept whole so the clip leaves no hard edge.
@@ -60,6 +64,10 @@ export function createFxManager() {
     shots.push({ fx, layer });
     return fx;
   };
+  const clipped = (mod, o) => {
+    add(mod, o);
+    shots[shots.length - 1].clip = [HUD_BOTTOM, GROUND_Y - 1];
+  };
 
   function firework() {
     if (rng.chance(0.5)) {
@@ -88,13 +96,12 @@ export function createFxManager() {
         switch (e.type) {
           case "deliver":
             add(collectBurst, { x: e.x, y: e.y + COLLECT_CY, palette: XMAS.gold });
+            // like the feathers, the bonuses are kept out of the HUD band; the lit x1.5 stacks above the height label
             if (e.lit) {
-              // like the feathers, kept out of the HUD band
-              for (const mod of [bonusPop, bonusLabel]) {
-                add(mod, { x: e.x, y: e.y });
-                shots[shots.length - 1].clip = [HUD_BOTTOM, GROUND_Y - 1];
-              }
+              clipped(bonusPop, { x: e.x, y: e.y });
+              clipped(bonusLabel, { x: e.x, y: e.y, lift: e.height ? LABEL_STACK : 0 });
             }
+            if (e.height) clipped(bonusLabel, { x: e.x, y: e.y, value: HEIGHT_BONUS[e.height], color: ICE, arrow: true });
             break;
           case "crow-hit":
             add(feathers, { x: e.x, y: e.y });
