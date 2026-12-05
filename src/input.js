@@ -1,0 +1,46 @@
+const KEY_ACTIONS = {
+  ArrowUp: "up",
+  KeyW: "up",
+  ArrowDown: "down",
+  KeyS: "down",
+  Space: "drop",
+  Escape: "pause",
+  KeyP: "pause",
+};
+
+export function keyToAction(code) {
+  return KEY_ACTIONS[code] ?? null;
+}
+
+/** Action-based keyboard input. `target` is any EventTarget (e.g. window). */
+export function createInput(target) {
+  const down = new Set();
+  const pressed = new Set();
+
+  function onKeyDown(e) {
+    const action = keyToAction(e.code);
+    if (!action) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    down.add(action);
+    pressed.add(action);
+  }
+
+  function onKeyUp(e) {
+    const action = keyToAction(e.code);
+    if (!action) return;
+    down.delete(action);
+  }
+
+  target.addEventListener("keydown", onKeyDown);
+  target.addEventListener("keyup", onKeyUp);
+
+  return {
+    isDown: (a) => down.has(a),
+    consumePressed: (a) => pressed.delete(a),
+    dispose() {
+      target.removeEventListener("keydown", onKeyDown);
+      target.removeEventListener("keyup", onKeyUp);
+    },
+  };
+}

@@ -1,0 +1,60 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createInput, keyToAction } from "../src/input.js";
+
+const key = (type, code, repeat = false) =>
+  Object.assign(new Event(type), { code, repeat, preventDefault() {} });
+
+test("keyToAction maps keys and returns null for unmapped", () => {
+  assert.equal(keyToAction("ArrowUp"), "up");
+  assert.equal(keyToAction("KeyW"), "up");
+  assert.equal(keyToAction("ArrowDown"), "down");
+  assert.equal(keyToAction("KeyS"), "down");
+  assert.equal(keyToAction("Space"), "drop");
+  assert.equal(keyToAction("Escape"), "pause");
+  assert.equal(keyToAction("KeyP"), "pause");
+  assert.equal(keyToAction("KeyQ"), null);
+});
+
+test("a press is consumed once", () => {
+  const t = new EventTarget();
+  const input = createInput(t);
+  t.dispatchEvent(key("keydown", "Space"));
+  assert.equal(input.consumePressed("drop"), true);
+  assert.equal(input.consumePressed("drop"), false);
+});
+
+test("a repeat keydown does not register a press", () => {
+  const t = new EventTarget();
+  const input = createInput(t);
+  t.dispatchEvent(key("keydown", "Space", true));
+  assert.equal(input.consumePressed("drop"), false);
+});
+
+test("isDown is true between keydown and keyup", () => {
+  const t = new EventTarget();
+  const input = createInput(t);
+  assert.equal(input.isDown("up"), false);
+  t.dispatchEvent(key("keydown", "ArrowUp"));
+  assert.equal(input.isDown("up"), true);
+  t.dispatchEvent(key("keyup", "ArrowUp"));
+  assert.equal(input.isDown("up"), false);
+});
+
+test("preventDefault is called for mapped keys only", () => {
+  const t = new EventTarget();
+  createInput(t);
+  let n = 0;
+  const e = (code) => Object.assign(new Event("keydown"), { code, repeat: false, preventDefault() { n++; } });
+  t.dispatchEvent(e("Space"));
+  t.dispatchEvent(e("KeyQ"));
+  assert.equal(n, 1);
+});
+
+test("dispose removes listeners", () => {
+  const t = new EventTarget();
+  const input = createInput(t);
+  input.dispose();
+  t.dispatchEvent(key("keydown", "Space"));
+  assert.equal(input.consumePressed("drop"), false);
+});
