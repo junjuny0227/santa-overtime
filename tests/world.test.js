@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { newScore } from "../src/game/score.js";
 import { HOUSE_KINDS } from "../src/game/houses.js";
-import { SLEIGH, GIFT_COOLDOWN, ICICLE_G, createWorld, stepWorld, screenX } from "../src/game/world.js";
+import { SLEIGH, GIFT_COOLDOWN, ICICLE_G, GUST_WARN, createWorld, stepWorld, screenX } from "../src/game/world.js";
 
 const DT = 1 / 60;
 const STAGE = { id: 9, duration: 5, scroll: 40 };
@@ -111,6 +111,29 @@ test("a downward gust pushes the sleigh with no input", () => {
   assert.deepEqual(events, [{ type: "gust", dir: 1 }]);
   run(w, 1);
   assert.ok(w.sleigh.y > 60);
+});
+
+test("a gust is warned GUST_WARN seconds ahead, then the warning gives way to the gust", () => {
+  assert.equal(GUST_WARN, 1.0);
+  const { w } = make({ ...emptyCourse(), gusts: [{ t: 3, dir: -1, dur: 1.5 }] }, { ...STAGE, duration: 99 });
+  const before = run(w, 1.9);
+  assert.equal(w.gustWarn, null);
+  assert.equal(before.filter((e) => e.type === "gust-warn").length, 0);
+  const warned = run(w, 0.2);
+  assert.deepEqual(w.gustWarn, { dir: -1, at: 3 });
+  assert.deepEqual(warned.filter((e) => e.type === "gust-warn"), [{ type: "gust-warn", dir: -1 }]);
+  const during = run(w, 1.0);
+  assert.equal(w.gustWarn, null);
+  assert.ok(w.gust);
+  assert.equal(during.filter((e) => e.type === "gust-warn").length, 0);
+  assert.equal(during.filter((e) => e.type === "gust").length, 1);
+});
+
+test("a gust earlier than GUST_WARN is warned from the first step", () => {
+  const { w } = make({ ...emptyCourse(), gusts: [{ t: 0.5, dir: 1, dur: 1.5 }] });
+  const events = stepWorld(w, DT, NONE);
+  assert.deepEqual(events, [{ type: "gust-warn", dir: 1 }]);
+  assert.deepEqual(w.gustWarn, { dir: 1, at: 0.5 });
 });
 
 test("done becomes true after the stage duration; screenX scrolls", () => {

@@ -2,7 +2,7 @@
 import { createFrame, clearFrame, composite, painterFor, hex, mix, rand, Rng } from "../../vendor/pixelfx/core/index.js";
 import { VIEW_W, VIEW_H, GROUND_Y } from "../config.js";
 import { STAGES } from "../game/stages.js";
-import { SLEIGH, screenX } from "../game/world.js";
+import { SLEIGH, GUST_WARN, screenX } from "../game/world.js";
 import { HOUSE_KINDS } from "../game/houses.js";
 import { multiplier, MAX_HEARTS } from "../game/score.js";
 import { TRANSITION } from "../game/state.js";
@@ -155,6 +155,102 @@ function drawSmoke(p, x, top, t, seed, strength) {
   }
 }
 
+// ---- wind: a gust is telegraphed by air streaming in from the right and curling the way it will push,
+// then shown as hard slanted streaks and driven snow. All a pure function of the world clock.
+// Ice cyan, not the weather's grey-white, with a dark step on the trailing side so it reads on every sky.
+const WIND = { hi: hex("#f4fdff"), mid: hex("#9fe2ff"), dim: hex("#5a92c4"), edge: hex("#141c3c") };
+const HUD_BOTTOM = 22;
+// streams travel x0 -> x0 - run, ending just ahead of the deer; each one's head flicks hook px the push way
+const WARN = { lines: 8, x0: 326, run: 220, curl: 10, hook: 6, hookLen: 12 };
+const GUST = { streaks: 15, flecks: 18, slope: 0.2, band: 30 };
+// two fat chevrons pointing up (flipY for down), 9 x 12
+const CHEVRON = [
+  "....o....",
+  "...owo...",
+  "..owwwo..",
+  ".owwowwo.",
+  "owwo.owwo",
+  "owo.o.owo",
+  ".o.owo.o.",
+  "..owwwo..",
+  ".owwowwo.",
+  "owwo.owwo",
+  "owo...owo",
+  ".o.....o.",
+];
+const CHEVRON_PAL = { w: WIND.hi, o: WIND.edge };
+
+// one pixel of a wind line: its color, with a dark step on the side it trails (opposite the push)
+// (thick: a second, ice row on the leading side)
+function windPx(p, x, y, c, dir, pass, thick = false) {
+  if (y > GROUND_Y - 6) return;
+  if (pass === 0) {
+    if (y - dir >= HUD_BOTTOM) p.px(x, y - dir, WIND.edge);
+  } else {
+    if (y >= HUD_BOTTOM) p.px(x, y, c);
+    if (thick && y + dir >= HUD_BOTTOM) p.px(x, y + dir, WIND.mid);
+  }
+}
+// along a line of len pixels, j from the head: a white head, an ice body, a dim dashed tail
+function windColor(j, len, hot) {
+  if (j < (hot ? 6 : 2)) return WIND.hi;
+  if (j < len * 0.55) return WIND.mid;
+  if (j < len * 0.8 || j % 3 === 0) return WIND.dim;
+  return 0;
+}
+
+function drawGustWarn(p, gw, t, cy) {
+  const k = Math.min(1, Math.max(0, 1 - (gw.at - t) / GUST_WARN)); // 0 at warning start, 1 as the gust hits
+  const n = 3 + Math.round(k * (WARN.lines - 3)), len = 30 + k * 34, hot = k > 0.5;
+  for (let pass = 0; pass < 2; pass++)
+    for (let i = 0; i < n; i++) {
+      const life = 0.55 + rand(i, 71) * 0.2, a = frac(t / life + rand(i, 72));
+      const y0 = cy - 14 + ((i * 5 + Math.floor(rand(i, 73) * 4)) % 29); // spread over the sleigh's band
+      for (let j = 0; j < len; j++) {
+        const q = a - j / WARN.run;
+        if (q < 0) break;
+        const c = windColor(j, len, hot);
+        if (!c || (j === 0 && a > 0.96)) continue;
+        const h = Math.max(0, 1 - j / WARN.hookLen);
+        windPx(p, WARN.x0 - q * WARN.run, y0 + gw.dir * (WARN.curl * q * q * q + WARN.hook * h * h), c, gw.dir, pass);
+      }
+    }
+}
+
+function drawChevron(p, gw, t, cy) {
+  const ph = frac(t * 4);
+  if (ph > 0.65) return; // blink 4 times a second
+  const y = Math.max(HUD_BOTTOM, Math.round(cy - 6 + (ph > 0.3 ? 2 * gw.dir : 0))); // and nudge the push way
+  const x = SLEIGH.x + 35;
+  p.glow(x + 4, y + 6, 10, WIND.mid, 0.3);
+  p.sprite(CHEVRON, CHEVRON_PAL, x, y, { flipY: gw.dir > 0 });
+}
+
+function drawGust(p, g, t, cy) {
+  const e = t - g.from, k = Math.min(1, (g.until - t) / 0.3); // full strength at once, thinning in the last 0.3 s
+  const hit = e < 0.12; // a hot first beat as the shove lands
+  const n = Math.round(GUST.streaks * (0.4 + 0.6 * k));
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < n; i++) {
+      const speed = 560 + rand(i, 81) * 240, len = (hit ? 60 : 34) + rand(i, 82) * 30;
+      const off = -GUST.band + ((i * 7 + Math.floor(rand(i, 83) * 5)) % (GUST.band * 2));
+      const x0 = 330 - frac((e * speed) / 440 + rand(i, 84)) * 440; // the head, moving left
+      for (let j = 0; j < len; j++) {
+        const x = x0 + j, c = windColor(j, len, hit);
+        if (c) windPx(p, x, cy + off + g.dir * GUST.slope * (SLEIGH.x + 16 - x), c, g.dir, pass, j < len * 0.35);
+      }
+    }
+    for (let i = 0; i < GUST.flecks; i++) {
+      const speed = 420 + rand(i, 91) * 200, off = (rand(i, 92) * 2 - 1) * (GUST.band + 8);
+      const x = Math.round(330 - frac((e * speed) / 440 + rand(i, 93)) * 440);
+      const y = Math.round(cy + off + g.dir * GUST.slope * 1.8 * (SLEIGH.x + 16 - x));
+      windPx(p, x, y, WIND.hi, g.dir, pass);
+      windPx(p, x + 1, y, WIND.hi, g.dir, pass);
+      windPx(p, x + 2, y - g.dir, WIND.mid, g.dir, pass);
+    }
+  }
+}
+
 // ---- what to show: during the second half of a transition the next stage's (empty) scenery is up
 export function viewOf(game) {
   if (game.mode === "transition" && game.timer >= IRIS_SHUT && game.timer < TRANSITION && game.stageIndex + 1 < STAGES.length)
@@ -176,7 +272,12 @@ export function drawScene(frame, game, fxm, state) {
   fxm.draw(frame, "back");
   p = painterFor(frame);
 
+  // wind only in play: the world clock stops at the stage end, and frozen wind would hang in the air
+  const windy = w && game.mode === "play";
   if (w) {
+    const cy = w.sleigh.y + 7;
+    if (windy && w.gustWarn) drawGustWarn(p, w.gustWarn, v.t, cy);
+    if (windy && w.gust) drawGust(p, w.gust, v.t, cy);
     for (const house of w.course.houses) {
       const sx = Math.round(screenX(w, house.x)), kind = HOUSE_KINDS[house.kind];
       if (sx > VIEW_W + 4 || sx + kind.w < -4) continue;
@@ -204,6 +305,7 @@ export function drawScene(frame, game, fxm, state) {
   }
 
   if (v.sleighY !== null) drawSleigh(p, v, state);
+  if (windy && w.gustWarn) drawChevron(p, w.gustWarn, v.t, w.sleigh.y + 7);
   fxm.draw(frame, "front");
 
   frame.ox = frame.oy = 0;
@@ -215,7 +317,8 @@ function drawSleigh(p, v, state) {
   const y = v.sleighY, vy = state.prevY === null ? 0 : y - state.prevY;
   state.prevY = y;
   if (v.world && v.world.invuln > 0 && Math.floor(v.world.invuln * 12) % 2) return;
-  const frame = vy < -0.05 ? 1 : vy > 0.05 ? 2 : 0;
+  const gust = v.world?.gust;
+  const frame = gust ? (gust.dir < 0 ? 1 : 2) : vy < -0.05 ? 1 : vy > 0.05 ? 2 : 0;
   const x = SLEIGH.x + SLEIGH_OFFSET[0], top = Math.round(y) + SLEIGH_OFFSET[1];
   // a trail of gold dust off the runners
   for (let k = 0; k < 8; k++) {

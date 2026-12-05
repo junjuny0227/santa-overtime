@@ -8,6 +8,7 @@ export const GIFT_COOLDOWN = 0.35;
 export const GIFT_G = 220;
 export const ICICLE_G = 70;
 export const GUST_PUSH = 45;
+export const GUST_WARN = 1.0;
 export const INVULN = 1.5;
 
 const GIFT_SIZE = 6;
@@ -27,6 +28,7 @@ export function createWorld(stage, course, score) {
     icicles: [],
     cocoas: [],
     gust: null,
+    gustWarn: null,
     invuln: 0,
     cooldown: 0,
     done: false,
@@ -57,9 +59,17 @@ export function stepWorld(w, dt, actions) {
   // gusts
   while (w.next.gust < course.gusts.length && w.t >= course.gusts[w.next.gust].t) {
     const g = course.gusts[w.next.gust++];
-    w.gust = { dir: g.dir, until: g.t + g.dur };
+    w.gust = { dir: g.dir, from: g.t, until: g.t + g.dur };
     events.push({ type: "gust", dir: g.dir });
   }
+  // warn of the next gust GUST_WARN seconds before it starts
+  const ng = course.gusts[w.next.gust];
+  if (ng && w.t >= ng.t - GUST_WARN) {
+    if (w.gustWarn?.at !== ng.t) {
+      w.gustWarn = { dir: ng.dir, at: ng.t };
+      events.push({ type: "gust-warn", dir: ng.dir });
+    }
+  } else w.gustWarn = null;
   if (w.gust) {
     if (w.t >= w.gust.until) w.gust = null;
     else w.sleigh.y += w.gust.dir * GUST_PUSH * dt;
