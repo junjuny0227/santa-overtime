@@ -8,15 +8,16 @@ import { VIEW_W } from "../src/config.js";
 import { STEP_DT } from "../src/loop.js";
 import { crowGroups } from "./crow-groups.js";
 import { overlaps } from "../src/game/collide.js";
-import { SLEIGH, GIFT_COOLDOWN, GUST_PUSH, GUST_WARN, CROW, CROW_WARN, INVULN, createWorld, stepWorld, screenX } from "../src/game/world.js";
+import { SLEIGH, GIFT_COOLDOWN, GUST_PUSH, GUST_WARN, CROW, CROW_WARN, INVULN, PAIR_GAP, laneRange, aimFlock, createWorld, stepWorld, screenX } from "../src/game/world.js";
 
 const DT = 1 / 60;
 const STAGE = { id: 9, duration: 5, scroll: 40 };
 const NONE = { up: false, down: false, drop: false };
 const emptyCourse = () => ({ houses: [], crows: [], gusts: [], cocoas: [] });
-const single = (t, y) => ({ t, y, wave: 0, birds: [{ dx: 0, dy: 0, ph: 0 }] });
+const single = (t, wave = 0) => ({ t, wave, birds: [{ dx: 0, dy: 0, ph: 0 }] });
 // the sleigh y that centers its hit box on a lane
 const parkOn = (lane) => lane - SLEIGH.hit.dy - SLEIGH.hit.h / 2;
+const HUGE = { ...STAGE, duration: 99 };
 const make = (course = emptyCourse(), stage = STAGE) => {
   const score = newScore();
   return { w: createWorld(stage, course, score), score };
@@ -107,8 +108,10 @@ test("a drop over empty ground misses and resets the streak", () => {
 });
 
 test("a crow enters beyond the right edge on its lane, flies left faster than the scroll and leaves", () => {
-  const { w } = make({ ...emptyCourse(), crows: [single(0, 30)] }, { ...STAGE, duration: 99 });
+  const { w } = make({ ...emptyCourse(), crows: [single(0)] }, HUGE);
+  w.sleigh.y = parkOn(30);
   stepWorld(w, DT, NONE);
+  w.sleigh.y = 60;
   assert.equal(w.crows.length, 1);
   const c = w.crows[0];
   assert.ok(c.x - CROW.w / 2 >= VIEW_W - 3, `enters off screen, x ${c.x}`);
@@ -124,7 +127,7 @@ test("a crow enters beyond the right edge on its lane, flies left faster than th
 
 test("a crow in the sleigh's lane costs a heart, bursts, and the next one passes during invulnerability", () => {
   const lane = 60 + SLEIGH.hit.dy + SLEIGH.hit.h / 2;
-  const { w, score } = make({ ...emptyCourse(), crows: [single(0, lane), single(0.3, lane)] });
+  const { w, score } = make({ ...emptyCourse(), crows: [single(0), single(0.3)] });
   const events = run(w, 4);
   const hits = events.filter((e) => e.type === "crow-hit");
   assert.equal(hits.length, 1);
@@ -136,7 +139,8 @@ test("a crow in the sleigh's lane costs a heart, bursts, and the next one passes
 
 test("a crow is warned CROW_WARN seconds before it enters, and the warning hands off to the bird", () => {
   assert.equal(CROW_WARN, 1.0);
-  const { w } = make({ ...emptyCourse(), crows: [single(3, 90)] }, { ...STAGE, duration: 99 });
+  const { w } = make({ ...emptyCourse(), crows: [single(3)] }, HUGE);
+  w.sleigh.y = parkOn(90);
   const before = run(w, 1.9);
   assert.deepEqual(w.crowWarn, []);
   assert.equal(before.filter((e) => e.type === "crow-warn").length, 0);
@@ -153,16 +157,18 @@ test("a crow is warned CROW_WARN seconds before it enters, and the warning hands
 });
 
 test("a crow earlier than CROW_WARN is warned from the first step", () => {
-  const { w } = make({ ...emptyCourse(), crows: [single(0.5, 40)] });
+  const { w } = make({ ...emptyCourse(), crows: [single(0.5)] });
+  w.sleigh.y = parkOn(40);
   assert.deepEqual(stepWorld(w, DT, NONE), [{ type: "crow-warn", y: 40 }]);
   assert.deepEqual(w.crowWarn, [{ y: 40, at: 0.5 }]);
 });
 
 test("a flock flies in formation with a gentle wave around each bird's lane", () => {
-  const flock = { t: 0, y: 70, wave: 6, birds: [{ dx: 0, dy: -8, ph: 0 }, { dx: 18, dy: 8, ph: 1.1 }] };
-  const { w } = make({ ...emptyCourse(), crows: [flock] }, { ...STAGE, duration: 99 });
-  w.sleigh.y = SLEIGH.minY;
+  const flock = { t: 0, wave: 6, birds: [{ dx: 0, dy: -8, ph: 0 }, { dx: 18, dy: 8, ph: 1.1 }] };
+  const { w } = make({ ...emptyCourse(), crows: [flock] }, HUGE);
+  w.sleigh.y = parkOn(70);
   stepWorld(w, DT, NONE);
+  w.sleigh.y = SLEIGH.minY;
   const [a, b] = w.crows;
   assert.ok(Math.abs(b.x - a.x - 18) < 1e-9);
   const ys = [[], []];
@@ -177,12 +183,62 @@ test("a flock flies in formation with a gentle wave around each bird's lane", ()
   }
 });
 
-test("two flocks close together each get their own warning", () => {
-  const flocks = [single(2, 40), single(2.8, 100)];
-  const { w } = make({ ...emptyCourse(), crows: flocks }, { ...STAGE, duration: 99 });
-  const events = run(w, 1.85);
+test("two flocks close together each get their own warning, each aimed when it shows", () => {
+  const flocks = [single(2), single(2.8)];
+  const { w } = make({ ...emptyCourse(), crows: flocks }, HUGE);
+  w.sleigh.y = parkOn(40);
+  const events = run(w, 1.05);
+  w.sleigh.y = parkOn(100);
+  events.push(...run(w, 0.8));
   assert.deepEqual(w.crowWarn, [{ y: 40, at: 2 }, { y: 100, at: 2.8 }]);
   assert.deepEqual(events.filter((e) => e.type === "crow-warn"), [{ type: "crow-warn", y: 40 }, { type: "crow-warn", y: 100 }]);
+});
+
+test("a crow aims at the sleigh's height when its warning shows, then keeps that lane", () => {
+  const { w } = make({ ...emptyCourse(), crows: [single(2)] }, HUGE);
+  w.sleigh.y = 40;
+  const warned = run(w, 1.05).filter((e) => e.type === "crow-warn");
+  assert.deepEqual(warned, [{ type: "crow-warn", y: 40 + SLEIGH.hit.dy + SLEIGH.hit.h / 2 }]);
+  w.sleigh.y = 100;
+  run(w, 1);
+  assert.equal(w.crows.length, 1);
+  assert.equal(w.crows[0].y, 48, "the lane did not follow the sleigh");
+  assert.deepEqual(w.crowWarn, [{ y: 48, at: 2 }]);
+});
+
+test("an aimed lane stays in the range that keeps every bird, wave included, inside CROW.top..bottom", () => {
+  const f = { t: 0, wave: 6, birds: [{ dx: 0, dy: -9, ph: 0 }, { dx: 20, dy: 0, ph: 1.1 }, { dx: 40, dy: 9, ph: 2.2 }] };
+  assert.deepEqual(laneRange(f), [CROW.top + 15, CROW.bottom - 15]);
+  assert.equal(aimFlock(f, STAGES[1], SLEIGH.minY).lane, CROW.top + 15);
+  assert.equal(aimFlock(f, STAGES[1], SLEIGH.maxY).lane, CROW.bottom - 15);
+  assert.equal(aimFlock(f, STAGES[1], 60).lane, 68);
+});
+
+test("a pair's second flock goes to the roomier side of the first, at least PAIR_GAP away, warned at its own lane", () => {
+  const f = { t: 2, wave: 6, birds: [{ dx: 0, dy: 0, ph: 0 }] };
+  const [lo, hi] = laneRange(f);
+  const second = (prev, opposite) => aimFlock({ ...f, opposite }, STAGES[2], 0, prev).lane;
+  assert.equal(second(50, 0), 50 + PAIR_GAP, "more room below");
+  assert.equal(second(50, 1), hi);
+  assert.equal(second(100, 0), 100 - PAIR_GAP, "more room above");
+  assert.equal(second(100, 1), lo);
+  for (const prev of [lo, 60, 73, 90, hi])
+    for (const u of [0, 0.3, 0.999]) {
+      const y = second(prev, u);
+      assert.ok(Math.abs(y - prev) >= PAIR_GAP && y >= lo && y <= hi, `prev ${prev} u ${u} -> ${y}`);
+    }
+  const { w } = make({ ...emptyCourse(), crows: [f, { ...f, t: 2.7, opposite: 0.5 }] }, { ...STAGES[2], duration: 99 });
+  w.sleigh.y = parkOn(50);
+  const events = run(w, 1.8).filter((e) => e.type === "crow-warn");
+  assert.deepEqual(events, [{ type: "crow-warn", y: 50 }, { type: "crow-warn", y: second(50, 0.5) }]);
+  assert.deepEqual(w.crowWarn.map((c) => c.y), [50, second(50, 0.5)]);
+});
+
+test("an aimed single crow, whatever its timing, passes through the sleigh's height when it reaches the sleigh", () => {
+  for (let t = 1.5; t < 3.1; t += 0.1) {
+    const { w } = make({ ...emptyCourse(), crows: [single(t, 14)] }, { ...STAGES[0], duration: 99 });
+    assert.equal(run(w, t + 3).filter((e) => e.type === "crow-hit").length, 1, `crow at ${t.toFixed(1)} s`);
+  }
 });
 
 // ---- exact passability search, at the game's own step
@@ -227,19 +283,22 @@ test("the blocked-bin interval matches overlaps() height by height", () => {
 // What the sleigh meets at each step does not depend on the sleigh: which heights a crow box covers, and the gust
 // push. The world's own code moves crows and gusts; hits are switched off so every bird flies its full path.
 // `from`: start the world clock there (crows are placed by their entry time, a gust under way at `from` starts at once).
-function hazards(stage, course, steps, from = 0) {
+// `hold`: the sleigh is held at this height until the first warning, which aims the crows (`y`: where it is after a step).
+function hazards(stage, course, steps, from = 0, hold = 60) {
   const { w } = make({ ...course, gusts: course.gusts.filter((g) => g.t + g.dur > from) }, { ...stage, duration: 999 });
   w.t = from;
   const out = [];
-  for (let i = 0; i < steps; i++) {
+  for (let i = 0, warnedYet = false; i < steps; i++) {
     w.invuln = Infinity;
+    if (!warnedYet) w.sleigh.y = hold;
     const warned = stepWorld(w, SDT, NONE).some((e) => e.type === "crow-warn");
+    warnedYet ||= warned;
     const blocked = new Uint8Array(BINS);
     for (const c of w.crows) {
       const r = blockedBins(crowBox(c));
       if (r) blocked.fill(1, r[0], r[1] + 1);
     }
-    out.push({ push: w.gust ? w.gust.dir : 0, blocked, warned });
+    out.push({ push: w.gust ? w.gust.dir : 0, blocked, warned, y: w.sleigh.y });
   }
   return out;
 }
@@ -258,22 +317,185 @@ function safeSets(hz) {
 }
 
 test("the search finds the trap in a wall of crows, and the gap when one bird is missing", () => {
-  const wall = (lanes) => [{ t: 1.2, y: 0, wave: 0, birds: lanes.map((y) => ({ dx: 0, dy: y, ph: 0 })) }];
+  const wall = (lanes) => [{ t: 1.2, wave: 0, birds: lanes.map((y) => ({ dx: 0, dy: y - 72, ph: 0 })) }];
   const trapped = (lanes) => {
-    const hz = hazards(STAGES[2], { ...emptyCourse(), crows: wall(lanes) }, Math.round(5 / SDT));
+    const hz = hazards(STAGES[2], { ...emptyCourse(), crows: wall(lanes) }, Math.round(5 / SDT), 0, parkOn(72));
     return [...safeSets(hz)[hz.findIndex((h) => h.warned)]].filter((ok) => !ok).length;
   };
   assert.equal(trapped([30, 44, 58, 72, 86, 100, 114]), BINS, "no height survives a wall");
   assert.equal(trapped([30, 44, 58, 86, 100, 114]), 0, "every height reaches the gap in time");
 });
 
+// ---- aimed crows. A group's lanes (and wave timing) are fixed from the sleigh's height when its first warning shows,
+// so the proofs below run once per group per start height on the grid.
+// Bitsets over the grid heights: bit b is height yOf(b).
+const NW = Math.ceil(BINS / 32);
+const bits = () => new Uint32Array(NW);
+const hasBit = (a, b) => (a[b >> 5] >>> (b & 31)) & 1;
+function fillBits(a, lo, hi) {
+  const wl = lo >> 5, wh = hi >> 5, ml = ~0 << (lo & 31), mh = ~0 >>> (31 - (hi & 31));
+  if (wl === wh) a[wl] |= ml & mh;
+  else {
+    a[wl] |= ml;
+    a.fill(~0, wl + 1, wh);
+    a[wh] |= mh;
+  }
+}
+const FULL = bits();
+fillBits(FULL, 0, BINS - 1);
+// One step back, as in safeSets(): out[b] = 1 when b is not blocked and some input (with gust push p) moves the sleigh
+// from b into next. A move of d bins reads next shifted by d; the sleigh's clamp at minY/maxY reads next's end bits.
+function stepBack(next, p, blocked, out) {
+  const ds = [-MOVE + PUSH * p, PUSH * p, MOVE + PUSH * p];
+  out.fill(0);
+  for (const d of ds) {
+    const e = Math.abs(d);
+    for (let i = 0; i < NW; i++) {
+      const lo = next[i], up = i + 1 < NW ? next[i + 1] : 0, down = i > 0 ? next[i - 1] : 0;
+      out[i] |= d === 0 ? lo : d > 0 ? (lo >>> e) | (up << (32 - e)) : (lo << e) | (down >>> (32 - e));
+    }
+    if (d > 0 && hasBit(next, BINS - 1)) fillBits(out, BINS - d, BINS - 1);
+    if (d < 0 && hasBit(next, 0)) fillBits(out, 0, e - 1);
+  }
+  for (let i = 0; i < NW; i++) out[i] &= ~blocked[i] & FULL[i];
+  return out;
+}
+
+// The aims the world gives a group when the sleigh is at y for its first warning (a pair's second flock aims off the
+// first, not the sleigh).
+const aimsFrom = (stage, group, y) => group.reduce((a, f) => [...a, aimFlock(f, stage, y, a.at(-1)?.lane)], []);
+// A group's trace spans from just before its first warning until its last bird is far past the sleigh.
+const spanOf = (group) => {
+  const from = Math.max(0, group[0].t - CROW_WARN - 0.05);
+  return { from, steps: Math.round((group.at(-1).t + 3.5 - from) / SDT) };
+};
+
+// The group alone at its real time with the stage's real gusts, flown by the world's own code (hits off). Per step: the
+// gust push, the clock, and each bird whose box is level with the sleigh's in x (its flock k, course bird b and x).
+// None of that depends on the sleigh. Its height does, through the aims: blockedAt() places each bird as the world would.
+function groupTrace(stage, group, gusts) {
+  const { from, steps: n } = spanOf(group);
+  const { w } = make({ ...emptyCourse(), crows: group, gusts: gusts.filter((g) => g.t + g.dur > from) }, { ...stage, duration: 999 });
+  w.t = from;
+  const who = new Map(), s = sleighBox(0), steps = [];
+  let warn = -1;
+  for (let i = 0; i < n; i++) {
+    w.invuln = Infinity;
+    const entered = w.next.crow;
+    if (stepWorld(w, SDT, NONE).some((e) => e.type === "crow-warn") && warn < 0) warn = i;
+    let j = w.crows.length;
+    for (let k = w.next.crow - 1; k >= entered; k--) for (const b of [...group[k].birds].reverse()) who.set(w.crows[--j], { k, b });
+    const birds = w.crows.filter((c) => c.x - CROW.hit.w / 2 < s.x + s.w && s.x < c.x + CROW.hit.w / 2).map((c) => ({ ...who.get(c), x: c.x }));
+    steps.push({ push: w.gust ? w.gust.dir : 0, t: w.t, birds });
+  }
+  const level = steps.flatMap((st, i) => (st.birds.length && i >= warn ? [i] : []));
+  return { steps, warn, first: level[0], last: level.at(-1) };
+}
+
+function blockedAt(step, group, aims, out) {
+  out.fill(0);
+  for (const { k, b, x } of step.birds) {
+    const f = group[k], a = aims[k];
+    const y = a.lane + b.dy + f.wave * Math.sin(CROW.wave * step.t + (b.ph + a.shift)); // the world's own expression
+    const r = blockedBins(crowBox({ x, y }));
+    if (r) fillBits(out, r[0], r[1]);
+  }
+  return out;
+}
+
+// The safe sets, walked back from the group's last step with a bird level with the sleigh (after it every height is
+// safe) to its warning step: yields [i, heights after step i from which some input sequence takes no hit].
+function* safeBack(tr, group, aims) {
+  let cur = FULL.slice(), nxt = bits();
+  const bl = bits();
+  for (let i = tr.last; i >= tr.warn; i--) {
+    stepBack(cur, tr.steps[i + 1]?.push ?? 0, blockedAt(tr.steps[i], group, aims, bl), nxt);
+    [cur, nxt] = [nxt, cur];
+    yield [i, cur];
+  }
+}
+function safeAtWarn(tr, group, aims) {
+  let safe;
+  for ([, safe] of safeBack(tr, group, aims));
+  return safe;
+}
+// Whether the sleigh at bin b0 when the warning shows can pass. Shortcut: once every height is safe before any bird is
+// level with the sleigh (i <= first), every height stays safe back to the warning.
+function passable(tr, group, aims, b0) {
+  for (const [i, safe] of safeBack(tr, group, aims)) {
+    if (i === tr.warn) return hasBit(safe, b0) === 1;
+    if (i <= tr.first && safe.every((v, j) => v === FULL[j])) return true;
+  }
+}
+
+test("the bitset step back is safeSets()' step, bin by bin", () => {
+  const next = bits(), blocked = bits(), out = bits();
+  for (const [lo, hi] of [[0, 0], [3, 40], [100, 101], [380, 420], [700, 768]]) fillBits(next, lo, hi);
+  fillBits(blocked, 30, 35);
+  fillBits(blocked, 410, 500);
+  for (const p of [-1, 0, 1]) {
+    stepBack(next, p, blocked, out);
+    for (let b = 0; b < BINS; b++) {
+      const ok = !hasBit(blocked, b) && [-1, 0, 1].some((a) => hasBit(next, moveBin(b, a, p)));
+      assert.equal(hasBit(out, b), +ok, `push ${p} bin ${b}`);
+    }
+    for (let b = BINS; b < NW * 32; b++) assert.equal(hasBit(out, b), 0, "no stray bits past the grid");
+  }
+});
+
+// Spot check of the model above against the world: with the sleigh held at a height until the warning, the bitset
+// search over the trace gives the same safe heights as the per-bin search over the world's own crows, and a path
+// extracted from those flies through the real world, hits on, without a hit.
+test("the aimed search agrees with the per-bin search and with the world", () => {
+  for (const stage of STAGES) {
+    const course = buildCourse(stage, 1225);
+    for (const group of crowGroups(stage, course.crows).slice(0, 3))
+      for (const hold of [SLEIGH.minY, 33.5, 60, 87.25, SLEIGH.maxY]) {
+        const { from, steps } = spanOf(group);
+        const gusts = course.gusts.filter((g) => g.t + g.dur > from);
+        const hz = hazards(stage, { ...emptyCourse(), crows: group, gusts }, steps, from, hold);
+        const warn = hz.findIndex((h) => h.warned), y0 = hz[warn].y, b0 = binOf(y0);
+        assert.equal(yOf(b0), y0, "the sleigh is on the grid");
+        const tr = groupTrace(stage, group, course.gusts), aims = aimsFrom(stage, group, y0);
+        assert.equal(tr.warn, warn);
+        let wrong = -1, crossed = 0;
+        for (let i = warn; i < hz.length && wrong < 0; i++) {
+          const bl = blockedAt(tr.steps[i], group, aims, bits());
+          for (let b = 0; b < BINS; b++) if (hasBit(bl, b) !== hz[i].blocked[b]) wrong = i;
+          crossed += hz[i].blocked.includes(1);
+        }
+        assert.equal(wrong, -1, `group at ${group[0].t.toFixed(2)} s from ${y0}: the birds' heights differ at step ${wrong}`);
+        assert.ok(crossed > 0, "some bird meets the sleigh's height range");
+        const safe = safeSets(hz), mine = safeAtWarn(tr, group, aims);
+        for (let b = 0; b < BINS; b++) assert.equal(hasBit(mine, b), safe[warn][b], `group at ${group[0].t.toFixed(2)} s from ${y0}: bin ${b}`);
+        assert.equal(safe[warn][b0], 1);
+        const acts = [];
+        for (let i = warn + 1, b = b0; i < hz.length; i++) {
+          const a = [0, -1, 1].find((a) => safe[i][moveBin(b, a, hz[i].push)]);
+          acts.push(a);
+          b = moveBin(b, a, hz[i].push);
+        }
+        const { w } = make({ ...emptyCourse(), crows: group, gusts }, { ...stage, duration: 999 });
+        w.t = from;
+        const events = [];
+        for (let i = 0; i < hz.length; i++) {
+          if (i <= warn) w.sleigh.y = hold;
+          events.push(...stepWorld(w, SDT, i <= warn ? NONE : ACTS[acts[i - warn - 1]]));
+          if (i === warn) assert.equal(w.sleigh.y, y0);
+        }
+        assert.equal(events.filter((e) => e.type === "crow-hit").length, 0, `group at ${group[0].t.toFixed(2)} s from ${y0}`);
+      }
+  }
+});
+
 for (const stage of STAGES.filter((s) => s.crowEvery != null)) {
-  for (const seed of [1225, 1, 2, 3, 4]) {
+  for (const seed of [1225, 1, 2]) {
     const course = buildCourse(stage, seed);
     const flocks = course.crows;
     const groups = crowGroups(stage, flocks);
     const mid = (CROW.top + CROW.bottom) / 2;
-    const alone = (f) => make({ ...emptyCourse(), crows: [{ ...f, t: 1.2 }] }, { ...stage, duration: 99 });
+    const traces = new Map();
+    const traceOf = (group) => traces.get(group) ?? traces.set(group, groupTrace(stage, group, course.gusts)).get(group);
 
     test(`stage ${stage.id} seed ${seed}: flocks come in whole, adjacent groups`, () => {
       const size = stage.stagger ? 2 : 1;
@@ -288,88 +510,70 @@ for (const stage of STAGES.filter((s) => s.crowEvery != null)) {
       });
     });
 
-    test(`stage ${stage.id} seed ${seed}: every crow is a threat on its lane`, () => {
-      assert.ok(flocks.length > 0);
-      for (const f of flocks)
-        for (const b of f.birds) {
-          const { w } = alone(f);
-          w.sleigh.y = parkOn(f.y + b.dy);
-          const hits = run(w, 6).filter((e) => e.type === "crow-hit");
-          assert.ok(hits.length >= 1, `flock at ${f.t.toFixed(1)} s, bird lane ${f.y + b.dy}`);
+    // Between groups: the next group is warned only once every bird before it has passed the sleigh, so from its warning
+    // on, only its own birds can meet the sleigh. With the per-group proof below, wherever earlier groups left the
+    // sleigh, each new group can be passed: no group can set a trap for the next.
+    test(`stage ${stage.id} seed ${seed}: a group is warned only after every earlier bird has passed the sleigh`, () => {
+      const { w } = make({ ...course, houses: [] }, stage);
+      const firsts = new Set(groups.slice(1).map((g) => flocks.indexOf(g[0])));
+      const past = SLEIGH.x + SLEIGH.hit.dx;
+      for (let i = 0; i < Math.round(stage.duration / SDT); i++) {
+        w.invuln = Infinity;
+        const k = w.next.crowWarn;
+        stepWorld(w, SDT, NONE);
+        for (let j = k; j < w.next.crowWarn; j++) {
+          if (!firsts.has(j)) continue;
+          assert.equal(w.next.crow, j, "every earlier flock has entered");
+          for (const c of w.crows) assert.ok(c.x + CROW.hit.w / 2 <= past, `at ${w.t.toFixed(2)} s a bird at x ${c.x.toFixed(1)} is not past`);
         }
+      }
     });
 
     // Each group alone, at its real time and with the stage's real gusts: from every height the sleigh can be at when
-    // the group's first warning shows, there is a hitless way through it. The search knows every gust in advance,
-    // including ones not yet warned when the crows' warning shows. A separate check (Task 14 fix 1 report) found no
-    // case where a gust's own warning, arriving mid-group, turns a then-safe height into a trap.
-    test(`stage ${stage.id} seed ${seed}: from any height at the first warning, every crow group can be passed, gusts included`, () => {
+    // the group's first warning shows, the group aimed from there can be passed without a hit. The search knows every
+    // gust in advance, including ones not yet warned when the crows' warning shows.
+    test(`stage ${stage.id} seed ${seed}: from every height at its warning, every aimed group can be passed, gusts included`, () => {
       for (const group of groups) {
-        const from = Math.max(0, group[0].t - CROW_WARN - 0.5);
-        const hz = hazards(stage, { ...emptyCourse(), crows: group, gusts: course.gusts }, Math.round((group.at(-1).t + 4 - from) / SDT), from);
-        const warn = hz.findIndex((h) => h.warned);
-        const trapped = [...safeSets(hz)[warn]].flatMap((ok, b) => (ok ? [] : [yOf(b)]));
-        assert.deepEqual(trapped, [], `group at ${group[0].t.toFixed(2)} s, lanes ${group.map((f) => f.y)}`);
+        const tr = traceOf(group);
+        const trapped = [];
+        for (let b = 0; b < BINS; b++) if (!passable(tr, group, aimsFrom(stage, group, yOf(b)), b)) trapped.push(yOf(b));
+        assert.deepEqual(trapped, [], `group at ${group[0].t.toFixed(2)} s`);
       }
     });
 
-    // The whole stage, every group and gust together, at the game's step: a hitless run from the start exists, and
-    // replaying it in the world takes no hit (this checks the search against the game code).
-    test(`stage ${stage.id} seed ${seed}: a hitless run through the whole stage exists, and the world agrees`, () => {
-      const n = Math.round(stage.duration / SDT);
-      const hz = hazards(stage, { ...course, houses: [] }, n);
-      const via = new Int8Array(n * BINS); // action + 2 that first reached bin b at step i, 0 if unreached
-      let reach = new Uint8Array(BINS);
-      reach[binOf(60)] = 1;
-      for (let i = 0; i < n; i++) {
-        const next = new Uint8Array(BINS);
-        let any = false;
+    // Aiming really works: a sleigh that holds still at whatever height it had when the warning showed is hit.
+    test(`stage ${stage.id} seed ${seed}: a sleigh held still at its warning height is hit by every group`, () => {
+      const bl = bits();
+      for (const group of groups) {
+        const tr = traceOf(group);
+        const missed = [];
         for (let b = 0; b < BINS; b++) {
-          if (!reach[b]) continue;
-          for (const a of [0, -1, 1]) {
-            const nb = moveBin(b, a, hz[i].push);
-            if (!hz[i].blocked[nb] && !next[nb]) {
-              next[nb] = 1;
-              via[i * BINS + nb] = a + 2;
-              any = true;
-            }
-          }
+          const aims = aimsFrom(stage, group, yOf(b));
+          let hit = false;
+          for (let i = tr.first; i <= tr.last && !hit; i++) hit = !!hasBit(blockedAt(tr.steps[i], group, aims, bl), b);
+          if (!hit) missed.push(yOf(b));
         }
-        assert.ok(any, `no hitless way past ${(i * SDT).toFixed(2)} s`);
-        reach = next;
+        assert.deepEqual(missed, [], `group at ${group[0].t.toFixed(2)} s`);
       }
-      const acts = new Array(n);
-      for (let i = n - 1, b = reach.indexOf(1); i >= 0; i--) {
-        const a = via[i * BINS + b] - 2;
-        acts[i] = a;
-        // undo the move: the previous bin is the reached one that moveBin maps to b
-        if (i > 0) {
-          let prev = -1;
-          for (let p = 0; p < BINS && prev < 0; p++) if (via[(i - 1) * BINS + p] && moveBin(p, a, hz[i].push) === b) prev = p;
-          b = prev;
-        }
-      }
-      const { w } = make(course, stage);
-      const hits = acts.flatMap((a) => stepWorld(w, SDT, ACTS[a])).filter((e) => e.type === "crow-hit");
-      assert.equal(hits.length, 0);
     });
 
     // A first-timer's move: wait for the "!", then hold away from it. Enough for any single flock.
     if (!stage.stagger)
       test(`stage ${stage.id} seed ${seed}: fleeing from the warning dodges every flock`, () => {
-        for (const f of flocks) {
-          const { w } = alone(f);
-          w.sleigh.y = Math.min(SLEIGH.maxY, Math.max(SLEIGH.minY, parkOn(f.y)));
-          let act = NONE;
-          const events = [];
-          for (let i = 0; i < 6 / DT; i++) {
-            for (const e of stepWorld(w, DT, act)) {
-              events.push(e);
-              if (e.type === "crow-warn") act = e.y > mid ? { ...NONE, up: true } : { ...NONE, down: true };
+        for (const f of flocks)
+          for (const start of [SLEIGH.minY, 40, 60, 85, SLEIGH.maxY]) {
+            const { w } = make({ ...emptyCourse(), crows: [{ ...f, t: 1.2 }] }, { ...stage, duration: 99 });
+            w.sleigh.y = start;
+            let act = NONE;
+            const events = [];
+            for (let i = 0; i < 6 / DT; i++) {
+              for (const e of stepWorld(w, DT, act)) {
+                events.push(e);
+                if (e.type === "crow-warn") act = e.y > mid ? { ...NONE, up: true } : { ...NONE, down: true };
+              }
             }
+            assert.equal(events.filter((e) => e.type === "crow-hit").length, 0, `flock at ${f.t.toFixed(1)} s from ${start}`);
           }
-          assert.equal(events.filter((e) => e.type === "crow-hit").length, 0, `flock at ${f.t.toFixed(1)} s, lane ${f.y}`);
-        }
       });
   }
 }

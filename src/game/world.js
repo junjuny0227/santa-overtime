@@ -15,6 +15,33 @@ export const INVULN = 1.5;
 // A crow is placed by its center. It flies left at the scroll plus `speed`, bobbing at `wave` rad/s.
 // Its center stays in top..bottom: there its box always meets a reachable sleigh box, and the sprite clears the HUD.
 export const CROW = { speed: 80, w: 14, hit: { w: 10, h: 6 }, wave: 4, top: 28, bottom: 118 };
+// a stage-3 pair's second flock flies at least this far from the first flock's lane
+export const PAIR_GAP = 24;
+
+// The lanes a flock can take: every bird, wave included, stays inside CROW.top..bottom.
+export function laneRange(f) {
+  const spread = Math.max(...f.birds.map((b) => Math.abs(b.dy))) + f.wave;
+  return [CROW.top + spread, CROW.bottom - spread];
+}
+
+// Where a flock flies, fixed when its warning shows: `lane` (its center row) and `shift` (added to every bird's wave
+// phase, so the formation keeps its shape). An aimed flock centers on the sleigh's hit box, as near as its range
+// allows, and is timed so its bird nearest that height passes the sleigh as close to it as the wave reaches. A pair's
+// second flock (`opposite`, a seeded 0..1) goes to the roomier side of the first flock's lane `prev`, at least
+// PAIR_GAP away, and keeps its own phases.
+export function aimFlock(f, stage, sleighY, prev) {
+  const [lo, hi] = laneRange(f);
+  if (f.opposite != null) {
+    const up = prev - PAIR_GAP - lo, down = hi - prev - PAIR_GAP;
+    return { lane: up > down ? prev - PAIR_GAP - f.opposite * up : prev + PAIR_GAP + f.opposite * down, shift: 0 };
+  }
+  const c = sleighY + SLEIGH.hit.dy + SLEIGH.hit.h / 2, lane = Math.min(hi, Math.max(lo, c));
+  if (!f.wave) return { lane, shift: 0 };
+  const b = f.birds.reduce((n, b) => (Math.abs(lane + b.dy - c) < Math.abs(lane + n.dy - c) ? b : n));
+  const meets = f.t + (VIEW_W + CROW.w / 2 + b.dx - (SLEIGH.x + SLEIGH.hit.dx + SLEIGH.hit.w / 2)) / (stage.scroll + CROW.speed);
+  const s = Math.min(1, Math.max(-1, (c - lane - b.dy) / f.wave));
+  return { lane, shift: Math.asin(s) - CROW.wave * meets - b.ph };
+}
 
 const GIFT_SIZE = 6;
 const COCOA_SIZE = 8;
@@ -33,6 +60,7 @@ export function createWorld(stage, course, score) {
     gust: null,
     gustWarn: null,
     crowWarn: [],
+    aims: [], // each flock's aimFlock() in course.crows, once warned
     invuln: 0,
     cooldown: 0,
     done: false,
@@ -87,16 +115,18 @@ export function stepWorld(w, dt, actions) {
     events.push({ type: "drop" });
   }
 
-  // spawns: a flock is warned CROW_WARN seconds before its lead bird enters at the right edge
+  // spawns: a flock is warned CROW_WARN seconds before its lead bird enters at the right edge, and takes its lane then
   while (w.next.crowWarn < course.crows.length && w.t >= course.crows[w.next.crowWarn].t - CROW_WARN) {
-    events.push({ type: "crow-warn", y: course.crows[w.next.crowWarn++].y });
+    const k = w.next.crowWarn++;
+    w.aims[k] = aimFlock(course.crows[k], stage, w.sleigh.y, w.aims[k - 1]?.lane);
+    events.push({ type: "crow-warn", y: w.aims[k].lane });
   }
   while (w.next.crow < course.crows.length && w.t >= course.crows[w.next.crow].t) {
-    const f = course.crows[w.next.crow++];
-    for (const b of f.birds) w.crows.push({ x: VIEW_W + CROW.w / 2 + b.dx, y: f.y + b.dy, lane: f.y + b.dy, amp: f.wave, ph: b.ph });
+    const k = w.next.crow++, f = course.crows[k], { lane, shift } = w.aims[k];
+    for (const b of f.birds) w.crows.push({ x: VIEW_W + CROW.w / 2 + b.dx, y: lane + b.dy, lane: lane + b.dy, amp: f.wave, ph: b.ph + shift });
   }
   while (w.next.crowWarnEnd < w.next.crowWarn && w.t >= course.crows[w.next.crowWarnEnd].t + CROW_HANDOFF) w.next.crowWarnEnd++;
-  w.crowWarn = course.crows.slice(w.next.crowWarnEnd, w.next.crowWarn).map((f) => ({ y: f.y, at: f.t }));
+  w.crowWarn = course.crows.slice(w.next.crowWarnEnd, w.next.crowWarn).map((f, i) => ({ y: w.aims[w.next.crowWarnEnd + i].lane, at: f.t }));
   while (w.next.cocoa < course.cocoas.length && w.t >= course.cocoas[w.next.cocoa].t) {
     w.cocoas.push({ x: COCOA_SPAWN_X, y: course.cocoas[w.next.cocoa++].y });
   }

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { STAGES } from "../src/game/stages.js";
 import { buildCourse } from "../src/game/spawn.js";
-import { CROW, SLEIGH } from "../src/game/world.js";
+import { CROW, SLEIGH, laneRange, aimFlock } from "../src/game/world.js";
 import { crowGroups } from "./crow-groups.js";
 
 const [s1, s2, s3] = STAGES;
@@ -71,21 +71,25 @@ test("stage 2 sends loose flocks of 2-3 with a gentle wave", () => {
   }
 });
 
-test("stage 3 sends two stage-2 flocks together, one high and one low, the second slightly behind", () => {
+test("stage 3 sends two stage-2 flocks together, an aimed one, then one opposite it slightly behind", () => {
   const pairs = groups(s3);
-  const mid = (CROW.top + CROW.bottom) / 2;
   for (const [a, b] of pairs) {
     for (const f of [a, b]) {
       assert.ok(f.birds.length >= 2 && f.birds.length <= 3, `${f.birds.length} birds`);
       assert.equal(f.wave, s2.wave);
     }
-    assert.ok(Math.min(a.y, b.y) < mid && Math.max(a.y, b.y) > mid, `lanes ${a.y} ${b.y} straddle the middle`);
-    assert.ok(Math.abs(a.y - b.y) >= 24, `lanes ${a.y} ${b.y} differ`);
+    assert.equal(a.opposite, undefined, "the first flock is aimed");
+    assert.ok(b.opposite >= 0 && b.opposite < 1, `opposite ${b.opposite}`);
     const lag = b.t - a.t;
     assert.ok(lag >= s3.stagger[0] && lag <= s3.stagger[1], `lag ${lag}`);
     assert.ok(b.t < s3.duration);
   }
-  assert.ok(new Set(pairs.map(([a]) => a.y < mid)).size === 2, "sometimes the high flock leads, sometimes the low one");
+  assert.ok(new Set(pairs.map(([, b]) => b.opposite)).size > 1, "the opposite flock's place varies");
+});
+
+test("the course holds no lanes: only times and shapes, the same whatever the player does", () => {
+  for (const s of STAGES) for (const f of buildCourse(s, 1225).crows) assert.ok(!("y" in f), "no fixed lane");
+  for (const f of [...buildCourse(s1, 1225).crows, ...buildCourse(s2, 1225).crows]) assert.equal(f.opposite, undefined, "aimed");
 });
 
 test("flocks come in time order", () => {
@@ -95,16 +99,22 @@ test("flocks come in time order", () => {
   }
 });
 
-test("every bird flies within the sleigh's reachable band, and no flock fills it", () => {
+test("every bird, wherever it is aimed, flies within the sleigh's reachable band, and no flock fills it", () => {
   // sleigh y values whose hit box a crow centered at y can touch
   const reach = SLEIGH.maxY - SLEIGH.minY;
   for (const s of STAGES)
     for (const f of buildCourse(s, 1225).crows) {
-      const ys = f.birds.map((b) => f.y + b.dy);
-      const lo = Math.min(...ys) - f.wave, hi = Math.max(...ys) + f.wave;
-      assert.ok(lo >= CROW.top && hi <= CROW.bottom, `lane ${lo}..${hi}`);
-      const blocked = hi - lo + CROW.hit.h + SLEIGH.hit.h;
-      assert.ok(blocked <= reach / 2, `blocks ${blocked} of ${reach}`);
+      const [from, to] = laneRange(f);
+      assert.ok(from <= to, `lane range ${from}..${to}`);
+      for (let y = SLEIGH.minY; y <= SLEIGH.maxY; y += 4)
+        for (const prev of f.opposite == null ? [undefined] : [from, 73, to]) {
+          const { lane } = aimFlock(f, s, y, prev);
+          const ys = f.birds.map((b) => lane + b.dy);
+          const lo = Math.min(...ys) - f.wave, hi = Math.max(...ys) + f.wave;
+          assert.ok(lo >= CROW.top && hi <= CROW.bottom, `lane ${lo}..${hi}`);
+          const blocked = hi - lo + CROW.hit.h + SLEIGH.hit.h;
+          assert.ok(blocked <= reach / 2, `blocks ${blocked} of ${reach}`);
+        }
     }
   // and the band itself is a real threat zone: a crow at its edges still touches a sleigh at minY / maxY
   assert.ok(CROW.top - CROW.hit.h / 2 < SLEIGH.minY + SLEIGH.hit.dy + SLEIGH.hit.h);
