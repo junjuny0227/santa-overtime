@@ -63,6 +63,7 @@ export function createOverlay(root, handlers) {
   const result = el("section", "screen panel result");
   const heading = el("h2");
   const stats = el("p", "lead");
+  const resultBest = el("p", "best");
   const rank = el("p", "rank");
   const newBest = el("p", "newbest", "신기록!");
   const buttons = el("div", "buttons");
@@ -74,6 +75,7 @@ export function createOverlay(root, handlers) {
   result.append(
     heading,
     stats,
+    resultBest,
     rank,
     newBest,
     buttons,
@@ -119,6 +121,8 @@ export function createOverlay(root, handlers) {
       hideAll();
       heading.textContent = summary.cleared ? "오늘 밤 배송 완료!" : "과로로 조기 퇴근...";
       stats.textContent = `배송 ${summary.delivered}개 · 최고 콤보 x${summary.maxStreak} · ${summary.score}점`;
+      resultBest.hidden = !(summary.best > 0);
+      resultBest.textContent = `최고 기록 ${summary.best}점`;
       rank.textContent = summary.rank;
       newBest.hidden = !summary.isNewBest;
       result.hidden = false;
