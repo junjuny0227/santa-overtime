@@ -477,6 +477,8 @@ tests/*.test.js
 **Files:**
 - Modify: `src/game/stages.js`, `src/game/rank.js`, `src/game/world.js` (numbers only), test expectations if their pinned numbers change
 
+Note: the `RANKS` and stage table values above are provisional; the tuned values live in `src/game/rank.js` and `src/game/stages.js`.
+
 - [ ] **Step 1: Playtest.** Play several full runs in Playwright, using scripted inputs: one that drops at every chimney, and one with random inputs. Record the scores.
 - [ ] **Step 2: Tune.** Adjust the `RANKS` thresholds:
   - A careful player should reach "정규직 루돌프".
