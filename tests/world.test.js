@@ -4,7 +4,7 @@ import { newScore } from "../src/game/score.js";
 import { HOUSE_KINDS } from "../src/game/houses.js";
 import { STAGES } from "../src/game/stages.js";
 import { buildCourse } from "../src/game/spawn.js";
-import { VIEW_W } from "../src/config.js";
+import { VIEW_W, COURSE_SEED } from "../src/config.js";
 import { STEP_DT } from "../src/loop.js";
 import { crowGroups } from "./crow-groups.js";
 import { overlaps } from "../src/game/collide.js";
@@ -365,16 +365,14 @@ function stepBack(next, p, blocked, out) {
 // first, not the sleigh).
 const aimsFrom = (stage, group, y) => group.reduce((a, f) => [...a, aimFlock(f, stage, y, a.at(-1)?.lane)], []);
 // A group's trace spans from just before its first warning until its last bird is far past the sleigh.
-const spanOf = (group) => {
-  const from = Math.max(0, group[0].t - CROW_WARN - 0.05);
-  return { from, steps: Math.round((group.at(-1).t + 3.5 - from) / SDT) };
-};
+const spanOf = (group, from = Math.max(0, group[0].t - CROW_WARN - 0.05)) => ({ from, steps: Math.round((group.at(-1).t + 3.5 - from) / SDT) });
 
 // The group alone at its real time with the stage's real gusts, flown by the world's own code (hits off). Per step: the
 // gust push, the clock, and each bird whose box is level with the sleigh's in x (its flock k, course bird b and x).
 // None of that depends on the sleigh. Its height does, through the aims: blockedAt() places each bird as the world would.
-function groupTrace(stage, group, gusts) {
-  const { from, steps: n } = spanOf(group);
+// `start` 0 runs the clock from the stage's start, so step i is the world's own step i.
+function groupTrace(stage, group, gusts, start) {
+  const { from, steps: n } = spanOf(group, start);
   const { w } = make({ ...emptyCourse(), crows: group, gusts: gusts.filter((g) => g.t + g.dur > from) }, { ...stage, duration: 999 });
   w.t = from;
   const who = new Map(), s = sleighBox(0), steps = [];
@@ -489,7 +487,8 @@ test("the aimed search agrees with the per-bin search and with the world", () =>
 });
 
 for (const stage of STAGES.filter((s) => s.crowEvery != null)) {
-  for (const seed of [1225, 1, 2]) {
+  for (const seed of [1225, 1, 2, 3, 4]) {
+    const proved = [1225, 1, 2].includes(seed); // the exhaustive searches run on 3 seeds to keep the suite fast
     const course = buildCourse(stage, seed);
     const flocks = course.crows;
     const groups = crowGroups(stage, flocks);
@@ -532,6 +531,7 @@ for (const stage of STAGES.filter((s) => s.crowEvery != null)) {
     // Each group alone, at its real time and with the stage's real gusts: from every height the sleigh can be at when
     // the group's first warning shows, the group aimed from there can be passed without a hit. The search knows every
     // gust in advance, including ones not yet warned when the crows' warning shows.
+    if (proved)
     test(`stage ${stage.id} seed ${seed}: from every height at its warning, every aimed group can be passed, gusts included`, () => {
       for (const group of groups) {
         const tr = traceOf(group);
@@ -556,6 +556,40 @@ for (const stage of STAGES.filter((s) => s.crowEvery != null)) {
         assert.deepEqual(missed, [], `group at ${group[0].t.toFixed(2)} s`);
       }
     });
+
+    // End to end on the real course: at each group's first warning the world aims it from wherever the sleigh is (the
+    // history so far); a path through that group's safe sets is flown in the world with hits on, then the sleigh coasts
+    // to the next warning. No hit in the whole stage: the per-group proofs compose through notBefore in spawn.js.
+    if (seed === COURSE_SEED)
+      test(`stage ${stage.id} seed ${seed}: per-group hitless paths, aims and history included, fly the whole stage without a hit`, () => {
+        const { w } = make(course, stage);
+        const firsts = new Map(groups.map((g) => [flocks.indexOf(g[0]), g]));
+        let plan = null;
+        const events = [];
+        for (let i = 0; i < Math.round(stage.duration / SDT); i++) {
+          let act = NONE;
+          if (plan && i > plan.tr.warn && i <= plan.tr.last) {
+            const b = binOf(w.sleigh.y), p = plan.tr.steps[i].push;
+            act = ACTS[[0, -1, 1].find((a) => hasBit(plan.safe[i], moveBin(b, a, p)))];
+          }
+          const k = w.next.crowWarn;
+          events.push(...stepWorld(w, SDT, act));
+          for (let j = k; j < w.next.crowWarn; j++) {
+            const group = firsts.get(j);
+            if (!group) continue;
+            const tr = groupTrace(stage, group, course.gusts, 0), aims = aimsFrom(stage, group, w.sleigh.y);
+            assert.equal(tr.warn, i, "the trace runs on the world's own steps");
+            assert.deepEqual(w.aims[j], aims[0], "the world aimed as the search assumes");
+            assert.equal(yOf(binOf(w.sleigh.y)), w.sleigh.y, "the sleigh is on the grid");
+            const safe = [];
+            for (const [s, set] of safeBack(tr, group, aims)) safe[s] = set.slice();
+            assert.equal(hasBit(safe[i], binOf(w.sleigh.y)), 1, `group at ${group[0].t.toFixed(2)} s from ${w.sleigh.y}`);
+            plan = { tr, safe };
+          }
+        }
+        assert.ok(plan, "the stage has crows");
+        assert.deepEqual(events.filter((e) => e.type === "crow-hit"), []);
+      });
 
     // A first-timer's move: wait for the "!", then hold away from it. Enough for any single flock.
     if (!stage.stagger)
