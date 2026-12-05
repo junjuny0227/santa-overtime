@@ -441,3 +441,24 @@ test("hostile race messages are dropped and never reach the game", () => {
   const ok = run(r.room, from(GUEST, "state", sample({ y: 1e6, score: 1e9 }), 4));
   assert.deepEqual(ok.events, [{ type: "peerState", s: sample({ y: 180, score: 125000 }) }]);
 });
+
+test("a peer whose run is already final is not settled away by a quiet spell: they come back and rematch works", () => {
+  let { host } = bothInResult();
+  host = run(host, from(GUEST, "state", sample({ score: 400, state: "done" }), 10.5)).room;
+  const quiet = run(host, { type: "tick", now: 16 });
+  assert.equal(quiet.room.lost, true);
+  assert.equal(quiet.room.gone, false, "the result cannot flip any more: nothing to lock");
+  assert.ok(!quiet.sent.some((m) => m.event === "bye"));
+  const back = run(quiet.room, from(GUEST, "hb", { phase: "result", final: sample({ score: 400, state: "done" }), rematch: true }, 17));
+  assert.equal(back.room.lost, false);
+  assert.equal(back.room.rematch.peer, true);
+  assert.equal(run(back.room, { type: "rematch", now: 18 }).room.phase, "lobby");
+});
+
+test("a side that settled the peer away sends no more hb, so a peer that missed the bye times out too", () => {
+  const { host } = bothInResult();
+  const settled = run(host, { type: "tick", now: 14.1 });
+  assert.equal(settled.room.gone, true);
+  const later = tickFor(settled.room, 14.2, 30, null);
+  assert.deepEqual(later.sent.filter((m) => m.event === "hb"), []);
+});

@@ -176,9 +176,10 @@ export function reduce(room, action) {
   }
 
   // in my result with the peer lost and not finished: the result is decided by the disconnect and must not flip
-  // later, so the peer is dropped (gone) and told so (bye) in case they can still hear me
+  // later, so the peer is dropped (gone) and told so (bye) in case they can still hear me. A peer whose run is already
+  // final cannot flip anything: a quiet spell then just waits for them to come back (rematch still works).
   function settle() {
-    if (r.phase !== "result" || !r.lost || r.gone) return;
+    if (r.phase !== "result" || !r.lost || r.gone || finished(r.peerRun)) return;
     r.gone = true;
     out("bye");
   }
@@ -208,7 +209,8 @@ export function reduce(room, action) {
     }
     if (r.peer && !r.lost && now - r.at.heard >= SILENCE) peerQuit(false);
     if (r.phase === "play" && mine && now - r.at.state >= STATE_EVERY - STATE_SLACK) sendState(mine);
-    if ((r.phase === "lobby" || r.phase === "result") && r.peer && now - r.at.hb >= HB_EVERY - 1e-9) {
+    // no hb to a peer who is gone: one that missed the bye then sees me go quiet and times out as well
+    if ((r.phase === "lobby" || r.phase === "result") && r.peer && !r.gone && now - r.at.hb >= HB_EVERY - 1e-9) {
       r.at.hb = now;
       const hb = { round: r.round, phase: r.phase };
       if (r.phase === "result") Object.assign(hb, { final: r.mine, rematch: r.rematch.me });
