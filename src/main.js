@@ -114,8 +114,10 @@ function startGameApp() {
       btn.textContent = ok ? "복사 완료!" : "복사 실패";
       setTimeout(() => (btn.textContent = label), 1500);
     },
+    onMute: toggleMute,
   });
   ui.showTitle(best);
+  ui.setMuted(audio.muted);
 
   function begin() {
     if (game.mode !== "title" && game.mode !== "result") return;
@@ -163,6 +165,7 @@ function startGameApp() {
 
   function step(dt) {
     if (input.consumePressed("pause") && game.mode !== "title" && game.mode !== "result") setPaused(game, !game.paused);
+    if (input.consumePressed("mute")) toggleMute();
     const actions = { up: input.isDown("up"), down: input.isDown("down"), drop: input.consumePressed("drop") };
     if (game.paused) return;
     const prev = { mode: game.mode, timer: game.timer };
@@ -204,6 +207,12 @@ function startGameApp() {
   function syncAudio() {
     const runPaused = game.paused && game.mode !== "title" && game.mode !== "result";
     audio.setActive(focused && !document.hidden && !runPaused);
+  }
+
+  function toggleMute() {
+    const muted = audio.toggleMute();
+    ui.setMuted(muted);
+    if (!muted) blip();
   }
 
   // Space or Enter starts a run from the title screen; Enter retries from the result screen

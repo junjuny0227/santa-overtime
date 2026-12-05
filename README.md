@@ -7,6 +7,7 @@
 - 이동: `↑` `↓` 또는 `W` `S`
 - 선물 투하: `Space`
 - 일시정지: `P` 또는 `Esc`
+- 음소거: `M` (또는 화면 오른쪽 아래 스피커 아이콘). 설정은 기억돼요.
 - 시작: `Space` 또는 `Enter` (또는 "출근하기" 버튼)
 - 다시 출근: 결과 화면에서 `Enter` (또는 "다시 출근하기" 버튼)
 
@@ -32,6 +33,10 @@ npm test
 node tools/font-charset.mjs > chars.txt
 pyftsubset Galmuri11-full.woff2 --text-file=chars.txt --flavor=woff2 --output-file=assets/fonts/Galmuri11.woff2
 ```
+
+## 사운드
+
+효과음과 배경음악은 음원 파일 없이 Web Audio로 코드에서 합성해요. 배경음악은 저작권이 끝난 캐롤 멜로디(O Tannenbaum, Jingle Bells, Deck the Halls, We Wish You a Merry Christmas, Joy to the World)를 8비트 칩튠으로 직접 편곡했어요.
 
 ## 크레딧 / 라이선스
 

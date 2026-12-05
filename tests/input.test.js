@@ -13,6 +13,7 @@ test("keyToAction maps keys and returns null for unmapped", () => {
   assert.equal(keyToAction("Space"), "drop");
   assert.equal(keyToAction("Escape"), "pause");
   assert.equal(keyToAction("KeyP"), "pause");
+  assert.equal(keyToAction("KeyM"), "mute");
   assert.equal(keyToAction("KeyQ"), null);
 });
 

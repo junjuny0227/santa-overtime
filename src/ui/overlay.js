@@ -16,6 +16,13 @@ export function startsRun(e, mode) {
   return false;
 }
 
+// a pixel speaker, with sound waves or with a cross
+const SPEAKER = "M1 3h2v3H1zM3 2h1v5H3zM4 1h1v7H4z";
+const svg = (extra) =>
+  `<svg viewBox="0 0 10 9" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="${SPEAKER}${extra}"/></svg>`;
+const SPEAKER_ON = svg("M6 3h1v3H6zM8 1h1v7H8z");
+const SPEAKER_OFF = svg("M6 3h1v1H6zM8 3h1v1H8zM7 4h1v1H7zM6 5h1v1H6zM8 5h1v1H8z");
+
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -38,7 +45,7 @@ function button(label, onClick, className = "") {
  * `root` is the overlay div laid over the canvas.
  */
 export function createOverlay(root, handlers) {
-  const { onStart, onRetry, onSaveCard, onCopy } = handlers;
+  const { onStart, onRetry, onSaveCard, onCopy, onMute } = handlers;
 
   // title
   const title = el("section", "screen panel title");
@@ -48,7 +55,7 @@ export function createOverlay(root, handlers) {
     el("h1", "", "산타의 야근"),
     el("p", "lead", "크리스마스 이브, 오늘도 야근이다. 굴뚝에 선물을 배송하라!"),
     startBtn,
-    el("p", "keys", "↑↓ / W S 이동 · Space 선물 투하 · P/Esc 일시정지"),
+    el("p", "keys", "↑↓ / W S 이동 · Space 선물 투하 · P/Esc 일시정지 · M 음소거"),
     bestLine,
   );
 
@@ -90,9 +97,12 @@ export function createOverlay(root, handlers) {
   root.addEventListener("keydown", blockSpace);
   root.addEventListener("keyup", blockSpace);
 
+  // the speaker in the bottom-right corner, over the ground and clear of the HUD; it stays on every screen
+  const mute = button("", onMute, "mute");
+
   const screens = [title, banner, pause, result];
   for (const s of screens) s.hidden = true;
-  root.append(...screens);
+  root.append(...screens, mute);
 
   function hideAll() {
     for (const s of screens) s.hidden = true;
@@ -116,6 +126,11 @@ export function createOverlay(root, handlers) {
     },
     showPause(on) {
       pause.hidden = !on;
+    },
+    setMuted(muted) {
+      mute.innerHTML = muted ? SPEAKER_OFF : SPEAKER_ON;
+      mute.setAttribute("aria-label", muted ? "소리 켜기" : "음소거");
+      mute.setAttribute("aria-pressed", String(muted));
     },
     showResult(summary) {
       hideAll();

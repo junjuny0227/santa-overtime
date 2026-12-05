@@ -6,6 +6,7 @@ const KEY_ACTIONS = {
   Space: "drop",
   Escape: "pause",
   KeyP: "pause",
+  KeyM: "mute",
 };
 
 export function keyToAction(code) {
