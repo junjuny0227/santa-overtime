@@ -1,4 +1,4 @@
-import { GROUND_Y } from "../config.js";
+import { GROUND_Y, VIEW_W } from "../config.js";
 import { onDeliver, onMiss, onHit, onCocoa } from "./score.js";
 import { bodyRect, chimneyRect } from "./houses.js";
 import { overlaps } from "./collide.js";
@@ -6,14 +6,15 @@ import { overlaps } from "./collide.js";
 export const SLEIGH = { x: 56, minY: 16, maxY: 112, speed: 90, hit: { dx: 4, dy: 3, w: 24, h: 10 } };
 export const GIFT_COOLDOWN = 0.35;
 export const GIFT_G = 220;
-export const ICICLE_G = 70;
 export const GUST_PUSH = 45;
 export const GUST_WARN = 1.0;
+export const CROW_WARN = 1.0;
 export const INVULN = 1.5;
+// A crow is placed by its center. It flies left at the scroll plus `speed`, bobbing at `wave` rad/s.
+// Its center stays in top..bottom: there its box always meets a reachable sleigh box, and the sprite clears the HUD.
+export const CROW = { speed: 80, w: 14, hit: { w: 10, h: 6 }, wave: 4, top: 27, bottom: 118 };
 
 const GIFT_SIZE = 6;
-const ICICLE_W = 6;
-const ICICLE_H = 14;
 const COCOA_SIZE = 8;
 const COCOA_SPAWN_X = 330;
 
@@ -25,14 +26,15 @@ export function createWorld(stage, course, score) {
     score,
     sleigh: { y: 60 },
     gifts: [],
-    icicles: [],
+    crows: [],
     cocoas: [],
     gust: null,
     gustWarn: null,
+    crowWarn: [],
     invuln: 0,
     cooldown: 0,
     done: false,
-    next: { icicle: 0, gust: 0, cocoa: 0 },
+    next: { crow: 0, crowWarn: 0, gust: 0, cocoa: 0 },
   };
 }
 
@@ -82,10 +84,15 @@ export function stepWorld(w, dt, actions) {
     w.cooldown = GIFT_COOLDOWN;
   }
 
-  // spawns
-  while (w.next.icicle < course.icicles.length && w.t >= course.icicles[w.next.icicle].t) {
-    w.icicles.push({ x: course.icicles[w.next.icicle++].x, y: -ICICLE_H, vy: 0 });
+  // spawns: a flock is warned CROW_WARN seconds before its lead bird enters at the right edge
+  while (w.next.crowWarn < course.crows.length && w.t >= course.crows[w.next.crowWarn].t - CROW_WARN) {
+    events.push({ type: "crow-warn", y: course.crows[w.next.crowWarn++].y });
   }
+  while (w.next.crow < course.crows.length && w.t >= course.crows[w.next.crow].t) {
+    const f = course.crows[w.next.crow++];
+    for (const b of f.birds) w.crows.push({ x: VIEW_W + CROW.w / 2 + b.dx, y: f.y + b.dy, lane: f.y + b.dy, amp: f.wave, ph: b.ph });
+  }
+  w.crowWarn = course.crows.slice(w.next.crow, w.next.crowWarn).map((f) => ({ y: f.y, at: f.t }));
   while (w.next.cocoa < course.cocoas.length && w.t >= course.cocoas[w.next.cocoa].t) {
     w.cocoas.push({ x: COCOA_SPAWN_X, y: course.cocoas[w.next.cocoa++].y });
   }
@@ -114,24 +121,19 @@ export function stepWorld(w, dt, actions) {
     return true;
   });
 
-  // icicles
+  // crows
   const sleighBox = { x: SLEIGH.x + SLEIGH.hit.dx, y: w.sleigh.y + SLEIGH.hit.dy, w: SLEIGH.hit.w, h: SLEIGH.hit.h };
-  w.icicles = w.icicles.filter((i) => {
-    i.x -= stage.scroll * dt;
-    i.vy += ICICLE_G * dt;
-    i.y += i.vy * dt;
-    const rect = { x: i.x, y: i.y, w: ICICLE_W, h: ICICLE_H };
+  w.crows = w.crows.filter((c) => {
+    c.x -= (stage.scroll + CROW.speed) * dt;
+    c.y = c.lane + c.amp * Math.sin(CROW.wave * w.t + c.ph);
+    const rect = { x: c.x - CROW.hit.w / 2, y: c.y - CROW.hit.h / 2, w: CROW.hit.w, h: CROW.hit.h };
     if (w.invuln <= 0 && overlaps(rect, sleighBox)) {
       onHit(score);
       w.invuln = INVULN;
-      events.push({ type: "hit", ...center(sleighBox) });
+      events.push({ type: "crow-hit", x: c.x, y: c.y });
       return false;
     }
-    if (i.y + ICICLE_H >= GROUND_Y) {
-      events.push({ type: "icicle-land", x: i.x, y: GROUND_Y });
-      return false;
-    }
-    return true;
+    return c.x >= -CROW.w;
   });
 
   // cocoas

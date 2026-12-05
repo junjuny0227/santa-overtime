@@ -69,12 +69,13 @@ test("hearts reaching 0 in play ends the run with gameover", () => {
   assert.ok(types.indexOf("gameover") >= 0 && types.indexOf("gameover") < types.indexOf("mode"));
 });
 
-test("an icicle hit at 1 heart ends the run", () => {
+test("a crow hit at 1 heart ends the run", () => {
   const g = createGame(1225);
   startGame(g);
   while (g.mode !== "play") stepGame(g, DT);
   g.score.hearts = 1;
-  g.world.icicles.push({ x: 60, y: g.world.sleigh.y, vy: 0 });
+  const lane = g.world.sleigh.y + 8;
+  g.world.crows.push({ x: 80, y: lane, lane, amp: 0, ph: 0 });
   const ev = [];
   for (let i = 0; i < 10 && g.mode === "play"; i++) ev.push(...stepGame(g, DT, {}));
   assert.equal(g.mode, "result");

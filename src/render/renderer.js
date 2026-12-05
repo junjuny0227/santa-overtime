@@ -2,12 +2,12 @@
 import { createFrame, clearFrame, composite, painterFor, hex, mix, rand, Rng } from "../../vendor/pixelfx/core/index.js";
 import { VIEW_W, VIEW_H, GROUND_Y } from "../config.js";
 import { STAGES } from "../game/stages.js";
-import { SLEIGH, GUST_WARN, screenX } from "../game/world.js";
+import { SLEIGH, GUST_WARN, CROW, screenX } from "../game/world.js";
 import { HOUSE_KINDS } from "../game/houses.js";
 import { multiplier, MAX_HEARTS } from "../game/score.js";
 import { TRANSITION } from "../game/state.js";
 import { XMAS, SKIES } from "./palette.js";
-import { SLEIGH_FRAMES, SLEIGH_OFFSET, HOUSES, HOUSE_CHIMNEY_H, GIFTS, COCOA, ICICLE, TREE, HEART, PALS } from "./sprites.js";
+import { SLEIGH_FRAMES, SLEIGH_OFFSET, HOUSES, HOUSE_CHIMNEY_H, GIFTS, COCOA, CROW_FRAMES, TREE, HEART, PALS } from "./sprites.js";
 
 const H = (list) => list.map(hex);
 const RED = H(XMAS.red), GOLD = H(XMAS.gold), SNOW = H(XMAS.snow);
@@ -260,6 +260,44 @@ function drawGust(p, g, t, cy) {
   }
 }
 
+// ---- crows: a blinking "!" at the right edge on the incoming flock's lane, in the wind's ice colors
+const BANG = [
+  ".ooooo.",
+  "owwwwwo",
+  "owwwwwo",
+  "owwwwwo",
+  ".owwwo.",
+  ".owwwo.",
+  "..owo..",
+  "..owo..",
+  "...o...",
+  "..ooo..",
+  ".owwwo.",
+  ".owwwo.",
+  "..ooo..",
+];
+const BANG_X = VIEW_W - 11;
+const FLAP = [0, 1, 2, 1];
+
+// dimmed where it would sit over a house or chimney at the right edge
+function drawCrowWarn(p, w, cw, t) {
+  if (frac(t * 4) > 0.65) return; // blink 4 times a second, like the gust chevron
+  const H = BANG.length, y = Math.min(GROUND_Y - H - 2, Math.max(HUD_BOTTOM, Math.round(cw.y - H / 2)));
+  let a = 1;
+  for (const house of w.course.houses) {
+    const sx = screenX(w, house.x), kind = HOUSE_KINDS[house.kind];
+    if (BANG_X + 7 > sx && BANG_X < sx + kind.w && y + H > GROUND_Y - kind.h - HOUSE_CHIMNEY_H) a = 0.45;
+  }
+  p.glow(BANG_X + 3, y + 6, 12, WIND.mid, 0.35 * a);
+  p.sprite(BANG, CHEVRON_PAL, BANG_X, y, { a });
+}
+
+function drawCrow(p, c, t) {
+  const art = CROW_FRAMES[FLAP[Math.floor(t * 10 + c.ph * 2) % 4]];
+  p.glow(c.x, c.y, 9, WIND.dim, 0.2);
+  p.sprite(art, PALS.crow, Math.round(c.x - CROW.w / 2), Math.round(c.y - art.length / 2));
+}
+
 // ---- what to show: during the second half of a transition the next stage's (empty) scenery is up
 export function viewOf(game) {
   if (game.mode === "transition" && game.timer >= IRIS_SHUT && game.timer < TRANSITION && game.stageIndex + 1 < STAGES.length)
@@ -300,6 +338,7 @@ export function drawScene(frame, game, fxm, state) {
     }
     // after the houses, under the gifts and hazards so nothing the player must see is hidden
     if (windy && w.gustWarn) drawChevron(p, w, v.t);
+    if (windy) for (const cw of w.crowWarn) drawCrowWarn(p, w, cw, v.t);
     for (const g of w.gifts) {
       let i = state.giftColor.get(g);
       if (i === undefined) state.giftColor.set(g, (i = state.nextGift++ % GIFTS.length));
@@ -309,10 +348,7 @@ export function drawScene(frame, game, fxm, state) {
       p.glow(c.x + 4, c.y + 4, 9, WARM, 0.25 + 0.1 * Math.sin(v.t * 6));
       p.sprite(COCOA, PALS.cocoa, Math.round(c.x), Math.round(c.y));
     }
-    for (const i of w.icicles) {
-      p.glow(i.x + 3, i.y + 9, 8, hex("#62c8f4"), 0.3);
-      p.sprite(ICICLE, PALS.icicle, Math.round(i.x), Math.round(i.y));
-    }
+    for (const c of w.crows) drawCrow(p, c, v.t);
   }
 
   if (v.sleighY !== null) drawSleigh(p, v, state);

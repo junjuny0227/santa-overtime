@@ -113,7 +113,7 @@ function buildHouse(kind, lit) {
       set(x, y, ch);
     }
   }
-  // icicles under the eave
+  // ice drips under the eave
   for (let x = 3; x < w - 3; x += 3 + (hash(x, 1) % 3)) set(x, eave + 1, hash(x, 2) % 2 ? "s" : "w");
 
   // walls
@@ -187,21 +187,51 @@ export const COCOA = [
   "..dddd..",
 ];
 
-export const ICICLE = [
-  "mlWWlm",
-  "dlWlmd",
-  ".lWlm.",
-  ".lWmd.",
-  ".lWmd.",
-  "..Wm..",
-  "..Wm..",
-  "..lm..",
-  "..lm..",
-  "..ld..",
-  "..l...",
-  "..l...",
-  "..m...",
-  "..m...",
+// ---- a crow flying left, 14 x 12, centered on its (x, y): wings up, level, down. Near-black would vanish on the
+// night skies, so a pale moonlit rim runs along its back and wings, with a bright eye and a gold beak.
+export const CROW_FRAMES = [
+  [
+    ".........rr...",
+    "........rkkk..",
+    ".......rkkkk..",
+    "......rkkkkk..",
+    "..rr.rkkkkk...",
+    ".rkkrkkkkkk...",
+    "yykekkkkkkkrrr",
+    "..Ykkkkkkkkkkr",
+    "...mmkkkkkmm..",
+    "..............",
+    "..............",
+    "..............",
+  ],
+  [
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..rr..rrrrr...",
+    ".rkkrrmmmmmr..",
+    "yykekkkmmmkkrr",
+    "..Ykkkkkkkkkkr",
+    "...mmkkkkkmm..",
+    "..............",
+    "..............",
+    "..............",
+  ],
+  [
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..rr..........",
+    ".rkkrrrrrrr...",
+    "yykekkkkkkkrrr",
+    "..Ykkkkkkkkkkr",
+    "...mkkkkkkm...",
+    ".....rkkkkm...",
+    ".....rkkkm....",
+    "......rkm.....",
+  ],
 ];
 
 export const TREE = [
@@ -246,7 +276,7 @@ export const PALS = {
     { L: Y5, b: Y3, d: Y1, y: R3, Y: R1 },
   ],
   cocoa: { s: S3, M: R4, m: R3, d: R1, o: "#6a3a22", W: S5, h: R2 },
-  icicle: { W: "#ffffff", l: "#a6ecff", m: "#62c8f4", d: "#2c58aa" },
+  crow: { k: "#15111f", m: "#34304c", r: "#9aaad6", e: "#fff3b8", y: Y4, Y: Y2 },
   tree: { W: S5, w: S4, s: S3, g: G3, G: G1, t: "#4a2c1c", T: "#2e1a10" },
   heart: { r: R3, R: R4, W: R5 },
   heartEmpty: { r: "#2a2440", R: "#3a3458", W: "#3a3458" },

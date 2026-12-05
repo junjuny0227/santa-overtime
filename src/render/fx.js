@@ -6,7 +6,6 @@ import * as aurora from "../../vendor/pixelfx/fx/weather/aurora.js";
 import * as shootingStars from "../../vendor/pixelfx/fx/weather/shooting-stars.js";
 import * as collectBurst from "../../vendor/pixelfx/fx/pickups/collect-burst.js";
 import * as snowflakeBurst from "../../vendor/pixelfx/fx/ice/snowflake-burst.js";
-import * as iceShatter from "../../vendor/pixelfx/fx/ice/ice-shatter.js";
 import * as starIris from "../../vendor/pixelfx/fx/transitions/star-iris.js";
 import * as countdown from "../../vendor/pixelfx/fx/ui/countdown.js";
 import * as confetti from "../../vendor/pixelfx/fx/ui/confetti.js";
@@ -14,6 +13,7 @@ import * as fireworkBurst from "../../vendor/pixelfx/fx/explosions/firework-burs
 import * as fireworkRocket from "../../vendor/pixelfx/fx/explosions/firework-rocket.js";
 import { GROUND_Y, COURSE_SEED } from "../config.js";
 import { XMAS } from "./palette.js";
+import * as feathers from "./feathers.js";
 
 export const SHAKE = 0.2;
 const FIREWORK_EVERY = 0.8;
@@ -23,11 +23,7 @@ const BACKGROUNDS = { snow: [snow], blizzard: [blizzard], aurora: [aurora, shoot
 // Each effect's visual center sits this far above its origin, so we place the origin under the event point.
 const COLLECT_CY = 30;
 const FLAKE_CY = 48;
-// ice-shatter's block is centered 17 px above and 2 px right of its origin; skip its slow crack-up and
-// start just before the white flash, so the hit lands at once.
-const SHATTER_SKIP = 0.58;
-// ...and fade it out before the chunks pile up on its floor; draw it only between the HUD and that floor
-const SHATTER_LIFE = 0.22;
+// feathers are drawn only between the HUD and the ground
 const HUD_BOTTOM = 22;
 
 // Draw an effect through a scratch frame and keep only its pixels in rows y0..y1 (screen space); its light,
@@ -94,17 +90,10 @@ export function createFxManager() {
             add(collectBurst, { x: e.x, y: e.y + COLLECT_CY, palette: XMAS.gold });
             if (e.lit) add(snowflakeBurst, { x: e.x, y: e.y + FLAKE_CY, count: 4, light: 0.6 });
             break;
-          case "hit": {
-            const floor = e.y + 17;
-            const fx = add(iceShatter, { x: e.x - 2, y: floor, light: 0.45 });
-            fx.update(SHATTER_SKIP);
-            fx.stopAfter = SHATTER_LIFE;
-            shots[shots.length - 1].clip = [HUD_BOTTOM, floor - 3];
+          case "crow-hit":
+            add(feathers, { x: e.x, y: e.y });
+            shots[shots.length - 1].clip = [HUD_BOTTOM, GROUND_Y - 1];
             shake = SHAKE;
-            break;
-          }
-          case "icicle-land":
-            add(snowflakeBurst, { x: e.x + 3, y: e.y + 40, count: 5, light: 0.5 });
             break;
           case "cocoa":
             add(collectBurst, { x: e.x, y: e.y + COLLECT_CY, palette: XMAS.red });
@@ -119,10 +108,7 @@ export function createFxManager() {
 
     update(dt) {
       for (const b of bg) b.update(dt);
-      for (const s of shots) {
-        s.fx.update(dt);
-        if (s.fx.stopAfter !== undefined && (s.fx.stopAfter -= dt) <= 0) s.fx.stop();
-      }
+      for (const s of shots) s.fx.update(dt);
       shots = shots.filter((s) => !s.fx.done());
       if (finale) {
         finale.next -= dt;

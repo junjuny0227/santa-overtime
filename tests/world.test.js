@@ -2,12 +2,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { newScore } from "../src/game/score.js";
 import { HOUSE_KINDS } from "../src/game/houses.js";
-import { SLEIGH, GIFT_COOLDOWN, ICICLE_G, GUST_WARN, createWorld, stepWorld, screenX } from "../src/game/world.js";
+import { STAGES } from "../src/game/stages.js";
+import { buildCourse } from "../src/game/spawn.js";
+import { VIEW_W } from "../src/config.js";
+import { SLEIGH, GIFT_COOLDOWN, GUST_WARN, CROW, CROW_WARN, INVULN, createWorld, stepWorld, screenX } from "../src/game/world.js";
 
 const DT = 1 / 60;
 const STAGE = { id: 9, duration: 5, scroll: 40 };
 const NONE = { up: false, down: false, drop: false };
-const emptyCourse = () => ({ houses: [], icicles: [], gusts: [], cocoas: [] });
+const emptyCourse = () => ({ houses: [], crows: [], gusts: [], cocoas: [] });
+const single = (t, y) => ({ t, y, wave: 0, birds: [{ dx: 0, dy: 0, ph: 0 }] });
+// the sleigh y that centers its hit box on a lane
+const parkOn = (lane) => lane - SLEIGH.hit.dy - SLEIGH.hit.h / 2;
 const make = (course = emptyCourse(), stage = STAGE) => {
   const score = newScore();
   return { w: createWorld(stage, course, score), score };
@@ -76,26 +82,110 @@ test("a drop over empty ground misses and resets the streak", () => {
   assert.equal(w.gifts.length, 0);
 });
 
-test("an icicle hit costs a heart, with invulnerability for 1.5 s", () => {
-  // both spawn so the scroll carries them onto the sleigh as they reach its height
-  const x = SLEIGH.x + 12 + STAGE.scroll * Math.sqrt((2 * (60 + SLEIGH.hit.dy)) / ICICLE_G);
-  const { w, score } = make({ ...emptyCourse(), icicles: [{ t: 0, x }, { t: 0.3, x }] });
-  const events = run(w, 3);
-  assert.equal(events.filter((e) => e.type === "hit").length, 1);
-  assert.equal(score.hearts, 2);
-  assert.equal(events.filter((e) => e.type === "icicle-land").length, 1);
+test("a crow enters beyond the right edge on its lane, flies left faster than the scroll and leaves", () => {
+  const { w } = make({ ...emptyCourse(), crows: [single(0, 30)] }, { ...STAGE, duration: 99 });
+  stepWorld(w, DT, NONE);
+  assert.equal(w.crows.length, 1);
+  const c = w.crows[0];
+  assert.ok(c.x - CROW.w / 2 >= VIEW_W - 3, `enters off screen, x ${c.x}`);
+  assert.equal(c.y, 30);
+  const x0 = c.x;
+  run(w, 1);
+  assert.ok(Math.abs(x0 - c.x - (STAGE.scroll + CROW.speed)) < 1, "flies at scroll + its own speed");
+  assert.equal(c.y, 30, "a single crow flies straight");
+  const events = run(w, 4);
+  assert.equal(w.crows.length, 0, "removed past the left edge");
+  assert.equal(events.filter((e) => e.type === "crow-hit").length, 0, "the sleigh at y 60 is clear of lane 30");
 });
 
-test("icicles scroll with the world: one spawned ahead falls into the sleigh", () => {
-  // Spawned at y = -14 (bottom 0), its bottom meets the hit box top (sleigh y 60 + dy 3) after falling 63 px.
-  const T = Math.sqrt((2 * (60 + SLEIGH.hit.dy)) / ICICLE_G);
-  const x = SLEIGH.x + 12 + STAGE.scroll * T;
-  assert.ok(x > SLEIGH.x + SLEIGH.hit.dx + SLEIGH.hit.w, "starts clear of the sleigh");
-  const { w, score } = make({ ...emptyCourse(), icicles: [{ t: 0, x }] });
-  const events = run(w, 3);
-  assert.equal(events.filter((e) => e.type === "hit").length, 1);
+test("a crow in the sleigh's lane costs a heart, bursts, and the next one passes during invulnerability", () => {
+  const lane = 60 + SLEIGH.hit.dy + SLEIGH.hit.h / 2;
+  const { w, score } = make({ ...emptyCourse(), crows: [single(0, lane), single(0.3, lane)] });
+  const events = run(w, 4);
+  const hits = events.filter((e) => e.type === "crow-hit");
+  assert.equal(hits.length, 1);
   assert.equal(score.hearts, 2);
+  assert.ok(INVULN > 0.3);
+  assert.ok(Math.abs(hits[0].y - lane) < 1 && hits[0].x > SLEIGH.x && hits[0].x < SLEIGH.x + 40, "burst where the crow met the sleigh");
+  assert.equal(w.crows.length, 0);
 });
+
+test("a crow is warned CROW_WARN seconds before it enters, then the warning gives way to the crow", () => {
+  assert.equal(CROW_WARN, 1.0);
+  const { w } = make({ ...emptyCourse(), crows: [single(3, 90)] }, { ...STAGE, duration: 99 });
+  const before = run(w, 1.9);
+  assert.deepEqual(w.crowWarn, []);
+  assert.equal(before.filter((e) => e.type === "crow-warn").length, 0);
+  const warned = run(w, 0.2);
+  assert.deepEqual(w.crowWarn, [{ y: 90, at: 3 }]);
+  assert.deepEqual(warned.filter((e) => e.type === "crow-warn"), [{ type: "crow-warn", y: 90 }]);
+  const after = run(w, 1.0);
+  assert.deepEqual(w.crowWarn, []);
+  assert.equal(w.crows.length, 1);
+  assert.equal(after.filter((e) => e.type === "crow-warn").length, 0);
+});
+
+test("a crow earlier than CROW_WARN is warned from the first step", () => {
+  const { w } = make({ ...emptyCourse(), crows: [single(0.5, 40)] });
+  assert.deepEqual(stepWorld(w, DT, NONE), [{ type: "crow-warn", y: 40 }]);
+  assert.deepEqual(w.crowWarn, [{ y: 40, at: 0.5 }]);
+});
+
+test("a flock flies in formation with a gentle wave around each bird's lane", () => {
+  const flock = { t: 0, y: 70, wave: 6, birds: [{ dx: 0, dy: -8, ph: 0 }, { dx: 18, dy: 8, ph: 1.1 }] };
+  const { w } = make({ ...emptyCourse(), crows: [flock] }, { ...STAGE, duration: 99 });
+  w.sleigh.y = SLEIGH.minY;
+  stepWorld(w, DT, NONE);
+  const [a, b] = w.crows;
+  assert.ok(Math.abs(b.x - a.x - 18) < 1e-9);
+  const ys = [[], []];
+  for (let i = 0; i < 90; i++) {
+    stepWorld(w, DT, NONE);
+    ys[0].push(a.y);
+    ys[1].push(b.y);
+  }
+  for (const [k, lane] of [[0, 62], [1, 78]]) {
+    assert.ok(Math.max(...ys[k].map((y) => Math.abs(y - lane))) <= 6 + 1e-9, "stays within the wave");
+    assert.ok(Math.max(...ys[k]) - Math.min(...ys[k]) > 4, "visibly waves");
+  }
+});
+
+// Every crow in the real courses: parked on its lane the sleigh is hit (a real threat), and fleeing to the far
+// side at SLEIGH.speed once the warning shows always gets clear (a passable gap, in time).
+for (const stage of STAGES.filter((s) => s.crowEvery != null)) {
+  for (const seed of [1225, 1, 2]) {
+    const flocks = buildCourse(stage, seed).crows;
+    const mid = (CROW.top + CROW.bottom) / 2;
+    const alone = (f) => make({ ...emptyCourse(), crows: [{ ...f, t: 1.2 }] }, { ...stage, duration: 99 });
+
+    test(`stage ${stage.id} seed ${seed}: every crow is a threat on its lane`, () => {
+      assert.ok(flocks.length > 0);
+      for (const f of flocks)
+        for (const b of f.birds) {
+          const { w } = alone(f);
+          w.sleigh.y = parkOn(f.y + b.dy);
+          const hits = run(w, 6).filter((e) => e.type === "crow-hit");
+          assert.ok(hits.length >= 1, `flock at ${f.t.toFixed(1)} s, bird lane ${f.y + b.dy}`);
+        }
+    });
+
+    test(`stage ${stage.id} seed ${seed}: every flock can be dodged after its warning`, () => {
+      for (const f of flocks) {
+        const { w } = alone(f);
+        w.sleigh.y = Math.min(SLEIGH.maxY, Math.max(SLEIGH.minY, parkOn(f.y)));
+        let act = NONE;
+        const events = [];
+        for (let i = 0; i < 6 / DT; i++) {
+          for (const e of stepWorld(w, DT, act)) {
+            events.push(e);
+            if (e.type === "crow-warn") act = e.y > mid ? { ...NONE, up: true } : { ...NONE, down: true };
+          }
+        }
+        assert.equal(events.filter((e) => e.type === "crow-hit").length, 0, `flock at ${f.t.toFixed(1)} s, lane ${f.y}`);
+      }
+    });
+  }
+}
 
 test("cocoa restores a heart", () => {
   const { w, score } = make({ ...emptyCourse(), cocoas: [{ t: 0, y: 64 }] }, { ...STAGE, duration: 99 });

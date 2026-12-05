@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createFxManager } from "../src/render/fx.js";
+import { createFrame } from "../vendor/pixelfx/core/index.js";
+import { createFxManager, SHAKE } from "../src/render/fx.js";
 
 test("a deliver event starts one effect", () => {
   const fxm = createFxManager();
@@ -21,4 +22,27 @@ test("the background loop does not count", () => {
   assert.equal(fxm.count(), 0);
   fxm.update(1);
   assert.equal(fxm.count(), 0);
+});
+
+test("a crow hit starts one feather burst and asks for a shake", () => {
+  const fxm = createFxManager();
+  assert.equal(fxm.handle([{ type: "crow-hit", x: 70, y: 60 }]), SHAKE);
+  assert.equal(fxm.count(), 1);
+  fxm.update(2);
+  assert.equal(fxm.count(), 0);
+});
+
+test("the feather burst is deterministic and stays below the HUD", () => {
+  const draw = () => {
+    const fxm = createFxManager();
+    fxm.handle([{ type: "crow-hit", x: 70, y: 24 }]);
+    fxm.update(0.25);
+    const frame = createFrame(320, 180);
+    fxm.draw(frame, "front");
+    return frame;
+  };
+  const a = draw(), b = draw();
+  assert.deepEqual(a.color, b.color);
+  assert.ok(a.color.some((c) => c !== 0), "feathers drawn");
+  assert.ok(a.color.subarray(0, 22 * 320).every((c) => c === 0), "nothing above y 22");
 });
