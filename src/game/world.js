@@ -24,8 +24,8 @@ export function laneRange(f) {
   return [CROW.top + spread, CROW.bottom - spread];
 }
 
-// Where a flock flies, fixed when its warning shows: `lane` (its center row) and `shift` (added to every bird's wave
-// phase, so the formation keeps its shape). An aimed flock centers on the sleigh's hit box, as near as its range
+// Where a flock flies: `lane` (its center row) and `shift` (added to every bird's wave phase, so the formation keeps its
+// shape). Re-aimed every step while the flock is warned, locked on the step it enters (see stepWorld). An aimed flock centers on the sleigh's hit box, as near as its range
 // allows, and is timed so its bird nearest that height passes the sleigh as close to it as the wave reaches. A pair's
 // second flock (`opposite`, a seeded 0..1) goes to the roomier side of the first flock's lane `prev`, at least
 // PAIR_GAP away, and keeps its own phases.
@@ -61,7 +61,7 @@ export function createWorld(stage, course, score) {
     gust: null,
     gustWarn: null,
     crowWarn: [],
-    aims: [], // each flock's aimFlock() in course.crows, once warned
+    aims: [], // each flock's aimFlock() in course.crows: provisional while warned, locked once it enters
     invuln: 0,
     cooldown: 0,
     done: false,
@@ -116,12 +116,16 @@ export function stepWorld(w, dt, actions) {
     events.push({ type: "drop" });
   }
 
-  // spawns: a flock is warned CROW_WARN seconds before its lead bird enters at the right edge, and takes its lane then
+  // spawns: a flock is warned CROW_WARN seconds before its lead bird enters at the right edge. Order within a step: the
+  // sleigh has moved, been pushed and clamped above; only now is w.sleigh.y read. Every warned flock not yet on screen
+  // re-aims from it (in course order, so a pair's second flock follows its first), and a flock entering on this step
+  // keeps that aim from then on.
   while (w.next.crowWarn < course.crows.length && w.t >= course.crows[w.next.crowWarn].t - CROW_WARN) {
     const k = w.next.crowWarn++;
     w.aims[k] = aimFlock(course.crows[k], stage, w.sleigh.y, w.aims[k - 1]?.lane);
     events.push({ type: "crow-warn", y: w.aims[k].lane });
   }
+  for (let k = w.next.crow; k < w.next.crowWarn; k++) w.aims[k] = aimFlock(course.crows[k], stage, w.sleigh.y, w.aims[k - 1]?.lane);
   while (w.next.crow < course.crows.length && w.t >= course.crows[w.next.crow].t) {
     const k = w.next.crow++, f = course.crows[k], { lane, shift } = w.aims[k];
     for (const b of f.birds) w.crows.push({ x: VIEW_W + CROW.w / 2 + b.dx, y: lane + b.dy, lane: lane + b.dy, amp: f.wave, ph: b.ph + shift });
