@@ -14,7 +14,7 @@ const CROW_HANDOFF = 0.25;
 export const INVULN = 1.5;
 // A crow is placed by its center. It flies left at the scroll plus `speed`, bobbing at `wave` rad/s.
 // Its center stays in top..bottom: there its box always meets a reachable sleigh box, and the sprite clears the HUD.
-export const CROW = { speed: 80, w: 14, hit: { w: 10, h: 6 }, wave: 4, top: 27, bottom: 118 };
+export const CROW = { speed: 80, w: 14, hit: { w: 10, h: 6 }, wave: 4, top: 28, bottom: 118 };
 
 const GIFT_SIZE = 6;
 const COCOA_SIZE = 8;

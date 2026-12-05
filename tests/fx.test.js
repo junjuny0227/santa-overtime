@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createFrame } from "../vendor/pixelfx/core/index.js";
 import { createFxManager, SHAKE } from "../src/render/fx.js";
+import { CROW_FRAMES } from "../src/render/sprites.js";
+import { CROW } from "../src/game/world.js";
 
 test("a deliver event starts one effect", () => {
   const fxm = createFxManager();
@@ -45,4 +47,9 @@ test("the feather burst is deterministic and stays below the HUD", () => {
   assert.deepEqual(a.color, b.color);
   assert.ok(a.color.some((c) => c !== 0), "feathers drawn");
   assert.ok(a.color.subarray(0, 22 * 320).every((c) => c === 0), "nothing above y 22");
+});
+
+test("a crow at the top of its band draws no pixel in the HUD band", () => {
+  // drawn centered: its top row lands at round(y - rows / 2)
+  for (const art of CROW_FRAMES) assert.ok(Math.round(CROW.top - art.length / 2) >= 22, `top row at ${Math.round(CROW.top - art.length / 2)}`);
 });

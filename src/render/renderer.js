@@ -263,18 +263,18 @@ function drawGust(p, g, t, cy) {
 // ---- crows: a blinking "!" at the right edge on the incoming flock's lane, in the wind's ice colors
 const BANG = [
   ".ooooo.",
-  "owwwwwo",
-  "owwwwwo",
-  "owwwwwo",
   ".owwwo.",
   ".owwwo.",
-  "..owo..",
-  "..owo..",
-  "...o...",
-  "..ooo..",
   ".owwwo.",
   ".owwwo.",
-  "..ooo..",
+  ".owwwo.",
+  ".owwwo.",
+  ".ooooo.",
+  ".......",
+  ".ooooo.",
+  ".owwwo.",
+  ".owwwo.",
+  ".ooooo.",
 ];
 const BANG_X = VIEW_W - 11;
 const FLAP = [0, 1, 2, 1];
@@ -294,7 +294,7 @@ function drawCrowWarn(p, w, cw, t) {
 
 function drawCrow(p, c, t) {
   const art = CROW_FRAMES[FLAP[Math.floor(t * 10 + c.ph * 2) % 4]];
-  p.glow(c.x, c.y, 9, WIND.dim, 0.2);
+  p.glow(c.x, c.y, 10, WIND.dim, 0.38);
   p.sprite(art, PALS.crow, Math.round(c.x - CROW.w / 2), Math.round(c.y - art.length / 2));
 }
 
