@@ -8,7 +8,8 @@
 //   bass:    R root, F fifth, O root an octave up
 //   harmony: 1 3 5 7 chord tones (7 falls back to the octave on a triad), 8 the octave, x a stab of 3rd + 5th
 //   drums:   k kick, s snare, h hat
-// `parts` lists transpositions in semitones: the whole song plays once per part.
+// `parts` lists transpositions in semitones: the whole song plays once per part. The last `pickup` 16ths of each
+// part (the upbeat and the chord under it) take the next part's key, so every pass leads into the one after it.
 import { midiOf, noteName } from "./notes.js";
 
 const BASS_FLOOR = 38; // D2: bass roots sit in D2..C#3
@@ -99,6 +100,7 @@ export const SONGS = {
     unit: 4,
     loop: true,
     parts: [0, 2],
+    pickup: 4,
     melody: [
       "G4 G4:2 A4:2 G4:2 F#4:2", "E4 E4 E4", "A4 A4:2 B4:2 A4:2 G4:2", "F#4 D4 D4",
       "B4 B4:2 C5:2 B4:2 A4:2", "G4 E4 D4:2 D4:2", "E4 A4 F#4", "G4:8 D4",
@@ -107,7 +109,7 @@ export const SONGS = {
     ],
     chords: [
       "G", "C", "A7", "D", "B7", "Em", "C,D7,D7", "G",
-      "G", "D", "A7", "D", "G", "D7", "C,D7,D7", "G",
+      "G", "D", "A7", "D", "G", "D7", "C,D7,D7", "G,G,D7",
     ],
     bass: "R.O.R.O.F.O.",
     harm: "1.3.5.3.5.3.",
@@ -192,21 +194,24 @@ export function compileSong(s) {
   const songSteps = s.melody.length * per;
   for (const p of [s.bass, s.harm, ...s.drums]) if (p.length !== per) throw new Error(`pattern ${p} is not one bar`);
   const notes = [];
+  const pickupFrom = songSteps - (s.pickup ?? 0);
   s.parts.forEach((shift, part) => {
+    const next = s.parts[(part + 1) % s.parts.length];
     s.melody.forEach((bar, i) => {
       const base = part * songSteps + i * per;
+      const keyAt = (k) => (i * per + k >= pickupFrom ? next : shift);
       let at = 0;
       for (const t of parseBar(bar, s.unit)) {
-        if (t.note) notes.push({ voice: "lead", step: base + at, len: t.len, midi: midiOf(t.note) + shift });
+        if (t.note) notes.push({ voice: "lead", step: base + at, len: t.len, midi: midiOf(t.note) + keyAt(at) });
         at += t.len;
       }
       const chords = s.chords[i].split(",").map(chord);
       const chordAt = (k) => chords[Math.floor((k * chords.length) / per)];
       for (const [k, len, sym] of pattern(s.bass)) {
-        notes.push({ voice: "bass", step: base + k, len, midi: bassNote(chordAt(k), sym) + shift });
+        notes.push({ voice: "bass", step: base + k, len, midi: bassNote(chordAt(k), sym) + keyAt(k) });
       }
       for (const [k, len, sym] of pattern(s.harm)) {
-        for (const m of harmNotes(chordAt(k), sym)) notes.push({ voice: "harm", step: base + k, len, midi: m + shift });
+        for (const m of harmNotes(chordAt(k), sym)) notes.push({ voice: "harm", step: base + k, len, midi: m + keyAt(k) });
       }
       for (const [k, , sym] of pattern(s.drums[i % s.drums.length])) notes.push({ voice: "drum", step: base + k, len: 1, drum: sym });
     });

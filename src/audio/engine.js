@@ -32,7 +32,8 @@ export function createAudio({
   let wanted = null; // the song the game asked for, kept for when the context is made
   let song = null; // { name, gain, start, cursor }
   const compiled = {};
-  const limiter = createLimiter({ maxVoices: 8, minGap: 0.04 });
+  const limiter = createLimiter({ maxVoices: 8, minGap: 0.04, always: ["hit"] });
+  let delayed = []; // { gain, at }: effects scheduled for later, each behind its own gain so it can be cancelled
 
   const level = () => (muted || !active ? 0 : 1);
   function applyLevel() {
@@ -47,8 +48,9 @@ export function createAudio({
   function pump() {
     if (!song) return;
     const now = ctx.currentTime;
+    // muted, the cursor still moves on (so unmuting picks up in time) but no nodes are made
     for (const n of song.cursor.take(now + LOOKAHEAD)) {
-      if (n.time >= now - 0.005) playNote(ctx, kit, song.gain, n); // a late timer skips notes rather than bunching them
+      if (!muted && n.time >= now - 0.005) playNote(ctx, kit, song.gain, n); // a late timer skips notes rather than bunching them
     }
   }
 
@@ -82,7 +84,25 @@ export function createAudio({
     if (!ctx || muted || !active || !r) return;
     const t = ctx.currentTime + (cue.delay ?? 0);
     if (!limiter.admit(cue.sfx, t, r.dur)) return;
-    r.play(ctx, kit, sfxBus, t, cue);
+    let out = sfxBus;
+    if (cue.delay > 0) {
+      out = ctx.createGain();
+      out.connect(sfxBus);
+      delayed = delayed.filter((d) => d.at > ctx.currentTime);
+      delayed.push({ gain: out, at: t });
+    }
+    r.play(ctx, kit, out, t, cue);
+  }
+
+  function cancelDelayed() {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    for (const d of delayed) {
+      if (d.at <= now) continue; // already sounding: let it finish
+      d.gain.gain.setValueAtTime(0, now);
+      d.gain.disconnect();
+    }
+    delayed = [];
   }
 
   return {
@@ -130,7 +150,8 @@ export function createAudio({
     /** Play cues from cues.js: { sfx, note?, delay? } or { music, delay? }. */
     cue(cues) {
       for (const c of cues) {
-        if ("music" in c) music(c.music, c.delay);
+        if (c.cancelDelayed) cancelDelayed();
+        else if ("music" in c) music(c.music, c.delay);
         else sfx(c);
       }
     },
@@ -167,6 +188,10 @@ export function createAudio({
     },
     get master() {
       return master;
+    },
+    /** Delayed effects not yet cancelled (for tests). */
+    get pendingDelayed() {
+      return delayed;
     },
   };
 }

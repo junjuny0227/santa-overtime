@@ -27,7 +27,8 @@ const SIMPLE = { drop: "drop", miss: "miss", "crow-hit": "hit", cocoa: "cocoa", 
 function modeCues(e, game, summary, out) {
   switch (e.mode) {
     case "countdown":
-      out.push({ music: null });
+      // a quick retry must not hear the result screen's late sparkle over the countdown
+      out.push({ music: null }, { cancelDelayed: true });
       break;
     case "play":
       out.push({ music: STAGE_SONGS[e.stageIndex] });
@@ -72,14 +73,17 @@ export function cuesFor(events, game, prev, summary = null) {
   return out;
 }
 
-/** Keeps the mix clean when events pile up: at most `maxVoices` effects at once, and no repeat inside `minGap`. */
-export function createLimiter({ maxVoices, minGap }) {
+/**
+ * Keeps the mix clean when events pile up: at most `maxVoices` effects at once, and no repeat inside `minGap`.
+ * Names in `always` (heart loss) skip the voice cap.
+ */
+export function createLimiter({ maxVoices, minGap, always = [] }) {
   let ends = [];
   const last = new Map();
   return {
     admit(name, now, dur) {
       ends = ends.filter((e) => e > now);
-      if (ends.length >= maxVoices) return false;
+      if (ends.length >= maxVoices && !always.includes(name)) return false;
       const l = last.get(name);
       if (l !== undefined && now - l < minGap) return false;
       last.set(name, now);

@@ -122,3 +122,18 @@ test("the limiter drops a repeat of the same sound inside the gap", () => {
   assert.equal(lim.admit("deliver", 0.03, 0.1), true, "other sounds are not held back");
   assert.equal(lim.admit("hit", 0.06, 0.1), true);
 });
+
+test("a hit always sounds, even over a full voice cap", () => {
+  const lim = createLimiter({ maxVoices: 2, minGap: 0.04, always: ["hit"] });
+  assert.equal(lim.admit("deliver", 0, 1), true);
+  assert.equal(lim.admit("drop", 0, 1), true);
+  assert.equal(lim.admit("caw", 0.1, 1), false);
+  assert.equal(lim.admit("hit", 0.1, 1), true);
+});
+
+test("starting or retrying a run cancels effects still waiting from the result", () => {
+  const g = createGame(1225);
+  g.mode = "result";
+  const start = cuesFor(startGame(g), g, { mode: "result", timer: 0.5 });
+  assert.ok(start.some((c) => c.cancelDelayed), "countdown start cancels delayed effects");
+});

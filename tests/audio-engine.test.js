@@ -243,3 +243,53 @@ test("asking for the song already playing does not restart it", () => {
   t.tick();
   assert.equal(ctx.started.length, n);
 });
+
+test("muted music keeps time without building nodes, and picks up in place on unmute", () => {
+  const { audio, t } = make();
+  audio.unlock();
+  const ctx = audio.context;
+  audio.cue([{ music: "stage1" }]);
+  t.tick();
+  audio.toggleMute();
+  const n = ctx.started.length;
+  for (let s = 1; s <= 40; s++) {
+    ctx.currentTime = s * 0.1;
+    t.tick();
+  }
+  assert.equal(ctx.started.length, n, "no nodes while muted");
+  audio.toggleMute();
+  for (const now of [4.1, 4.2, 4.3, 4.4, 4.5]) {
+    ctx.currentTime = now;
+    t.tick();
+  }
+  const fresh = ctx.started.slice(n);
+  assert.ok(fresh.length > 0, "music again after unmute");
+  // only notes from after the unmute: nothing held back from the muted stretch comes out in a burst
+  for (const s of fresh) assert.ok(s.at >= 4.1 && s.at < 4.62, `on the beat it would have reached: ${s.at}`);
+});
+
+test("a hit gets through even when eight other effects are sounding", () => {
+  const { audio } = make();
+  audio.unlock();
+  const ctx = audio.context;
+  ctx.currentTime = 1;
+  for (const name of ["drop", "deliver", "sparkle", "cocoa", "gustWarn", "caw", "go", "jingle"]) audio.cue([{ sfx: name, note: 84 }]);
+  const n = ctx.started.length;
+  audio.cue([{ sfx: "miss" }]);
+  assert.equal(ctx.started.length, n, "the cap holds for ordinary effects");
+  audio.cue([{ sfx: "hit" }]);
+  assert.ok(ctx.started.length > n);
+});
+
+test("cancelDelayed silences effects scheduled for later, not ones already playing", () => {
+  const { audio } = make();
+  audio.unlock();
+  const ctx = audio.context;
+  ctx.currentTime = 1;
+  audio.cue([{ sfx: "newBest", delay: 1.6 }]);
+  const pending = audio.pendingDelayed;
+  assert.equal(pending.length, 1);
+  audio.cue([{ cancelDelayed: true }]);
+  assert.equal(pending[0].gain.gain.target, 0);
+  assert.equal(audio.pendingDelayed.length, 0);
+});

@@ -188,7 +188,7 @@ function startGameApp() {
     if (game.mode !== "title" && game.mode !== "result") setPaused(game, true);
     input.reset();
   }
-  let focused = true;
+  let focused = document.hasFocus();
   window.addEventListener("blur", () => {
     focused = false;
     autoPause();

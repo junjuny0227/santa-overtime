@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SONGS, STAGE_SONGS, compileSong, melodyNames, chordTones, parseBar } from "../src/audio/songs.js";
 import { STAGES } from "../src/game/stages.js";
+import { midiOf } from "../src/audio/notes.js";
 
 test("a bar token is a note or rest with a length in 16ths (the song's unit by default)", () => {
   assert.deepEqual(parseBar("B4 D5:2 -:6 G4", 4), [
@@ -71,7 +72,9 @@ test("bass sits below the lead; harmony never covers the lead's top", () => {
     const c = compileSong(s);
     const partLen = c.steps / s.parts.length;
     for (let p = 0; p < s.parts.length; p++) {
-      const midis = (v) => c.notes.filter((n) => n.voice === v && Math.floor(n.step / partLen) === p).map((n) => n.midi);
+      // a closing pickup is already in the next part's key, so it is grouped with that part
+      const keyPart = (n) => Math.floor((n.step + (s.pickup ?? 0)) / partLen) % s.parts.length;
+      const midis = (v) => c.notes.filter((n) => n.voice === v && keyPart(n) === p).map((n) => n.midi);
       assert.ok(Math.max(...midis("bass")) < Math.min(...midis("lead")), `${name} part ${p} bass`);
       assert.ok(Math.max(...midis("harm")) <= Math.max(...midis("lead")), `${name} part ${p} harmony`);
     }
@@ -125,11 +128,26 @@ test("stage 3 repeats a whole step higher for the climax", () => {
   assert.deepEqual(s.parts, [0, 2]);
   const c = compileSong(s);
   const half = c.steps / 2;
-  const lead = c.notes.filter((n) => n.voice === "lead");
+  const body = (n) => n.voice === "lead" && n.step % half < half - s.pickup;
+  const lead = c.notes.filter(body);
   const first = lead.filter((n) => n.step < half), second = lead.filter((n) => n.step >= half);
   assert.equal(first.length, second.length);
   first.forEach((n, i) => {
     assert.equal(second[i].midi, n.midi + 2);
     assert.equal(second[i].step, n.step + half);
   });
+});
+
+test("each part's closing pickup leads into the next part's key (V to I)", () => {
+  const s = SONGS.stage3;
+  const c = compileSong(s);
+  const half = c.steps / 2;
+  const lastLead = (end) => c.notes.filter((n) => n.voice === "lead" && n.step < end).at(-1);
+  // pass 1 (G) hands over to A: pickup E4; pass 2 (A) loops back to G: pickup D4
+  assert.equal(lastLead(half).midi, midiOf("E4"));
+  assert.equal(lastLead(c.steps).midi, midiOf("D4"));
+  // the harmony under the pickup is the next key's dominant: E7 into A, D7 into G
+  const bassUnder = (end) => c.notes.filter((n) => n.voice === "bass" && n.step >= end - s.pickup && n.step < end).map((n) => n.midi % 12);
+  assert.ok(bassUnder(half).includes(4), "E in the bass before A");
+  assert.ok(bassUnder(c.steps).includes(2), "D in the bass before G");
 });
