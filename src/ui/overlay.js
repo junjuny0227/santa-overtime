@@ -37,7 +37,7 @@ export function createOverlay(root, handlers) {
     el("h1", "", "산타의 야근"),
     el("p", "lead", "크리스마스 이브, 오늘도 야근이다. 굴뚝에 선물을 배송하라!"),
     startBtn,
-    el("p", "keys", "↑↓ / W S 이동 · Space 선물 투하 · P 일시정지"),
+    el("p", "keys", "↑↓ / W S 이동 · Space 선물 투하 · P/Esc 일시정지"),
     bestLine,
   );
 
