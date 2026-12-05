@@ -264,6 +264,8 @@ function startGameApp() {
       if (e.type === "peerState") ghost.push(e.s.y, clock());
       else if (e.type === "start") {
         vsPanel = false;
+        rankingFrom = null; // a guest on the result screen (its start or rematch was lost) can be pulled into the race
+        boardRequest++;
         ghost.reset();
         input.reset();
         begin();
@@ -296,14 +298,14 @@ function startGameApp() {
       peerNick: room.peer?.nick ?? "",
       colors: colorsOf(room),
       rematch: room.rematch,
-      canRematch: !room.gone,
+      gone: room.gone,
     });
   }
 
   // the opponent's sleigh: same x, their height ~150 ms ago, only while we are on the same stage and they race
   function ghostView() {
     const room = vs?.room;
-    if (!room || room.phase !== "play" || !RACING.has(game.mode) || !room.peer) return null;
+    if (!room || room.phase !== "play" || !RACING.has(game.mode) || !room.peer || room.lost) return null;
     const run = room.peerRun;
     if (run ? run.stage !== game.stageIndex || run.state === "out" || run.state === "done" : game.stageIndex !== 0) return null;
     return { y: ghost.yAt(clock()) ?? 60, color: colorsOf(room).peer };
@@ -535,7 +537,13 @@ function startGameApp() {
     history.replaceState(null, "", `${location.pathname}${query}${location.hash}`);
     openVersus(code);
   }
-  window.addEventListener("pagehide", () => vs?.close());
+  // leaving the page says bye; if the page comes back from the back/forward cache it starts clean on the title
+  window.addEventListener("pagehide", () => {
+    if (!vs) return;
+    if (RACING.has(game.mode)) audio.cue([{ music: "title" }]);
+    toTitle(game);
+    leaveVersus();
+  });
 
   if (new URLSearchParams(location.search).has("debug")) {
     window.__vs = () => vs;

@@ -32,6 +32,7 @@ test("the peer's status text", () => {
   assert.equal(peerStatus(run(1, "away"), false), "자리 비움");
   assert.equal(peerStatus(run(1, "play"), true), "연결 끊김");
   assert.equal(peerStatus(run(1, "done"), true), "연결 끊김");
+  for (const odd of ["constructor", "toString", "__proto__"]) assert.equal(peerStatus(run(1, odd), false), "");
 });
 
 test("scores read with thousands separators", () => {

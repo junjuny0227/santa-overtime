@@ -17,7 +17,8 @@ const STATUS = { out: "탈락", done: "완주", away: "자리 비움" };
 
 export function peerStatus(peerRun, lost) {
   if (lost) return "연결 끊김";
-  return STATUS[peerRun?.state] ?? "";
+  const state = peerRun?.state;
+  return typeof state === "string" && Object.hasOwn(STATUS, state) ? STATUS[state] : "";
 }
 
 export function formatScore(n) {

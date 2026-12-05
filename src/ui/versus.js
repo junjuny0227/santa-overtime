@@ -30,6 +30,13 @@ export function resultLines(myScore, peerRun, lost, peerNick) {
   };
 }
 
+/** 다시 대결: off once I asked (waiting) or the friend is gone; a note when the friend already asked. */
+export function rematchView(rematch, gone) {
+  if (gone) return { label: "상대가 나갔어요", disabled: true, note: "" };
+  if (rematch.me) return { label: "상대 기다리는 중...", disabled: true, note: "" };
+  return { label: "다시 대결", disabled: false, note: rematch.peer ? "친구가 다시 대결을 원해요" : "" };
+}
+
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -126,9 +133,10 @@ export function createVersusUi(root, ui, handlers) {
   const verdict = el("p", "vs-verdict");
   const rematchBtn = button("다시 대결", () => onRematch(), "primary");
   const exitBtn = button("나가기", () => onLeave());
+  const rematchNote = el("p", "vs-note");
   const resultButtons = el("div", "buttons");
   resultButtons.append(rematchBtn, exitBtn);
-  slot.append(lines, verdict, resultButtons);
+  slot.append(lines, verdict, rematchNote, resultButtons);
 
   return {
     /** Nickname, room code and the two ways in. `busy`: connecting, buttons off. */
@@ -191,8 +199,8 @@ export function createVersusUi(root, ui, handlers) {
       tag.style.top = `calc(var(--s) * ${Math.round(at.y)}px)`;
     },
 
-    /** The result screen's race part. `rematch`: { me, peer } asked; `canRematch`: the peer is still here. */
-    setResult({ myScore, peerRun, lost, peerNick, colors, rematch, canRematch }) {
+    /** The result screen's race part. `rematch`: { me, peer } asked; `gone`: the peer left (or the result is settled). */
+    setResult({ myScore, peerRun, lost, peerNick, colors, rematch, gone }) {
       const r = resultLines(myScore, peerRun, lost, peerNick);
       const mine = who(colors.me, r.me.label);
       mine.append(el("span", "vs-score", r.me.score));
@@ -204,8 +212,11 @@ export function createVersusUi(root, ui, handlers) {
       verdict.hidden = !r.verdict;
       verdict.textContent = r.verdict ? VERDICT[r.verdict] : "";
       verdict.className = `vs-verdict ${r.verdict ?? ""}`.trim();
-      rematchBtn.disabled = rematch.me || !canRematch;
-      rematchBtn.textContent = rematch.me ? "상대 기다리는 중..." : "다시 대결";
+      const rv = rematchView(rematch, gone);
+      rematchBtn.disabled = rv.disabled;
+      rematchBtn.textContent = rv.label;
+      rematchNote.textContent = rv.note;
+      rematchNote.hidden = !rv.note;
     },
   };
 }

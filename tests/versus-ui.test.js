@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { versusErrorText, resultLines, roomLink } from "../src/ui/versus.js";
+import { versusErrorText, resultLines, roomLink, rematchView } from "../src/ui/versus.js";
 
 const run = (score, state) => ({ t: 1, y: 60, score, hearts: 3, stage: 0, state });
 
@@ -33,4 +33,12 @@ test("result lines: their live score while they play, then the verdict", () => {
 
   assert.equal(resultLines(500, run(500, "done"), false, "루돌프").verdict, "draw");
   assert.equal(resultLines(500, run(500, "done"), false, "루돌프").peer.note, "완주");
+});
+
+test("the rematch button and note: waiting, the friend asking, or the friend gone", () => {
+  assert.deepEqual(rematchView({ me: false, peer: false }, false), { label: "다시 대결", disabled: false, note: "" });
+  assert.deepEqual(rematchView({ me: false, peer: true }, false), { label: "다시 대결", disabled: false, note: "친구가 다시 대결을 원해요" });
+  assert.deepEqual(rematchView({ me: true, peer: false }, false), { label: "상대 기다리는 중...", disabled: true, note: "" });
+  assert.deepEqual(rematchView({ me: false, peer: true }, true), { label: "상대가 나갔어요", disabled: true, note: "" });
+  assert.deepEqual(rematchView({ me: true, peer: false }, true), { label: "상대가 나갔어요", disabled: true, note: "" });
 });

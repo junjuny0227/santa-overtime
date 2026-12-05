@@ -250,8 +250,11 @@ body {
 #overlay .vs-status { font-size: calc(var(--s) * 4.5px); min-height: 1.4em; color: #a8bedc; }
 #overlay .vs-status.error { color: #ff9a7e; }
 #overlay .vs-players { display: flex; flex-direction: column; gap: calc(var(--s) * 1px); font-size: calc(var(--s) * 5.5px); }
-#overlay .vs-who { display: inline-flex; gap: calc(var(--s) * 1.5px); align-items: baseline; white-space: nowrap; }
+#overlay .vs-who { display: inline-flex; gap: calc(var(--s) * 1.5px); align-items: baseline; white-space: nowrap; min-width: 0; }
 #overlay .vs-name, #overlay .vs-tag { font-family: "Galmuri11", system-ui, sans-serif; }
+/* player text: a long name cannot stretch the strip, the tag or the result (peer nicknames are checked anyway) */
+#overlay .vs-name { max-width: calc(var(--s) * 48px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#overlay .vs-note { font-size: calc(var(--s) * 4.5px); color: #ffd85a; }
 #overlay .vs-strip {
   position: absolute;
   left: calc(var(--s) * 3px);
