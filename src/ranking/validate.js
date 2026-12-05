@@ -5,6 +5,9 @@ const BAD_WORDS = [
   "fuck", "shit", "bitch", "cunt", "nigg", "asshole",
 ];
 
+/** The server's score ceiling (score_cap in supabase/leaderboard.sql). */
+export const SCORE_CAP = 125000;
+
 export function cleanNickname(raw) {
   return String(raw ?? "").trim();
 }
