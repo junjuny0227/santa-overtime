@@ -30,3 +30,15 @@ test("blocked or missing storage never throws", () => {
   assert.deepEqual(saveBest(broken, 700), { best: 700, isNewBest: true });
   assert.doesNotThrow(() => saveBest(null, 10));
 });
+
+test("a known best (kept in memory) counts when storage is blocked", () => {
+  assert.deepEqual(saveBest(broken, 700, 0), { best: 700, isNewBest: true });
+  assert.deepEqual(saveBest(broken, 500, 700), { best: 700, isNewBest: false });
+  assert.deepEqual(saveBest(broken, 900, 700), { best: 900, isNewBest: true });
+});
+
+test("the higher of stored and known best wins", () => {
+  const s = fake();
+  saveBest(s, 800);
+  assert.deepEqual(saveBest(s, 600, 300), { best: 800, isNewBest: false });
+});

@@ -10,9 +10,12 @@ export function loadBest(storage) {
   }
 }
 
-/** Keep the higher score. A throwing storage just means the best isn't kept. */
-export function saveBest(storage, score) {
-  const prev = loadBest(storage);
+/**
+ * Keep the higher score. A throwing storage just means the best isn't kept there; `known` is the best the
+ * caller already holds in memory, so blocked storage doesn't make every run a new best.
+ */
+export function saveBest(storage, score, known = 0) {
+  const prev = Math.max(loadBest(storage), known);
   const isNewBest = score > prev;
   if (isNewBest) {
     try {

@@ -105,7 +105,7 @@ function startGameApp() {
       } else if (e.mode === "result") {
         bannerShown = pauseShown = false;
         const { score, delivered, maxStreak } = game.score;
-        const saved = saveBest(storage, score);
+        const saved = saveBest(storage, score, best);
         best = saved.best;
         lastSummary = { cleared: game.cleared, score, delivered, maxStreak, rank: rankFor(score), ...saved };
         ui.showResult(lastSummary);
