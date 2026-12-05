@@ -8,6 +8,8 @@ import { createRenderer, viewOf } from "./render/renderer.js";
 import { createOverlay, bannerVisible } from "./ui/overlay.js";
 import { STAGES } from "./game/stages.js";
 import { rankFor } from "./game/rank.js";
+import { loadBest, saveBest } from "./game/best.js";
+import { renderCard, downloadCard, copyText, shareText } from "./ui/card.js";
 
 document.title = TITLE;
 
@@ -31,14 +33,31 @@ const input = createInput(window);
 const fxm = createFxManager();
 const renderer = createRenderer(canvas);
 
-// Task 9 fills in best score, card saving and clipboard
+// storage can throw (blocked cookies, private mode); best.js copes
+const storage = (() => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+})();
+let best = loadBest(storage);
+let lastSummary = null;
+
 const ui = createOverlay(overlay, {
   onStart: begin,
   onRetry: begin,
-  onSaveCard() {},
-  onCopy() {},
+  async onSaveCard() {
+    if (lastSummary) downloadCard(await renderCard(lastSummary), "santa-overtime.png");
+  },
+  async onCopy(btn) {
+    if (!lastSummary) return;
+    const label = (btn.dataset.label ??= btn.textContent);
+    btn.textContent = (await copyText(shareText(lastSummary))) ? "복사 완료!" : "복사 실패";
+    setTimeout(() => (btn.textContent = label), 1500);
+  },
 });
-ui.showTitle(0);
+ui.showTitle(best);
 
 function begin() {
   if (game.mode !== "title" && game.mode !== "result") return;
@@ -56,7 +75,10 @@ function onEvents(events) {
     } else if (e.mode === "result") {
       bannerShown = pauseShown = false;
       const { score, delivered, maxStreak } = game.score;
-      ui.showResult({ cleared: game.cleared, score, delivered, maxStreak, rank: rankFor(score), best: 0, isNewBest: false });
+      const saved = saveBest(storage, score);
+      best = saved.best;
+      lastSummary = { cleared: game.cleared, score, delivered, maxStreak, rank: rankFor(score), ...saved };
+      ui.showResult(lastSummary);
     }
   }
 }

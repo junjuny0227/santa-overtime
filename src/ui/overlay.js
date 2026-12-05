@@ -17,7 +17,7 @@ function button(label, onClick, className = "") {
   b.type = "button";
   b.addEventListener("click", () => {
     b.blur();
-    onClick();
+    onClick(b);
   });
   return b;
 }
