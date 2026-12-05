@@ -31,8 +31,13 @@ test("startGame returns the countdown mode event and builds the stage world", ()
 test("a full run with no input reaches a cleared result with the expected mode sequence", () => {
   const g = createGame(1225);
   const all = [...startGame(g)];
+  // this test is about the mode flow, not dodging; cocoa caps hearts at 3, so keep them topped up every step
+  g.score.hearts = 99;
   const total = 3 * (COUNTDOWN + 90) + 2 * TRANSITION + FINALE_DURATION + 0.1;
-  for (let i = 0; i < Math.ceil(total / DT); i++) all.push(...stepGame(g, DT));
+  for (let i = 0; i < Math.ceil(total / DT); i++) {
+    g.score.hearts = 99;
+    all.push(...stepGame(g, DT));
+  }
   assert.equal(g.mode, "result");
   assert.equal(g.cleared, true);
   assert.deepEqual(modes(all), [

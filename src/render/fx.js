@@ -1,5 +1,5 @@
 // Game events -> pixelfx effects. DOM-free so node tests can drive it.
-import { createFx, Rng } from "../../vendor/pixelfx/core/index.js";
+import { createFx, createFrame, clearFrame, Rng } from "../../vendor/pixelfx/core/index.js";
 import * as snow from "../../vendor/pixelfx/fx/weather/snow.js";
 import * as blizzard from "../../vendor/pixelfx/fx/weather/blizzard.js";
 import * as aurora from "../../vendor/pixelfx/fx/weather/aurora.js";
@@ -26,10 +26,34 @@ const FLAKE_CY = 48;
 // ice-shatter's block is centered 17 px above and 2 px right of its origin; skip its slow crack-up and
 // start just before the white flash, so the hit lands at once.
 const SHATTER_SKIP = 0.58;
+// ...and fade it out before the chunks pile up on its floor; draw it only between the HUD and that floor
+const SHATTER_LIFE = 0.22;
+const HUD_BOTTOM = 22;
+
+// Draw an effect through a scratch frame and keep only its pixels in rows y0..y1 (screen space); its light,
+// soft already, is kept whole so the clip leaves no hard edge.
+function drawClipped(fx, frame, layer, scratch, y0, y1) {
+  scratch.ox = frame.ox;
+  scratch.oy = frame.oy;
+  clearFrame(scratch);
+  fx.draw(scratch, layer);
+  const r0 = Math.max(0, y0 - frame.oy), r1 = Math.min(frame.h - 1, y1 - frame.oy);
+  for (let i = 0; i < frame.color.length; i++) {
+    const r = (i / frame.w) | 0;
+    if (r >= r0 && r <= r1 && scratch.color[i]) frame.color[i] = scratch.color[i];
+    const l = scratch.light[i];
+    if (l) {
+      const d = frame.light[i];
+      const ch = (k) => Math.min(255, ((d >>> k) & 255) + ((l >>> k) & 255)) << k;
+      frame.light[i] = ((255 << 24) | ch(16) | ch(8) | ch(0)) >>> 0;
+    }
+  }
+}
 
 export function createFxManager() {
   const rng = new Rng(COURSE_SEED);
-  let shots = []; // { fx, layer: "world" | "screen" }
+  let shots = []; // { fx, layer: "world" | "screen", clip?: [y0, y1] }
+  let scratch = null; // made to match the frame on first clipped draw
   let bg = [];
   let bgName = null;
   let finale = null; // { next } while fireworks are scheduled
@@ -71,8 +95,11 @@ export function createFxManager() {
             if (e.lit) add(snowflakeBurst, { x: e.x, y: e.y + FLAKE_CY, count: 4, light: 0.6 });
             break;
           case "hit": {
-            const fx = add(iceShatter, { x: e.x - 2, y: e.y + 17, light: 0.45 });
+            const floor = e.y + 17;
+            const fx = add(iceShatter, { x: e.x - 2, y: floor, light: 0.45 });
             fx.update(SHATTER_SKIP);
+            fx.stopAfter = SHATTER_LIFE;
+            shots[shots.length - 1].clip = [HUD_BOTTOM, floor - 3];
             shake = SHAKE;
             break;
           }
@@ -92,7 +119,10 @@ export function createFxManager() {
 
     update(dt) {
       for (const b of bg) b.update(dt);
-      for (const s of shots) s.fx.update(dt);
+      for (const s of shots) {
+        s.fx.update(dt);
+        if (s.fx.stopAfter !== undefined && (s.fx.stopAfter -= dt) <= 0) s.fx.stop();
+      }
       shots = shots.filter((s) => !s.fx.done());
       if (finale) {
         finale.next -= dt;
@@ -115,7 +145,13 @@ export function createFxManager() {
       if (layer === "front") for (const b of bg) if (b.split) b.draw(frame, "front");
       for (const s of shots) {
         if (layer === "screen" && s.layer === "screen") s.fx.draw(frame);
-        else if (s.layer === "world" && (layer === "back" || layer === "front")) s.fx.draw(frame, layer);
+        else if (s.layer === "world" && (layer === "back" || layer === "front")) {
+          if (s.clip) {
+            if (!scratch || scratch.w !== frame.w || scratch.h !== frame.h) scratch = createFrame(frame.w, frame.h);
+            drawClipped(s.fx, frame, layer, scratch, s.clip[0], s.clip[1]);
+          }
+          else s.fx.draw(frame, layer);
+        }
       }
     },
 

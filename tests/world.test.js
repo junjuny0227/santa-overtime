@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { newScore } from "../src/game/score.js";
 import { HOUSE_KINDS } from "../src/game/houses.js";
-import { SLEIGH, GIFT_COOLDOWN, createWorld, stepWorld, screenX } from "../src/game/world.js";
+import { SLEIGH, GIFT_COOLDOWN, ICICLE_G, createWorld, stepWorld, screenX } from "../src/game/world.js";
 
 const DT = 1 / 60;
 const STAGE = { id: 9, duration: 5, scroll: 40 };
@@ -77,11 +77,24 @@ test("a drop over empty ground misses and resets the streak", () => {
 });
 
 test("an icicle hit costs a heart, with invulnerability for 1.5 s", () => {
-  const { w, score } = make({ ...emptyCourse(), icicles: [{ t: 0, x: 70 }, { t: 0.3, x: 70 }] });
+  // both spawn so the scroll carries them onto the sleigh as they reach its height
+  const x = SLEIGH.x + 12 + STAGE.scroll * Math.sqrt((2 * (60 + SLEIGH.hit.dy)) / ICICLE_G);
+  const { w, score } = make({ ...emptyCourse(), icicles: [{ t: 0, x }, { t: 0.3, x }] });
   const events = run(w, 3);
   assert.equal(events.filter((e) => e.type === "hit").length, 1);
   assert.equal(score.hearts, 2);
   assert.equal(events.filter((e) => e.type === "icicle-land").length, 1);
+});
+
+test("icicles scroll with the world: one spawned ahead falls into the sleigh", () => {
+  // Spawned at y = -14 (bottom 0), its bottom meets the hit box top (sleigh y 60 + dy 3) after falling 63 px.
+  const T = Math.sqrt((2 * (60 + SLEIGH.hit.dy)) / ICICLE_G);
+  const x = SLEIGH.x + 12 + STAGE.scroll * T;
+  assert.ok(x > SLEIGH.x + SLEIGH.hit.dx + SLEIGH.hit.w, "starts clear of the sleigh");
+  const { w, score } = make({ ...emptyCourse(), icicles: [{ t: 0, x }] });
+  const events = run(w, 3);
+  assert.equal(events.filter((e) => e.type === "hit").length, 1);
+  assert.equal(score.hearts, 2);
 });
 
 test("cocoa restores a heart", () => {

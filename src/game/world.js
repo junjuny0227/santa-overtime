@@ -6,7 +6,7 @@ import { overlaps } from "./collide.js";
 export const SLEIGH = { x: 56, minY: 16, maxY: 112, speed: 90, hit: { dx: 4, dy: 3, w: 24, h: 10 } };
 export const GIFT_COOLDOWN = 0.35;
 export const GIFT_G = 220;
-export const ICICLE_G = 180;
+export const ICICLE_G = 70;
 export const GUST_PUSH = 45;
 export const INVULN = 1.5;
 
@@ -107,6 +107,7 @@ export function stepWorld(w, dt, actions) {
   // icicles
   const sleighBox = { x: SLEIGH.x + SLEIGH.hit.dx, y: w.sleigh.y + SLEIGH.hit.dy, w: SLEIGH.hit.w, h: SLEIGH.hit.h };
   w.icicles = w.icicles.filter((i) => {
+    i.x -= stage.scroll * dt;
     i.vy += ICICLE_G * dt;
     i.y += i.vy * dt;
     const rect = { x: i.x, y: i.y, w: ICICLE_W, h: ICICLE_H };
