@@ -5,7 +5,6 @@ import * as blizzard from "../../vendor/pixelfx/fx/weather/blizzard.js";
 import * as aurora from "../../vendor/pixelfx/fx/weather/aurora.js";
 import * as shootingStars from "../../vendor/pixelfx/fx/weather/shooting-stars.js";
 import * as collectBurst from "../../vendor/pixelfx/fx/pickups/collect-burst.js";
-import * as snowflakeBurst from "../../vendor/pixelfx/fx/ice/snowflake-burst.js";
 import * as starIris from "../../vendor/pixelfx/fx/transitions/star-iris.js";
 import * as countdown from "../../vendor/pixelfx/fx/ui/countdown.js";
 import * as confetti from "../../vendor/pixelfx/fx/ui/confetti.js";
@@ -14,6 +13,8 @@ import * as fireworkRocket from "../../vendor/pixelfx/fx/explosions/firework-roc
 import { GROUND_Y, COURSE_SEED } from "../config.js";
 import { XMAS } from "./palette.js";
 import * as feathers from "./feathers.js";
+import * as bonusPop from "./bonus-pop.js";
+import * as bonusLabel from "./bonus-label.js";
 
 export const SHAKE = 0.2;
 const FIREWORK_EVERY = 0.8;
@@ -22,8 +23,7 @@ const BACKGROUNDS = { snow: [snow], blizzard: [blizzard], aurora: [aurora, shoot
 
 // Each effect's visual center sits this far above its origin, so we place the origin under the event point.
 const COLLECT_CY = 30;
-const FLAKE_CY = 48;
-// feathers are drawn only between the HUD and the ground
+// feathers and the bonus pop are drawn only between the HUD and the ground
 const HUD_BOTTOM = 22;
 
 // Draw an effect through a scratch frame and keep only its pixels in rows y0..y1 (screen space); its light,
@@ -88,7 +88,13 @@ export function createFxManager() {
         switch (e.type) {
           case "deliver":
             add(collectBurst, { x: e.x, y: e.y + COLLECT_CY, palette: XMAS.gold });
-            if (e.lit) add(snowflakeBurst, { x: e.x, y: e.y + FLAKE_CY, count: 4, light: 0.6 });
+            if (e.lit) {
+              // like the feathers, kept out of the HUD band
+              for (const mod of [bonusPop, bonusLabel]) {
+                add(mod, { x: e.x, y: e.y });
+                shots[shots.length - 1].clip = [HUD_BOTTOM, GROUND_Y - 1];
+              }
+            }
             break;
           case "crow-hit":
             add(feathers, { x: e.x, y: e.y });

@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createFrame } from "../vendor/pixelfx/core/index.js";
+import { createFrame, createFx } from "../vendor/pixelfx/core/index.js";
+import * as pop from "../src/render/bonus-pop.js";
+import * as label from "../src/render/bonus-label.js";
 import { createFxManager, SHAKE } from "../src/render/fx.js";
 import { CROW_FRAMES } from "../src/render/sprites.js";
 import { CROW } from "../src/game/world.js";
@@ -52,4 +54,83 @@ test("the feather burst is deterministic and stays below the HUD", () => {
 test("a crow at the top of its band draws no pixel in the HUD band", () => {
   // drawn centered: its top row lands at round(y - rows / 2)
   for (const art of CROW_FRAMES) assert.ok(Math.round(CROW.top - art.length / 2) >= 22, `top row at ${Math.round(CROW.top - art.length / 2)}`);
+});
+
+// ---- lit-chimney bonus: a small firework and a floating x1.5
+const deliver = (lit, y = 100) => ({ type: "deliver", x: 100, y, lit, points: 150 });
+const drawn = (fxm, layers = ["back", "front"]) => {
+  const frame = createFrame(320, 180);
+  for (const l of layers) fxm.draw(frame, l);
+  return frame;
+};
+
+test("a lit delivery adds a firework and an x1.5 label to the collect burst", () => {
+  const fxm = createFxManager();
+  fxm.handle([deliver(true)]);
+  assert.equal(fxm.count(), 3);
+});
+
+test("a normal delivery stays a lone collect burst", () => {
+  const fxm = createFxManager();
+  fxm.handle([deliver(false)]);
+  assert.equal(fxm.count(), 1);
+  fxm.update(0.2);
+  assert.equal(fxm.count(), 1);
+});
+
+test("the bonus label lives about 0.8 s, then everything is gone", () => {
+  const fxm = createFxManager();
+  fxm.handle([deliver(true)]);
+  fxm.update(0.6);
+  assert.ok(fxm.count() >= 1);
+  fxm.update(5);
+  assert.equal(fxm.count(), 0);
+  assert.ok(label.meta.duration >= 0.7 && label.meta.duration <= 0.9, `duration ${label.meta.duration}`);
+});
+
+test("the x1.5 label rises 10 to 14 px", () => {
+  const top = (t) => {
+    const fx = createFx(label, { x: 100, y: 100, seed: 1 });
+    fx.update(t);
+    const frame = createFrame(320, 180);
+    fx.draw(frame);
+    const i = frame.color.findIndex((c) => c !== 0);
+    assert.ok(i >= 0, `label drawn at t=${t}`);
+    return (i / 320) | 0;
+  };
+  const rise = top(0.02) - top(label.meta.duration * 0.6);
+  assert.ok(rise >= 10 && rise <= 14, `rose ${rise} px`);
+});
+
+test("the bonus effects are deterministic and add nothing in the HUD band", () => {
+  const run = (lit) => {
+    const fxm = createFxManager();
+    fxm.handle([deliver(lit, 24)]);
+    const frames = [];
+    for (let i = 0; i < 30; i++) {
+      fxm.update(1 / 30);
+      frames.push(drawn(fxm));
+    }
+    return frames;
+  };
+  const a = run(true), b = run(true), plain = run(false);
+  a.forEach((f, i) => {
+    assert.deepEqual(f.color, b[i].color);
+    // the plain collect burst is the same in both runs, so any difference above y 22 would be the bonus
+    assert.deepEqual(f.color.subarray(0, 22 * 320), plain[i].color.subarray(0, 22 * 320), `frame ${i}`);
+  });
+  assert.ok(a.some((f, i) => f.color.some((c, j) => c !== plain[i].color[j])), "the bonus draws something below the HUD");
+});
+
+test("the firework pop is small: it stays within 24 px of the chimney", () => {
+  const fx = createFx(pop, { x: 160, y: 90, seed: 3 });
+  const frame = createFrame(320, 180);
+  for (let i = 0; i < 24; i++) {
+    fx.update(1 / 30);
+    fx.draw(frame);
+  }
+  const xs = [], ys = [];
+  frame.color.forEach((c, i) => c && (xs.push(i % 320), ys.push((i / 320) | 0)));
+  assert.ok(xs.length > 0);
+  assert.ok(Math.min(...xs) >= 136 && Math.max(...xs) <= 184 && Math.min(...ys) >= 66 && Math.max(...ys) <= 114);
 });
