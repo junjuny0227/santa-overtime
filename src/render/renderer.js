@@ -139,6 +139,22 @@ function drawGround(p, sc, off, t) {
   }
 }
 
+// ---- chimney smoke: a stateless stream of translucent puffs, a pure function of the world clock
+const SMOKE = { puffs: 10, period: 4, rise: 30, body: hex("#959eba"), cap: hex("#f2f4fc") };
+const frac = (x) => x - Math.floor(x);
+
+function drawSmoke(p, x, top, t, seed, strength) {
+  for (let i = 0; i < SMOKE.puffs; i++) {
+    const a = frac(t / SMOKE.period + i / SMOKE.puffs + seed);
+    const px = x + Math.sin(a * 5 + seed * 9 + i * 2.1) * 1.5 - a * a * 10;
+    const py = top - 3 - a * SMOKE.rise;
+    const r = 2 + a * 3.8;
+    const alpha = Math.min(1, a / 0.04) * Math.pow(1 - a, 1.4) * strength;
+    p.disc(px, py, r, SMOKE.body, alpha);
+    p.disc(px - r * 0.25, py - r * 0.3, r * 0.55, SMOKE.cap, alpha * 0.7);
+  }
+}
+
 // ---- what to show: during the second half of a transition the next stage's (empty) scenery is up
 export function viewOf(game) {
   if (game.mode === "transition" && game.timer >= IRIS_SHUT && game.timer < TRANSITION && game.stageIndex + 1 < STAGES.length)
@@ -166,6 +182,7 @@ export function drawScene(frame, game, fxm, state) {
       if (sx > VIEW_W + 4 || sx + kind.w < -4) continue;
       const top = GROUND_Y - kind.h - HOUSE_CHIMNEY_H, art = HOUSES[house.kind];
       p.sprite(house.lit ? art.lit : art.dark, PALS.houses[house.kind], sx, top);
+      drawSmoke(p, sx + kind.cx + 4, top, v.t, frac(house.x * 0.0137), house.lit ? 0.7 : 0.34);
       if (house.lit) {
         for (const [wx, wy] of art.windows) p.glow(sx + wx, top + wy, 13, WARM, 0.32);
         p.glow(sx + kind.w / 2, GROUND_Y + 3, 22, WARM, 0.16);
