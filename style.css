@@ -187,3 +187,4 @@ body {
 #overlay .howto-sec { display: flex; flex-direction: column; gap: calc(var(--s) * 0.5px); }
 #overlay .howto h3 { margin: 0; font-size: calc(var(--s) * 4.5px); color: #ffd85a; }
 #overlay .howto .gold { color: #ffd85a; }
+#overlay .howto .ice { color: #7ad8ff; } /* the in-game height label's ICE */
