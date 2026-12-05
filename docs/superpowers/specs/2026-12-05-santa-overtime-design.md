@@ -85,7 +85,7 @@ pixelfx(https://github.com/patch-gg/pixelfx)의 픽셀아트 이펙트를 풍성
 | 상황 | 이펙트 |
 |---|---|
 | 배달 성공 | `pickups/collect-burst`, 연속 시 `ui/combo-counter` |
-| 불 켜진 굴뚝 보너스 | 작은 `explosions/firework-burst` 또는 `ice/snowflake-burst` |
+| 불 켜진 굴뚝 보너스 | 작은 `explosions/firework-burst` + 배송 지점에서 위로 떠오르는 `x1.5` 표시 |
 | 피격 | 깃털 흩날림(까마귀) + 화면 흔들림, `ui/heart-lost` |
 | 핫초코 획득 | `pickups/heart-pickup` 계열 + `collect-burst` |
 | 스테이지 시작 | `ui/countdown` |
@@ -131,3 +131,5 @@ pixelfx(https://github.com/patch-gg/pixelfx)의 픽셀아트 이펙트를 풍성
 > 변경 (2026-12-05, 사용자 플레이테스트 "너무 쉬움"): 까마귀 패턴을 한 스테이지씩 앞당김. 1스테이지에 물결 비행하는 한 마리, 2스테이지에 편대, 3스테이지에 시간차를 둔 편대 2개. 모든 패턴은 예고 후 피할 수 있는 틈을 보장한다.
 
 > 변경 (2026-12-05, 사용자 요청 "사운드가 없어 심심함"): 사운드를 선택 사항에서 필수로 바꿈. 효과음 + BGM, Web Audio 합성, 기본 켜짐, M키로 음소거.
+
+> 변경 (2026-12-05, 사용자 플레이테스트): 불 켜진 굴뚝 보너스 이펙트가 배경 눈과 구분되지 않아 보너스로 읽히지 않았음. 눈송이 폭발을 작은 불꽃놀이로 바꾸고, 떠오르는 `x1.5` 표시를 추가.
