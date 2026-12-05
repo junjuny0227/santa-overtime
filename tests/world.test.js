@@ -55,6 +55,27 @@ test("drops 0.1 s apart make 1 gift, 0.4 s apart make 2", () => {
   assert.equal(w.gifts.length, 2);
 });
 
+test("a released gift emits one drop event; a press inside the cooldown emits none", () => {
+  const drop = { ...NONE, drop: true };
+  const { w } = make();
+  assert.deepEqual(stepWorld(w, DT, drop).filter((e) => e.type === "drop"), [{ type: "drop" }]);
+  run(w, 0.1);
+  assert.deepEqual(stepWorld(w, DT, drop).filter((e) => e.type === "drop"), []);
+});
+
+test("a delivery reports the combo multiplier it scored with", () => {
+  const { w, score } = make();
+  score.streak = 6; // x3
+  w.sleigh.y = SLEIGH.minY;
+  const T = Math.sqrt((2 * (116 - 6 - (SLEIGH.minY + 12))) / 220);
+  const x = STAGE.scroll * T + SLEIGH.x + 12 + 3 - 4 - HOUSE_KINDS[0].cx;
+  w.course.houses.push({ x, kind: 0, lit: false });
+  stepWorld(w, DT, { ...NONE, drop: true });
+  const [d] = run(w, 2).filter((e) => e.type === "deliver");
+  assert.equal(d.mult, 3);
+  assert.equal(d.points, 300);
+});
+
 test("a gift landing in a chimney delivers 100 points", () => {
   // Free fall from y=28 (sleigh y 16): gift bottom reaches chimney top (116) at d = 82.
   const { w, score } = make();

@@ -1,5 +1,5 @@
 import { GROUND_Y, VIEW_W } from "../config.js";
-import { onDeliver, onMiss, onHit, onCocoa } from "./score.js";
+import { onDeliver, onMiss, onHit, onCocoa, multiplier } from "./score.js";
 import { bodyRect, chimneyRect } from "./houses.js";
 import { overlaps } from "./collide.js";
 
@@ -84,6 +84,7 @@ export function stepWorld(w, dt, actions) {
   if (actions.drop && w.cooldown <= 0) {
     w.gifts.push({ x: SLEIGH.x + 12, y: w.sleigh.y + 12, vy: 0 });
     w.cooldown = GIFT_COOLDOWN;
+    events.push({ type: "drop" });
   }
 
   // spawns: a flock is warned CROW_WARN seconds before its lead bird enters at the right edge
@@ -109,8 +110,9 @@ export function stepWorld(w, dt, actions) {
       const sx = screenX(w, house.x);
       const chimney = chimneyRect(house, sx);
       if (overlaps(rect, chimney)) {
+        const mult = multiplier(score.streak);
         const points = onDeliver(score, { lit: house.lit });
-        events.push({ type: "deliver", ...center(chimney), lit: house.lit, points });
+        events.push({ type: "deliver", ...center(chimney), lit: house.lit, points, mult });
         return false;
       }
     }

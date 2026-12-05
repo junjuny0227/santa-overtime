@@ -10,6 +10,8 @@ import { STAGES } from "./game/stages.js";
 import { rankFor } from "./game/rank.js";
 import { loadBest, saveBest } from "./game/best.js";
 import { renderCard, downloadCard, copyText, shareText } from "./ui/card.js";
+import { createAudio } from "./audio/engine.js";
+import { cuesFor } from "./audio/cues.js";
 
 import { isPhone } from "./ui/mobile.js";
 
@@ -75,13 +77,28 @@ function startGameApp() {
   let best = loadBest(storage);
   let lastSummary = null;
 
+  // sound: the context is made on the first key press or click (autoplay rules), and the title song waits for it
+  const audio = createAudio({ AudioContext: window.AudioContext ?? window.webkitAudioContext, storage });
+  window.addEventListener("keydown", () => audio.unlock(), true);
+  window.addEventListener("pointerdown", () => audio.unlock(), true);
+  audio.cue([{ music: "title" }]);
+  const blip = (name = "ui") => audio.cue([{ sfx: name }]);
+
   const ui = createOverlay(overlay, {
-    onStart: begin,
-    onRetry: begin,
+    onStart() {
+      blip();
+      begin();
+    },
+    onRetry() {
+      blip();
+      begin();
+    },
     async onSaveCard(btn) {
       if (!lastSummary) return;
+      blip();
       try {
         downloadCard(await renderCard(lastSummary), "santa-overtime.png");
+        blip("confirm");
       } catch {
         const label = (btn.dataset.label ??= btn.textContent);
         btn.textContent = "저장 실패";
@@ -91,7 +108,10 @@ function startGameApp() {
     async onCopy(btn) {
       if (!lastSummary) return;
       const label = (btn.dataset.label ??= btn.textContent);
-      btn.textContent = (await copyText(shareText(lastSummary))) ? "복사 완료!" : "복사 실패";
+      blip();
+      const ok = await copyText(shareText(lastSummary));
+      if (ok) blip("confirm");
+      btn.textContent = ok ? "복사 완료!" : "복사 실패";
       setTimeout(() => (btn.textContent = label), 1500);
     },
   });
@@ -99,10 +119,12 @@ function startGameApp() {
 
   function begin() {
     if (game.mode !== "title" && game.mode !== "result") return;
-    onEvents(startGame(game));
+    const prev = { mode: game.mode, timer: game.timer };
+    onEvents(startGame(game), prev);
   }
 
-  function onEvents(events) {
+  function onEvents(events, prev) {
+    let summary = null;
     const shake = fxm.handle(events, game);
     if (shake) renderer.shake(shake);
     for (const e of events) {
@@ -115,10 +137,11 @@ function startGameApp() {
         const { score, delivered, maxStreak } = game.score;
         const saved = saveBest(storage, score, best);
         best = saved.best;
-        lastSummary = { cleared: game.cleared, score, delivered, maxStreak, rank: rankFor(score), ...saved };
+        lastSummary = summary = { cleared: game.cleared, score, delivered, maxStreak, rank: rankFor(score), ...saved };
         ui.showResult(lastSummary);
       }
     }
+    audio.cue(cuesFor(events, game, prev, summary));
   }
 
   // the banner and pause panel follow game state; touch the DOM only on change
@@ -142,7 +165,8 @@ function startGameApp() {
     if (input.consumePressed("pause") && game.mode !== "title" && game.mode !== "result") setPaused(game, !game.paused);
     const actions = { up: input.isDown("up"), down: input.isDown("down"), drop: input.consumePressed("drop") };
     if (game.paused) return;
-    onEvents(stepGame(game, dt, actions));
+    const prev = { mode: game.mode, timer: game.timer };
+    onEvents(stepGame(game, dt, actions), prev);
     fxm.update(dt);
   }
 
@@ -150,6 +174,7 @@ function startGameApp() {
     step,
     render() {
       syncOverlay();
+      syncAudio();
       fxm.setBackground(viewOf(game).stage.bg);
       renderer.draw(game, fxm);
     },
@@ -160,8 +185,26 @@ function startGameApp() {
     if (game.mode !== "title" && game.mode !== "result") setPaused(game, true);
     input.reset();
   }
-  window.addEventListener("blur", autoPause);
-  document.addEventListener("visibilitychange", () => document.hidden && autoPause());
+  let focused = true;
+  window.addEventListener("blur", () => {
+    focused = false;
+    autoPause();
+    syncAudio();
+  });
+  window.addEventListener("focus", () => {
+    focused = true;
+    syncAudio();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) autoPause();
+    syncAudio();
+  });
+
+  // sound runs only while the page is seen and focused and a run is not paused; the music resumes with the game
+  function syncAudio() {
+    const runPaused = game.paused && game.mode !== "title" && game.mode !== "result";
+    audio.setActive(focused && !document.hidden && !runPaused);
+  }
 
   // Space or Enter starts a run from the title screen; Enter retries from the result screen
   window.addEventListener("keydown", (e) => {
@@ -173,6 +216,7 @@ function startGameApp() {
   if (new URLSearchParams(location.search).has("debug")) {
     window.__game = game;
     window.__fxm = fxm;
+    window.__audio = audio;
     /** Fast-forward the game by `seconds` of simulated time (no input). */
     window.__skip = (seconds) => {
       for (let t = 0; t < seconds; t += 1 / 120) step(1 / 120);
