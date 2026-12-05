@@ -63,6 +63,16 @@ test("stage 1 sends single crows that clearly wave up and down", () => {
   }
 });
 
+test("stage 1 sends a crow about every 5 s", () => {
+  for (const seed of [1225, 1, 2, 3, 4]) {
+    const ts = buildCourse(s1, seed).crows.map((f) => f.t);
+    const gaps = ts.slice(1).map((t, i) => t - ts[i]);
+    const mean = gaps.reduce((a, g) => a + g, 0) / gaps.length;
+    assert.ok(ts.length >= 14, `seed ${seed}: ${ts.length} crows`);
+    assert.ok(mean >= 4 && mean <= 6, `seed ${seed}: mean gap ${mean.toFixed(2)} s`);
+  }
+});
+
 test("stage 2 sends loose flocks of 2-3 with a gentle wave", () => {
   for (const f of buildCourse(s2, 1225).crows) {
     assert.ok(f.birds.length >= 2 && f.birds.length <= 3, `${f.birds.length} birds`);
