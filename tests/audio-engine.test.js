@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { SFX } from "../src/audio/synth.js";
 import { createAudio } from "../src/audio/engine.js";
 
 // A minimal stand-in for the Web Audio graph: records what the engine builds and when sources start.
@@ -28,11 +29,12 @@ function fakeContextClass({ resumeFails = false } = {}) {
       this.state = "running";
       this.destination = new Node();
       this.started = []; // { kind, at }
+      this.stopped = []; // stop times
     }
     source(kind, extra) {
       const n = Object.assign(new Node(), extra, {
         start: (at = 0) => this.started.push({ kind, at }),
-        stop() {},
+        stop: (at = 0) => this.stopped.push(at),
       });
       return n;
     }
@@ -157,6 +159,18 @@ test("every cue name the game uses has a sound", () => {
     ctx.currentTime += 5; // keep the limiter out of it
     audio.cue([{ sfx: name, note: 84 }]);
     assert.ok(ctx.started.length > before, name);
+  }
+});
+
+test("the sparkles declare how long they really sound, for the voice limiter", () => {
+  for (const name of ["sparkle", "highSparkle"]) {
+    const { audio } = make();
+    audio.unlock();
+    const ctx = audio.context;
+    ctx.currentTime = 1;
+    audio.cue([{ sfx: name }]);
+    const end = Math.max(...ctx.stopped) - 0.02 - 1; // each note stops 0.02 s after its envelope closes
+    assert.ok(Math.abs(end - SFX[name].dur) < 0.01, `${name}: sounds ${end.toFixed(3)} s, declares ${SFX[name].dur}`);
   }
 });
 
