@@ -70,8 +70,8 @@ pixelfx(https://github.com/patch-gg/pixelfx)의 픽셀아트 이펙트를 풍성
 | # | 이름 | 배경 이펙트 | 위험 요소 | 길이 |
 |---|---|---|---|---|
 | 1 | 저녁 마을 | `weather/snow` | 거의 없음(튜토리얼) | ~90초 |
-| 2 | 눈보라 숲 | `weather/blizzard` | 돌풍(썰매 밀림), `ice/icicle-fall` | ~90초 |
-| 3 | 오로라 북극 | `weather/aurora` + `weather/shooting-stars` | 빠른 속도, 고드름 + 돌풍 혼합 | ~90초 |
+| 2 | 눈보라 숲 | `weather/blizzard` | 돌풍(썰매 밀림), 정면에서 날아오는 까마귀(한 마리씩, 직선) | ~90초 |
+| 3 | 오로라 북극 | `weather/aurora` + `weather/shooting-stars` | 빠른 속도, 까마귀 떼(2~3마리 편대, 물결 비행) + 돌풍 혼합 | ~90초 |
 | 피날레 | 축하 | `explosions/firework-burst`·`firework-rocket` 연발, `ui/confetti` | 없음 | ~10초 |
 
 스테이지 전환: `transitions/star-iris`.
@@ -79,14 +79,14 @@ pixelfx(https://github.com/patch-gg/pixelfx)의 픽셀아트 이펙트를 풍성
 ### 6.4 점수·목숨
 - 선물이 굴뚝에 들어가면 기본 점수 × 콤보 배수. 연속 성공 시 배수 증가, 빗나가면 콤보 초기화.
 - 불 켜진 굴뚝(창문이 밝은 집)은 보너스.
-- 하트 3개. 고드름·장애물 충돌 시 -1(짧은 무적 + 깜빡임). 핫초코 아이템으로 +1(최대 3).
+- 하트 3개. 까마귀 충돌 시 -1(짧은 무적 + 깜빡임). 핫초코 아이템으로 +1(최대 3).
 
 ### 6.5 이펙트 매핑 (크리스마스 팔레트 빨강·초록·금색으로 재색상)
 | 상황 | 이펙트 |
 |---|---|
 | 배달 성공 | `pickups/collect-burst`, 연속 시 `ui/combo-counter` |
 | 불 켜진 굴뚝 보너스 | 작은 `explosions/firework-burst` 또는 `ice/snowflake-burst` |
-| 피격 | `ice/ice-shatter`(고드름 파괴) + 화면 흔들림, `ui/heart-lost` |
+| 피격 | 깃털 흩날림(까마귀) + 화면 흔들림, `ui/heart-lost` |
 | 핫초코 획득 | `pickups/heart-pickup` 계열 + `collect-burst` |
 | 스테이지 시작 | `ui/countdown` |
 | 결과 진입 | `ui/achievement` 또는 `ui/quest-complete` |
@@ -125,3 +125,5 @@ pixelfx(https://github.com/patch-gg/pixelfx)의 픽셀아트 이펙트를 풍성
 - 각 이펙트의 정확한 팔레트·크기·빛 세기. 320×180 화면에 비해 큰 이펙트(예: `ui/combo-counter` 208×100)는 복사본에서 축소.
 - 파일/모듈 구조.
 - 사운드·BGM 포함 여부와 방식(저작권 문제 없는 것만).
+
+> 변경 (2026-12-05, 사용자 플레이테스트 후): 위에서 떨어지는 고드름을 없애고 정면에서 날아오는 까마귀로 교체. 고드름은 화면 오른쪽 먼 곳에서 생기면 썰매에 닿기 전에 땅에 떨어져(2스테이지 약 70%, 3스테이지 약 50%) 피할 필요가 없었다. 까마귀는 썰매가 갈 수 있는 높이로만 날아오며, 오른쪽 끝의 `!` 표시로 약 1초 전에 예고한다.
