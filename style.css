@@ -1,0 +1,38 @@
+@font-face {
+  font-family: "Galmuri11";
+  src: url("./assets/fonts/Galmuri11.woff2") format("woff2");
+  font-display: block;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #0a0a12;
+  overflow: hidden;
+  font-family: "Galmuri11", sans-serif;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#stage {
+  position: relative;
+  line-height: 0;
+}
+
+#game {
+  display: block;
+  width: 320px;
+  height: 180px;
+  image-rendering: pixelated;
+}
+
+#overlay {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 320px;
+  height: 180px;
+}
