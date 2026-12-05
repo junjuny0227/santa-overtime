@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { STAGES } from "../src/game/stages.js";
 import { buildCourse } from "../src/game/spawn.js";
 import { CROW, SLEIGH } from "../src/game/world.js";
+import { crowGroups } from "./crow-groups.js";
 
 const [s1, s2, s3] = STAGES;
 
@@ -43,11 +44,7 @@ test("lit ratio over stage 3 is in [0.15,0.45]", () => {
   assert.ok(r >= 0.15 && r <= 0.45, `ratio ${r}`);
 });
 
-// stage 3 sends crows in pairs of flocks, the others one flock at a time
-const groups = (s) => {
-  const flocks = buildCourse(s, 1225).crows, n = s.stagger ? 2 : 1;
-  return Array.from({ length: flocks.length / n }, (_, i) => flocks.slice(i * n, i * n + n));
-};
+const groups = (s) => crowGroups(s, buildCourse(s, 1225).crows);
 const birds = (s) => buildCourse(s, 1225).crows.reduce((n, f) => n + f.birds.length, 0);
 
 test("each stage sends more crows than the one before", () => {
@@ -76,7 +73,6 @@ test("stage 2 sends loose flocks of 2-3 with a gentle wave", () => {
 
 test("stage 3 sends two stage-2 flocks together, one high and one low, the second slightly behind", () => {
   const pairs = groups(s3);
-  assert.equal(pairs.flat().length, buildCourse(s3, 1225).crows.length, "whole pairs only");
   const mid = (CROW.top + CROW.bottom) / 2;
   for (const [a, b] of pairs) {
     for (const f of [a, b]) {

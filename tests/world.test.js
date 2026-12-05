@@ -5,6 +5,8 @@ import { HOUSE_KINDS } from "../src/game/houses.js";
 import { STAGES } from "../src/game/stages.js";
 import { buildCourse } from "../src/game/spawn.js";
 import { VIEW_W } from "../src/config.js";
+import { STEP_DT } from "../src/loop.js";
+import { crowGroups } from "./crow-groups.js";
 import { overlaps } from "../src/game/collide.js";
 import { SLEIGH, GIFT_COOLDOWN, GUST_PUSH, GUST_WARN, CROW, CROW_WARN, INVULN, createWorld, stepWorld, screenX } from "../src/game/world.js";
 
@@ -162,37 +164,59 @@ test("two flocks close together each get their own warning", () => {
   assert.deepEqual(events.filter((e) => e.type === "crow-warn"), [{ type: "crow-warn", y: 40 }, { type: "crow-warn", y: 100 }]);
 });
 
-// ---- exact passability search
-// Every sleigh height lies on a 0.25-px grid: the sleigh starts at y 60, moves 1.5 px a step under input and 0.75 px
-// under a gust, and clamps at 16 and 112. Searching that grid over {up, none, down} each step is therefore exhaustive.
-const GRID = 0.25;
+// ---- exact passability search, at the game's own step
+// Every sleigh height lies on a 0.125-px grid: the sleigh starts at y 60, moves 0.75 px a 1/120-s step under input
+// and 0.375 px under a gust, and clamps at 16 and 112. Searching that grid over {up, none, down} each step is
+// therefore exhaustive.
+const SDT = STEP_DT;
+const GRID = 0.125;
 const BINS = (SLEIGH.maxY - SLEIGH.minY) / GRID + 1;
-const MOVE = SLEIGH.speed * DT / GRID, PUSH = GUST_PUSH * DT / GRID;
+const MOVE = SLEIGH.speed * SDT / GRID, PUSH = GUST_PUSH * SDT / GRID;
 const yOf = (b) => SLEIGH.minY + b * GRID;
 const binOf = (y) => Math.round((y - SLEIGH.minY) / GRID);
 const ACTS = { [-1]: { ...NONE, up: true }, 0: NONE, 1: { ...NONE, down: true } };
 const moveBin = (b, a, push) => Math.min(BINS - 1, Math.max(0, b + Math.round(a * MOVE + push * PUSH)));
+const sleighBox = (y) => ({ x: SLEIGH.x + SLEIGH.hit.dx, y: y + SLEIGH.hit.dy, w: SLEIGH.hit.w, h: SLEIGH.hit.h });
+const crowBox = (c) => ({ x: c.x - CROW.hit.w / 2, y: c.y - CROW.hit.h / 2, w: CROW.hit.w, h: CROW.hit.h });
 
-test("the search grid holds every sleigh height exactly", () => {
+test("the search grid holds every sleigh height exactly, at the game's step", () => {
   for (const v of [MOVE, PUSH, (SLEIGH.maxY - SLEIGH.minY) / GRID, (60 - SLEIGH.minY) / GRID])
     assert.ok(Math.abs(v - Math.round(v)) < 1e-9, `${v} is a whole number of grid steps`);
 });
 
-// What the sleigh meets at each 1/60-s step does not depend on the sleigh: which heights a crow box covers, and the
-// gust push. The world's own code moves crows and gusts; hits are switched off so every bird flies its full path.
-function hazards(stage, course, steps) {
-  const { w } = make(course, { ...stage, duration: 999 });
+// The heights b (as a bin range lo..hi) whose sleigh box a crow box overlaps, or null. Same strict test as overlaps().
+function blockedBins(box) {
+  const s = sleighBox(0);
+  if (!(box.x < s.x + s.w && s.x < box.x + box.w)) return null;
+  // overlap in y  <=>  box.y - s.y - s.h < y < box.y + box.h - s.y
+  const lo = Math.max(0, Math.floor((box.y - s.y - s.h - SLEIGH.minY) / GRID) + 1);
+  const hi = Math.min(BINS - 1, Math.ceil((box.y + box.h - s.y - SLEIGH.minY) / GRID) - 1);
+  return lo <= hi ? [lo, hi] : null;
+}
+
+test("the blocked-bin interval matches overlaps() height by height", () => {
+  for (let cy = 10; cy <= 130; cy += 0.37)
+    for (const cx of [40, 60.5, 84, 90]) {
+      const box = crowBox({ x: cx, y: cy }), r = blockedBins(box);
+      for (let b = 0; b < BINS; b++)
+        assert.equal(r !== null && b >= r[0] && b <= r[1], overlaps(box, sleighBox(yOf(b))), `crow ${cx},${cy} bin ${b}`);
+    }
+});
+
+// What the sleigh meets at each step does not depend on the sleigh: which heights a crow box covers, and the gust
+// push. The world's own code moves crows and gusts; hits are switched off so every bird flies its full path.
+// `from`: start the world clock there (crows are placed by their entry time, a gust under way at `from` starts at once).
+function hazards(stage, course, steps, from = 0) {
+  const { w } = make({ ...course, gusts: course.gusts.filter((g) => g.t + g.dur > from) }, { ...stage, duration: 999 });
+  w.t = from;
   const out = [];
   for (let i = 0; i < steps; i++) {
     w.invuln = Infinity;
-    const warned = stepWorld(w, DT, NONE).some((e) => e.type === "crow-warn");
+    const warned = stepWorld(w, SDT, NONE).some((e) => e.type === "crow-warn");
     const blocked = new Uint8Array(BINS);
     for (const c of w.crows) {
-      const box = { x: c.x - CROW.hit.w / 2, y: c.y - CROW.hit.h / 2, w: CROW.hit.w, h: CROW.hit.h };
-      for (let b = 0; b < BINS; b++) {
-        const sleigh = { x: SLEIGH.x + SLEIGH.hit.dx, y: yOf(b) + SLEIGH.hit.dy, w: SLEIGH.hit.w, h: SLEIGH.hit.h };
-        if (overlaps(box, sleigh)) blocked[b] = 1;
-      }
+      const r = blockedBins(crowBox(c));
+      if (r) blocked.fill(1, r[0], r[1] + 1);
     }
     out.push({ push: w.gust ? w.gust.dir : 0, blocked, warned });
   }
@@ -204,9 +228,9 @@ function safeSets(hz) {
   const safe = new Array(hz.length);
   safe[hz.length - 1] = hz.at(-1).blocked.map((x) => 1 - x);
   for (let i = hz.length - 2; i >= 0; i--) {
-    const cur = new Uint8Array(BINS);
+    const cur = new Uint8Array(BINS), next = safe[i + 1], push = hz[i + 1].push;
     for (let b = 0; b < BINS; b++)
-      if (!hz[i].blocked[b]) cur[b] = [-1, 0, 1].some((a) => safe[i + 1][moveBin(b, a, hz[i + 1].push)]) ? 1 : 0;
+      if (!hz[i].blocked[b] && (next[moveBin(b, -1, push)] || next[moveBin(b, 0, push)] || next[moveBin(b, 1, push)])) cur[b] = 1;
     safe[i] = cur;
   }
   return safe;
@@ -215,25 +239,33 @@ function safeSets(hz) {
 test("the search finds the trap in a wall of crows, and the gap when one bird is missing", () => {
   const wall = (lanes) => [{ t: 1.2, y: 0, wave: 0, birds: lanes.map((y) => ({ dx: 0, dy: y, ph: 0 })) }];
   const trapped = (lanes) => {
-    const hz = hazards(STAGES[2], { ...emptyCourse(), crows: wall(lanes) }, Math.round(5 / DT));
+    const hz = hazards(STAGES[2], { ...emptyCourse(), crows: wall(lanes) }, Math.round(5 / SDT));
     return [...safeSets(hz)[hz.findIndex((h) => h.warned)]].filter((ok) => !ok).length;
   };
   assert.equal(trapped([30, 44, 58, 72, 86, 100, 114]), BINS, "no height survives a wall");
   assert.equal(trapped([30, 44, 58, 86, 100, 114]), 0, "every height reaches the gap in time");
 });
 
-// A crow group: stage 3 sends its flocks in pairs, the other stages one at a time.
-const groupsOf = (stage, flocks) => {
-  const n = stage.stagger ? 2 : 1;
-  return Array.from({ length: flocks.length / n }, (_, i) => flocks.slice(i * n, i * n + n));
-};
-
 for (const stage of STAGES.filter((s) => s.crowEvery != null)) {
   for (const seed of [1225, 1, 2, 3, 4]) {
     const course = buildCourse(stage, seed);
     const flocks = course.crows;
+    const groups = crowGroups(stage, flocks);
     const mid = (CROW.top + CROW.bottom) / 2;
     const alone = (f) => make({ ...emptyCourse(), crows: [{ ...f, t: 1.2 }] }, { ...stage, duration: 99 });
+
+    test(`stage ${stage.id} seed ${seed}: flocks come in whole, adjacent groups`, () => {
+      const size = stage.stagger ? 2 : 1;
+      if (stage.stagger) assert.ok(stage.stagger[1] < 0.6 * stage.crowEvery, "a pair ends before the next one starts");
+      groups.forEach((g, i) => {
+        assert.equal(g.length, size);
+        if (stage.stagger) {
+          const lag = g[1].t - g[0].t;
+          assert.ok(lag >= stage.stagger[0] && lag <= stage.stagger[1], `lag ${lag}`);
+        }
+        if (i > 0) assert.ok(g[0].t > groups[i - 1].at(-1).t, "groups do not interleave");
+      });
+    });
 
     test(`stage ${stage.id} seed ${seed}: every crow is a threat on its lane`, () => {
       assert.ok(flocks.length > 0);
@@ -247,43 +279,57 @@ for (const stage of STAGES.filter((s) => s.crowEvery != null)) {
     });
 
     // Each group alone, at its real time and with the stage's real gusts: from every height the sleigh can be at when
-    // the group's first warning shows, there is a hitless way through it.
+    // the group's first warning shows, there is a hitless way through it. The search knows every gust in advance,
+    // including ones not yet warned when the crows' warning shows. A separate check (Task 14 fix 1 report) found no
+    // case where a gust's own warning, arriving mid-group, turns a then-safe height into a trap.
     test(`stage ${stage.id} seed ${seed}: from any height at the first warning, every crow group can be passed, gusts included`, () => {
-      for (const group of groupsOf(stage, flocks)) {
-        const steps = Math.round((group.at(-1).t + 4) / DT);
-        const hz = hazards(stage, { ...emptyCourse(), crows: group, gusts: course.gusts }, steps);
+      for (const group of groups) {
+        const from = Math.max(0, group[0].t - CROW_WARN - 0.5);
+        const hz = hazards(stage, { ...emptyCourse(), crows: group, gusts: course.gusts }, Math.round((group.at(-1).t + 4 - from) / SDT), from);
         const warn = hz.findIndex((h) => h.warned);
         const trapped = [...safeSets(hz)[warn]].flatMap((ok, b) => (ok ? [] : [yOf(b)]));
         assert.deepEqual(trapped, [], `group at ${group[0].t.toFixed(2)} s, lanes ${group.map((f) => f.y)}`);
       }
     });
 
-    // The whole stage, every group and gust together: a hitless run from the start exists, and replaying it in the
-    // world takes no hit (this checks the search against the game code).
+    // The whole stage, every group and gust together, at the game's step: a hitless run from the start exists, and
+    // replaying it in the world takes no hit (this checks the search against the game code).
     test(`stage ${stage.id} seed ${seed}: a hitless run through the whole stage exists, and the world agrees`, () => {
-      const n = Math.round(stage.duration / DT);
+      const n = Math.round(stage.duration / SDT);
       const hz = hazards(stage, { ...course, houses: [] }, n);
-      const from = [];
-      let reach = new Map([[binOf(60), null]]);
+      const via = new Int8Array(n * BINS); // action + 2 that first reached bin b at step i, 0 if unreached
+      let reach = new Uint8Array(BINS);
+      reach[binOf(60)] = 1;
       for (let i = 0; i < n; i++) {
-        const next = new Map();
-        for (const b of reach.keys())
+        const next = new Uint8Array(BINS);
+        let any = false;
+        for (let b = 0; b < BINS; b++) {
+          if (!reach[b]) continue;
           for (const a of [0, -1, 1]) {
             const nb = moveBin(b, a, hz[i].push);
-            if (!hz[i].blocked[nb] && !next.has(nb)) next.set(nb, { b, a });
+            if (!hz[i].blocked[nb] && !next[nb]) {
+              next[nb] = 1;
+              via[i * BINS + nb] = a + 2;
+              any = true;
+            }
           }
-        from.push(next);
+        }
+        assert.ok(any, `no hitless way past ${(i * SDT).toFixed(2)} s`);
         reach = next;
-        assert.ok(reach.size > 0, `no hitless way past ${(i * DT).toFixed(2)} s`);
       }
-      const acts = [];
-      for (let i = n - 1, b = reach.keys().next().value; i >= 0; i--) {
-        const { b: prev, a } = from[i].get(b);
-        acts.unshift(a);
-        b = prev;
+      const acts = new Array(n);
+      for (let i = n - 1, b = reach.indexOf(1); i >= 0; i--) {
+        const a = via[i * BINS + b] - 2;
+        acts[i] = a;
+        // undo the move: the previous bin is the reached one that moveBin maps to b
+        if (i > 0) {
+          let prev = -1;
+          for (let p = 0; p < BINS && prev < 0; p++) if (via[(i - 1) * BINS + p] && moveBin(p, a, hz[i].push) === b) prev = p;
+          b = prev;
+        }
       }
       const { w } = make(course, stage);
-      const hits = acts.flatMap((a) => stepWorld(w, DT, ACTS[a])).filter((e) => e.type === "crow-hit");
+      const hits = acts.flatMap((a) => stepWorld(w, SDT, ACTS[a])).filter((e) => e.type === "crow-hit");
       assert.equal(hits.length, 0);
     });
 
