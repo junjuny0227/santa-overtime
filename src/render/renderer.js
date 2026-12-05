@@ -7,7 +7,7 @@ import { HOUSE_KINDS } from "../game/houses.js";
 import { multiplier, MAX_HEARTS } from "../game/score.js";
 import { TRANSITION } from "../game/state.js";
 import { XMAS, SKIES } from "./palette.js";
-import { SLEIGH_FRAMES, SLEIGH_OFFSET, HOUSES, HOUSE_CHIMNEY_H, GIFTS, COCOA, CROW_FRAMES, TREE, HEART, PALS } from "./sprites.js";
+import { SLEIGH_FRAMES, SLEIGH_OFFSET, HOUSES, HOUSE_CHIMNEY_H, GIFTS, PRESENT, COCOA, CROW_FRAMES, TREE, HEART, PALS } from "./sprites.js";
 
 const H = (list) => list.map(hex);
 const RED = H(XMAS.red), GOLD = H(XMAS.gold), SNOW = H(XMAS.snow);
@@ -361,6 +361,8 @@ export function drawScene(frame, game, fxm, state) {
         for (const [wx, wy] of art.windows) p.glow(sx + wx, top + wy, 13, WARM, 0.32);
         p.glow(sx + kind.w / 2, GROUND_Y + 3, 22, WARM, 0.16);
       }
+      // delivered: a present on the snow just right of the door
+      if (w.delivered.has(house)) p.sprite(PRESENT, PALS.present, sx + art.doorRight + 1, GROUND_Y - PRESENT.length - 1);
     }
     // after the houses, under the gifts and hazards so nothing the player must see is hidden
     if (windy && w.gustWarn) drawChevron(p, w, v.t);

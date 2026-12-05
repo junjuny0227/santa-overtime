@@ -161,12 +161,12 @@ function buildHouse(kind, lit) {
     const k = hash(x >> 1, 7) % 3;
     for (let j = 0; j <= k; j++) set(x, H - 1 - j, j === k ? "W" : "w");
   }
-  return { rows: g.map((r) => r.join("")), windows };
+  return { rows: g.map((r) => r.join("")), windows, doorRight: doorX + doorW };
 }
 
 export const HOUSES = HOUSE_KINDS.map((_, kind) => {
   const lit = buildHouse(kind, true), dark = buildHouse(kind, false);
-  return { lit: lit.rows, dark: dark.rows, windows: lit.windows };
+  return { lit: lit.rows, dark: dark.rows, windows: lit.windows, doorRight: lit.doorRight };
 });
 export const HOUSE_CHIMNEY_H = CHIMNEY_H;
 
@@ -175,6 +175,10 @@ export const GIFTS = [
   [".y..y.", "LyyyyL", "bbyybb", "yyyyyy", "bbyybb", "ddYYdd"],
 ];
 GIFTS.push(GIFTS[0], GIFTS[0]); // same shape, three palettes
+
+// a delivered house: a little present left on the snow by the door, red with a white ribbon and bow (no gold, no glow,
+// so it never reads as the lit bonus)
+export const PRESENT = [".W.W.", "RRWrr", "WWWWW", "RRWrr", "ddWdd"];
 
 export const COCOA = [
   "..s..s..",
@@ -276,6 +280,7 @@ export const PALS = {
     { L: G5, b: G4, d: G2, y: R4, Y: R2 },
     { L: Y5, b: Y3, d: Y1, y: R3, Y: R1 },
   ],
+  present: { W: S5, R: R4, r: R3, d: R2 },
   cocoa: { s: S3, M: R4, m: R3, d: R1, o: "#6a3a22", W: S5, h: R2 },
   crow: { k: "#2a2640", u: "#8090c4", r: "#a8b8e0", e: "#fff3b8", y: Y4, Y: Y2 },
   tree: { W: S5, w: S4, s: S3, g: G3, G: G1, t: "#4a2c1c", T: "#2e1a10" },

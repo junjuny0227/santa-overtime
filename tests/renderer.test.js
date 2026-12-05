@@ -84,3 +84,28 @@ test("crows aimed at the sleigh draw at any time in every stage", () => {
     }
   }
 });
+
+// A delivered house: a small red present with a white ribbon on the snow by its door, and nothing else changes.
+function drawHouse(delivered, kind = 1) {
+  const game = createGame(1225);
+  const house = { x: 100, kind, lit: false };
+  game.world = createWorld(STAGES[0], { houses: [house], crows: [], gusts: [], cocoas: [] }, newScore());
+  game.world.sleigh.y = 20;
+  if (delivered) game.world.delivered.add(house);
+  game.mode = "play";
+  const out = new Uint8ClampedArray(VIEW_W * VIEW_H * 4);
+  createView().render(game, createFxManager(), 0, out);
+  return out;
+}
+
+test("a delivered house gets a small red present by its door, inside its own footprint near the ground", () => {
+  for (const kind of [0, 1, 2]) {
+    const a = drawHouse(false, kind), b = drawHouse(true, kind), diff = [];
+    for (let y = 0; y < VIEW_H; y++) for (let x = 0; x < VIEW_W; x++) if (rgb(a, x, y).join() !== rgb(b, x, y).join()) diff.push([x, y]);
+    assert.ok(diff.length >= 10 && diff.length <= 25, `kind ${kind}: ${diff.length} px changed`);
+    for (const [x, y] of diff) assert.ok(x >= 100 && x < 100 + 48 && y >= 150 && y < 160, `kind ${kind}: changed ${x},${y}`);
+    const cols = diff.map(([x, y]) => rgb(b, x, y));
+    assert.ok(cols.some(([r, g, bl]) => r > 180 && g < 110 && bl < 110), `kind ${kind}: red box`);
+    assert.ok(cols.some(([r, g, bl]) => Math.min(r, g, bl) > 220), `kind ${kind}: white ribbon`);
+  }
+});
