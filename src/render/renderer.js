@@ -333,7 +333,7 @@ export function viewOf(game) {
   return { stage: w.stage, world: w, sleighY: w.sleigh.y, scroll: w.stage.scroll * w.t, t: w.t };
 }
 
-export function drawScene(frame, game, fxm, state) {
+export function drawScene(frame, game, fxm, state, ghost = null) {
   const v = viewOf(game), sc = SCENES[v.stage.bg], w = v.world;
   frame.ox = -state.dx;
   frame.oy = -state.dy;
@@ -380,6 +380,8 @@ export function drawScene(frame, game, fxm, state) {
     if (windy) for (const cw of w.crowWarn) drawCrowWarn(p, cw, v.t);
   }
 
+  // the opponent's sleigh (versus): behind mine, only over the current stage's own scenery
+  if (ghost && w && (game.mode === "countdown" || game.mode === "play")) drawGhost(p, ghost);
   if (v.sleighY !== null) drawSleigh(p, v, state);
   fxm.draw(frame, "front");
 
@@ -402,6 +404,15 @@ function drawSleigh(p, v, state) {
   }
   p.glow(x + 9, top + 15, 10, GOLD[4], 0.18);
   p.sprite(SLEIGH_FRAMES[frame], PALS.sleigh, x, top);
+}
+
+// half see-through (dithered), no dust or glow, and a little flag on a pole off the sack in the opponent's color
+function drawGhost(p, ghost) {
+  const x = SLEIGH.x + SLEIGH_OFFSET[0], top = Math.round(ghost.y) + SLEIGH_OFFSET[1], c = hex(ghost.color);
+  p.sprite(SLEIGH_FRAMES[0], PALS.sleigh, x, top, { a: 0.5 });
+  p.rect(x + 1, top - 4, 1, 9, INK);
+  p.rect(x + 2, top - 4, 5, 3, c);
+  p.rect(x + 2, top - 2, 5, 1, mix(c, INK, 0.45));
 }
 
 function drawHud(p, game, w) {
@@ -433,7 +444,8 @@ export function createView() {
   const state = { dx: 0, dy: 0, prevY: null, clock: 0, giftColor: new WeakMap(), nextGift: 0 };
   let shakeLeft = 0;
   return {
-    render(game, fxm, dt, out) {
+    /** `ghost`: the opponent's sleigh ({ y, color }) in a versus race, or null. */
+    render(game, fxm, dt, out, ghost = null) {
       if (!game.paused) state.clock += dt;
       shakeLeft = Math.max(0, shakeLeft - dt);
       state.dx = shakeLeft > 0 ? rng.int(-SHAKE_PX, SHAKE_PX) : 0;
@@ -444,7 +456,7 @@ export function createView() {
       fxm.draw(back, "bg");
       composite(back, backBytes, (skies[bg] ??= buildSky(bg)));
       clearFrame(frame);
-      drawScene(frame, game, fxm, state);
+      drawScene(frame, game, fxm, state, ghost);
       composite(frame, sceneBytes, backdrop);
       // countdown and iris over everything, so no glow from below leaks through the iris
       clearFrame(top);
@@ -463,11 +475,11 @@ export function createRenderer(canvas) {
   const view = createView();
   let last = null;
   return {
-    draw(game, fxm) {
+    draw(game, fxm, ghost = null) {
       const now = performance.now() / 1000;
       const dt = last === null ? 0 : Math.min(0.1, now - last);
       last = now;
-      view.render(game, fxm, dt, img.data);
+      view.render(game, fxm, dt, img.data, ghost);
       ctx.putImageData(img, 0, 0);
     },
     shake: view.shake,

@@ -11,10 +11,11 @@ export function bannerVisible(g) {
 
 /**
  * Does this keydown start a run? On the title, Space or Enter. On the result screen only Enter: Space is the
- * drop key and would restart by accident, and a focused result button handles its own Enter.
+ * drop key and would restart by accident, and a focused result button handles its own Enter. Never in versus:
+ * the host's 시작 starts a race, and 다시 대결 / 나가기 are buttons.
  */
-export function startsRun(e, mode) {
-  if (e.repeat || e.ctrlKey || e.metaKey || isTextEntry(e.target)) return false;
+export function startsRun(e, mode, versus = false) {
+  if (versus || e.repeat || e.ctrlKey || e.metaKey || isTextEntry(e.target)) return false;
   if (mode === "title") return e.code === "Space" || (e.code === "Enter" && !e.target?.closest?.("button"));
   if (mode === "result") return e.code === "Enter" && !e.target?.closest?.("button");
   return false;
@@ -35,6 +36,24 @@ export function highlightParts(line) {
     .split(/(↑?x[\d.]+)/)
     .filter((part) => part !== "")
     .map((part) => [part, /^↑?x[\d.]+$/.test(part) ? (part[0] === "↑" ? "ice" : "gold") : null]);
+}
+
+/** P/Esc pause a solo run. A versus run has no pause: the race goes on. */
+export function pauseAllowed(mode, versus) {
+  return !versus && mode !== "title" && mode !== "result";
+}
+
+/** Esc leaves the versus panel, from its text fields too (Esc types nothing), but not while an IME is composing. */
+export function leavesVersus(e) {
+  return e.code === "Escape" && !e.repeat && !e.isComposing && !e.ctrlKey && !e.metaKey;
+}
+
+const NAMEPLATE_AFTER_GO = 2;
+
+/** The opponent's nameplate: through the first countdown and a little into the race. */
+export function nameplateVisible(g) {
+  if (g.stageIndex !== 0) return false;
+  return g.mode === "countdown" || (g.mode === "play" && g.timer < NAMEPLATE_AFTER_GO);
 }
 
 /** H on the title opens the how-to screen. */

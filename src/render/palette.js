@@ -12,3 +12,7 @@ export const SKIES = {
   blizzard: ["#11141e", "#1a2030", "#252d42", "#323d56", "#46526a"],
   aurora: ["#03070e", "#06101a", "#0a1a26", "#0f2632", "#16343c"],
 };
+
+// The two racers in a versus game (flag, scoreboard dots): mint and violet, clear of the gold, ice blue and red
+// that mean bonuses and warnings, and bright on all three night skies.
+export const VERSUS = { host: "#5ce68a", guest: "#c58cff" };
