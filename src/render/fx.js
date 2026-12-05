@@ -1,0 +1,137 @@
+// Game events -> pixelfx effects. DOM-free so node tests can drive it.
+import { createFx, Rng } from "../../vendor/pixelfx/core/index.js";
+import * as snow from "../../vendor/pixelfx/fx/weather/snow.js";
+import * as blizzard from "../../vendor/pixelfx/fx/weather/blizzard.js";
+import * as aurora from "../../vendor/pixelfx/fx/weather/aurora.js";
+import * as shootingStars from "../../vendor/pixelfx/fx/weather/shooting-stars.js";
+import * as collectBurst from "../../vendor/pixelfx/fx/pickups/collect-burst.js";
+import * as snowflakeBurst from "../../vendor/pixelfx/fx/ice/snowflake-burst.js";
+import * as iceShatter from "../../vendor/pixelfx/fx/ice/ice-shatter.js";
+import * as starIris from "../../vendor/pixelfx/fx/transitions/star-iris.js";
+import * as countdown from "../../vendor/pixelfx/fx/ui/countdown.js";
+import * as confetti from "../../vendor/pixelfx/fx/ui/confetti.js";
+import * as fireworkBurst from "../../vendor/pixelfx/fx/explosions/firework-burst.js";
+import * as fireworkRocket from "../../vendor/pixelfx/fx/explosions/firework-rocket.js";
+import { GROUND_Y, COURSE_SEED } from "../config.js";
+import { XMAS } from "./palette.js";
+
+export const SHAKE = 0.2;
+const FIREWORK_EVERY = 0.8;
+
+const BACKGROUNDS = { snow: [snow], blizzard: [blizzard], aurora: [aurora, shootingStars] };
+
+// Each effect's visual center sits this far above its origin, so we place the origin under the event point.
+const COLLECT_CY = 30;
+const FLAKE_CY = 48;
+// ice-shatter's block is centered 17 px above and 2 px right of its origin; skip its slow crack-up and
+// start just before the white flash, so the hit lands at once.
+const SHATTER_SKIP = 0.58;
+
+export function createFxManager() {
+  const rng = new Rng(COURSE_SEED);
+  let shots = []; // { fx, layer: "world" | "screen" }
+  let bg = [];
+  let bgName = null;
+  let finale = null; // { next } while fireworks are scheduled
+
+  const seed = () => rng.int(1, 9999);
+  const add = (mod, o, layer = "world") => {
+    const fx = createFx(mod, { seed: seed(), ...o });
+    shots.push({ fx, layer });
+    return fx;
+  };
+
+  function firework() {
+    if (rng.chance(0.5)) {
+      add(fireworkRocket, { x: rng.range(40, 280), y: rng.range(235, 260), palette: XMAS.gold, tips: rng.pick([XMAS.red, XMAS.green]) });
+    } else {
+      const c = rng.pick([XMAS.red, XMAS.green, XMAS.snow]);
+      add(fireworkBurst, { x: rng.range(50, 270), y: rng.range(45, 85), palette: c, core: XMAS.gold });
+    }
+  }
+
+  function onMode(e) {
+    if (e.mode !== "finale") finale = null;
+    if (e.mode === "countdown") add(countdown, { x: 160, y: 90, palette: XMAS.gold, go: XMAS.green }, "screen");
+    else if (e.mode === "transition") add(starIris, { x: 0, y: 0 }, "screen");
+    else if (e.mode === "finale") {
+      add(confetti, { x: 160, y: GROUND_Y + 12 });
+      finale = { next: 0.4 };
+    }
+  }
+
+  return {
+    /** Start effects for this step's events. Returns seconds of screen shake requested (0 for none). */
+    handle(events) {
+      let shake = 0;
+      for (const e of events) {
+        switch (e.type) {
+          case "deliver":
+            add(collectBurst, { x: e.x, y: e.y + COLLECT_CY, palette: XMAS.gold });
+            if (e.lit) add(snowflakeBurst, { x: e.x, y: e.y + FLAKE_CY, count: 4, light: 0.6 });
+            break;
+          case "hit": {
+            const fx = add(iceShatter, { x: e.x - 2, y: e.y + 17, light: 0.45 });
+            fx.update(SHATTER_SKIP);
+            shake = SHAKE;
+            break;
+          }
+          case "icicle-land":
+            add(snowflakeBurst, { x: e.x + 3, y: e.y + 40, count: 5, light: 0.5 });
+            break;
+          case "cocoa":
+            add(collectBurst, { x: e.x, y: e.y + COLLECT_CY, palette: XMAS.red });
+            break;
+          case "mode":
+            onMode(e);
+            break;
+        }
+      }
+      return shake;
+    },
+
+    update(dt) {
+      for (const b of bg) b.update(dt);
+      for (const s of shots) s.fx.update(dt);
+      shots = shots.filter((s) => !s.fx.done());
+      if (finale) {
+        finale.next -= dt;
+        while (finale.next <= 0) {
+          firework();
+          finale.next += FIREWORK_EVERY;
+        }
+      }
+    },
+
+    /**
+     * layer: "bg" (the weather behind the scenery), "back" / "front" (one-shots around the sprites; "front"
+     * also has the weather's near layer), "screen" (countdown and iris, over the HUD).
+     */
+    draw(frame, layer) {
+      if (layer === "bg") {
+        for (const b of bg) b.draw(frame, b.split ? "back" : undefined);
+        return;
+      }
+      if (layer === "front") for (const b of bg) if (b.split) b.draw(frame, "front");
+      for (const s of shots) {
+        if (layer === "screen" && s.layer === "screen") s.fx.draw(frame);
+        else if (s.layer === "world" && (layer === "back" || layer === "front")) s.fx.draw(frame, layer);
+      }
+    },
+
+    setBackground(name) {
+      if (name === bgName) return;
+      bgName = name;
+      bg = (BACKGROUNDS[name] ?? []).map((mod) => {
+        const fx = createFx(mod, { x: mod.meta.origin[0], y: mod.meta.origin[1] });
+        fx.split = typeof mod.drawBack === "function";
+        return fx;
+      });
+    },
+
+    /** One-shot effects alive (background loops not counted). */
+    count() {
+      return shots.length;
+    },
+  };
+}

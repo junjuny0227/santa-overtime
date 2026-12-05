@@ -1,0 +1,280 @@
+// Draws the game into a 320x180 pixelfx frame and puts it on the canvas.
+import { createFrame, clearFrame, composite, painterFor, hex, mix, rand, Rng } from "../../vendor/pixelfx/core/index.js";
+import { VIEW_W, VIEW_H, GROUND_Y } from "../config.js";
+import { STAGES } from "../game/stages.js";
+import { SLEIGH, screenX } from "../game/world.js";
+import { HOUSE_KINDS } from "../game/houses.js";
+import { multiplier, MAX_HEARTS } from "../game/score.js";
+import { TRANSITION } from "../game/state.js";
+import { XMAS, SKIES } from "./palette.js";
+import { SLEIGH_FRAMES, SLEIGH_OFFSET, HOUSES, HOUSE_CHIMNEY_H, GIFTS, COCOA, ICICLE, TREE, HEART, PALS } from "./sprites.js";
+
+const H = (list) => list.map(hex);
+const RED = H(XMAS.red), GOLD = H(XMAS.gold), SNOW = H(XMAS.snow);
+const INK = hex("#0b0a14");
+const WARM = hex("#ffb84a");
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const SHAKE_PX = 2;
+// the star iris is shut from about here: swap to the next stage's scenery behind it
+const IRIS_SHUT = 1.07;
+
+// ---- per-stage scenery: far layer at 0.3x scroll, near layer at 0.6x
+const dimTree = (k, tint) =>
+  Object.fromEntries(Object.entries(PALS.tree).map(([ch, c]) => [ch, mix(hex(c), hex(tint), k)]));
+const SCENES = {
+  snow: {
+    far: { kind: "hills", base: 126, body: hex("#1b2244"), crest: hex("#3e4c80"), village: true },
+    near: { base: 146, body: hex("#243058"), crest: hex("#7084b8"), trees: 0.6, tree: dimTree(0.3, "#1b2244") },
+    ground: hex("#dce8f6"),
+  },
+  blizzard: {
+    far: { kind: "pines", base: 136, body: hex("#222a3c"), crest: hex("#3a465c") },
+    near: { base: 148, body: hex("#2a3448"), crest: hex("#76869e"), trees: 0.8, tree: dimTree(0.35, "#2a3448") },
+    ground: hex("#cdd8e6"),
+  },
+  aurora: {
+    far: { kind: "peaks", base: 138, body: hex("#0c1e28"), crest: hex("#2c5a66"), cap: hex("#8cc4cc") },
+    near: { base: 150, body: hex("#133040"), crest: hex("#5a9aac"), trees: 0.18, tree: dimTree(0.4, "#0c1e28") },
+    ground: hex("#d6eef2"),
+  },
+};
+
+function buildSky(name) {
+  const C = H(SKIES[name]);
+  const out = new Uint32Array(VIEW_W * VIEW_H);
+  for (let y = 0; y < VIEW_H; y++)
+    for (let x = 0; x < VIEW_W; x++) {
+      const t = Math.min(1, y / 150), step = Math.min(C.length - 1, (t * (C.length - 1) + BAYER[((y & 3) << 2) | (x & 3)] / 16) | 0);
+      let c = C[step];
+      const r = rand(x, y, 31);
+      if (name === "snow" && y < 120 && r > 0.993) c = mix(c, hex("#e6e2ff"), 0.3 + (r - 0.993) * 90);
+      out[y * VIEW_W + x] = c;
+    }
+  return out;
+}
+
+// a big pale moon with a soft halo, high on the left
+function drawMoon(p) {
+  const mx = 62, my = 36;
+  p.glow(mx, my, 46, hex("#8a86c0"), 0.35);
+  p.circle(mx, my, 10.5, (d, a) => (d > 0.55 && Math.cos(a - 0.8) > 0.35 ? hex("#e4dcc4") : hex("#fbf6e2")));
+  for (const [x, y, r] of [[-3, -3, 1.6], [3, 2, 2.2], [-2, 4, 1]]) p.circle(mx + x, my + y, r, hex("#e2d8be"));
+}
+
+// heights of the far and near silhouettes at a world column
+function farHeight(kind, x) {
+  if (kind === "peaks") {
+    const saw = (p, a) => a * (1 - 2 * Math.abs(((x / p) % 1 + 1) % 1 - 0.5));
+    return saw(97, 34) + saw(41, 12) + saw(23, 4);
+  }
+  if (kind === "pines") return 6 + 3 * Math.sin(x / 40);
+  return 10 + 7 * Math.sin(x / 61 + 1) + 4 * Math.sin(x / 23);
+}
+
+function drawFar(p, sc, off) {
+  const f = sc.far;
+  for (let sx = 0; sx < VIEW_W; sx++) {
+    const wx = sx + off, h = farHeight(f.kind, wx), top = Math.round(f.base - h);
+    p.rect(sx, top, 1, GROUND_Y - top, f.body);
+    if (f.kind === "peaks") {
+      // snow caps on the high ground, a lit edge on the left faces
+      const dh = farHeight(f.kind, wx + 1) - h;
+      if (h > 26) p.rect(sx, top, 1, Math.round((h - 26) * 0.8) + 1, f.cap);
+      else p.rect(sx, top, 1, 1, dh > 0 ? f.crest : f.body);
+    } else p.rect(sx, top, 1, 1, f.crest);
+  }
+  if (f.kind === "pines") {
+    // a dense band of little firs
+    const cell = 7, i0 = Math.floor(off / cell) - 2;
+    for (let i = i0; i < i0 + VIEW_W / cell + 4; i++) {
+      const sx = i * cell + rand(i, 3) * 4 - off, h = 10 + Math.floor(rand(i, 4) * 14), base = Math.round(f.base - farHeight("pines", i * cell)) + 1;
+      for (let j = 0; j < h; j++) {
+        const half = Math.floor((j * 4) / h + 0.5) + (j > h * 0.6 ? 1 : 0);
+        p.rect(Math.round(sx) - half, base - h + j, half * 2 + 1, 1, j < 2 ? f.crest : f.body);
+      }
+    }
+  }
+  if (f.village) {
+    // a far village on the hills: little roofs with a lit window or two
+    const cell = 38, i0 = Math.floor(off / cell) - 1;
+    for (let i = i0; i < i0 + VIEW_W / cell + 3; i++) {
+      if (rand(i, 9) < 0.35) continue;
+      const wx = i * cell + Math.floor(rand(i, 10) * 20), sx = Math.round(wx - off), base = Math.round(f.base - farHeight("hills", wx)) + 2;
+      const w = 7 + Math.floor(rand(i, 11) * 4);
+      p.rect(sx, base - 5, w, 5, hex("#141a36"));
+      for (let j = 0; j < 3; j++) p.rect(sx + j - 1, base - 6 - j, w - j * 2 + 2, 1, j === 0 ? hex("#5a6a9c") : hex("#8a9ac8"));
+      p.rect(sx + 2, base - 3, 1, 1, rand(i, 12) < 0.6 ? WARM : hex("#26305a"));
+      if (w > 8) p.rect(sx + w - 3, base - 3, 1, 1, WARM);
+    }
+  }
+}
+
+function drawNear(p, sc, off) {
+  const n = sc.near;
+  const nh = (x) => 3 * Math.sin(x / 37) + 2 * Math.sin(x / 13 + 2);
+  for (let sx = 0; sx < VIEW_W; sx++) {
+    const top = Math.round(n.base - nh(sx + off));
+    p.rect(sx, top, 1, GROUND_Y - top, n.body);
+    p.rect(sx, top, 1, 1, n.crest);
+  }
+  const cell = 26, i0 = Math.floor(off / cell) - 1;
+  for (let i = i0; i < i0 + VIEW_W / cell + 3; i++) {
+    if (rand(i, 21) > n.trees) continue;
+    const wx = i * cell + Math.floor(rand(i, 22) * 14), sx = Math.round(wx - off);
+    p.sprite(TREE, n.tree, sx - 6, Math.round(n.base - nh(wx)) - TREE.length + 3);
+  }
+}
+
+function drawGround(p, sc, off, t) {
+  const top = (x) => GROUND_Y - 1 + Math.round(1.2 * Math.sin(x / 9) + Math.sin(x / 4.3));
+  for (let sx = 0; sx < VIEW_W; sx++) {
+    const wx = sx + off, y0 = Math.min(GROUND_Y, top(wx));
+    for (let y = y0; y < VIEW_H; y++) {
+      const d = y - y0, b = BAYER[((y & 3) << 2) | (wx & 3)] / 16;
+      p.px(sx, y, d === 0 ? SNOW[5] : d < 3 ? sc.ground : d + b * 4 < 11 ? SNOW[3] : SNOW[2]);
+    }
+    // glints that twinkle on the crust
+    const r = rand(Math.floor(wx), 5);
+    if (r > 0.96 && Math.sin(t * 3 + r * 40) > 0.3) p.px(sx, y0 + 2 + Math.floor(r * 50) % 6, SNOW[5]);
+  }
+}
+
+// ---- what to show: during the second half of a transition the next stage's (empty) scenery is up
+export function viewOf(game) {
+  if (game.mode === "transition" && game.timer >= IRIS_SHUT && game.timer < TRANSITION && game.stageIndex + 1 < STAGES.length)
+    return { stage: STAGES[game.stageIndex + 1], world: null, sleighY: 60, scroll: 0, t: 0 };
+  const w = game.world;
+  if (!w || game.mode === "title") return { stage: STAGES[game.stageIndex], world: null, sleighY: null, scroll: 0, t: 0 };
+  return { stage: w.stage, world: w, sleighY: w.sleigh.y, scroll: w.stage.scroll * w.t, t: w.t };
+}
+
+export function drawScene(frame, game, fxm, state) {
+  const v = viewOf(game), sc = SCENES[v.stage.bg], w = v.world;
+  frame.ox = -state.dx;
+  frame.oy = -state.dy;
+  let p = painterFor(frame);
+  if (v.stage.bg === "snow") drawMoon(p);
+  drawFar(p, sc, v.scroll * 0.3);
+  drawNear(p, sc, v.scroll * 0.6);
+  drawGround(p, sc, v.scroll, state.clock);
+  fxm.draw(frame, "back");
+  p = painterFor(frame);
+
+  if (w) {
+    for (const house of w.course.houses) {
+      const sx = Math.round(screenX(w, house.x)), kind = HOUSE_KINDS[house.kind];
+      if (sx > VIEW_W + 4 || sx + kind.w < -4) continue;
+      const top = GROUND_Y - kind.h - HOUSE_CHIMNEY_H, art = HOUSES[house.kind];
+      p.sprite(house.lit ? art.lit : art.dark, PALS.houses[house.kind], sx, top);
+      if (house.lit) {
+        for (const [wx, wy] of art.windows) p.glow(sx + wx, top + wy, 13, WARM, 0.32);
+        p.glow(sx + kind.w / 2, GROUND_Y + 3, 22, WARM, 0.16);
+      }
+    }
+    for (const g of w.gifts) {
+      let i = state.giftColor.get(g);
+      if (i === undefined) state.giftColor.set(g, (i = state.nextGift++ % GIFTS.length));
+      p.sprite(GIFTS[i], PALS.gifts[i], Math.round(g.x), Math.round(g.y));
+    }
+    for (const c of w.cocoas) {
+      p.glow(c.x + 4, c.y + 4, 9, WARM, 0.25 + 0.1 * Math.sin(v.t * 6));
+      p.sprite(COCOA, PALS.cocoa, Math.round(c.x), Math.round(c.y));
+    }
+    for (const i of w.icicles) {
+      p.glow(i.x + 3, i.y + 9, 8, hex("#62c8f4"), 0.3);
+      p.sprite(ICICLE, PALS.icicle, Math.round(i.x), Math.round(i.y));
+    }
+  }
+
+  if (v.sleighY !== null) drawSleigh(p, v, state);
+  fxm.draw(frame, "front");
+
+  frame.ox = frame.oy = 0;
+  p = painterFor(frame);
+  if (w && game.mode !== "result") drawHud(p, game, w);
+}
+
+function drawSleigh(p, v, state) {
+  const y = v.sleighY, vy = state.prevY === null ? 0 : y - state.prevY;
+  state.prevY = y;
+  if (v.world && v.world.invuln > 0 && Math.floor(v.world.invuln * 12) % 2) return;
+  const frame = vy < -0.05 ? 1 : vy > 0.05 ? 2 : 0;
+  const x = SLEIGH.x + SLEIGH_OFFSET[0], top = Math.round(y) + SLEIGH_OFFSET[1];
+  // a trail of gold dust off the runners
+  for (let k = 0; k < 8; k++) {
+    const age = (state.clock * 3 + k / 8) % 1, sx = x + 2 - age * 30 - (k % 3) * 2, sy = top + 15 + age * 6 + Math.sin(k * 7 + state.clock * 5);
+    p.dot(sx, sy, age < 0.4 ? GOLD[5] : GOLD[3], 1 - age);
+  }
+  p.glow(x + 9, top + 15, 10, GOLD[4], 0.18);
+  p.sprite(SLEIGH_FRAMES[frame], PALS.sleigh, x, top);
+}
+
+function drawHud(p, game, w) {
+  const s = game.score;
+  for (let i = 0; i < MAX_HEARTS; i++) p.sprite(HEART, i < s.hearts ? PALS.heart : PALS.heartEmpty, 5 + i * 9, 5);
+  p.text(String(s.score), VIEW_W - 5, 4, GOLD[4], { font: "big", align: "right", outline: INK });
+  const m = multiplier(s.streak);
+  if (m > 1) p.text(`x${m}`, VIEW_W - 5, 14, RED[4], { font: "big", align: "right", outline: INK });
+  // stage progress: a track with a gold fill and a bright head
+  const bx = 124, bw = 72, by = 7, k = Math.min(1, w.t / w.stage.duration), fill = Math.round(bw * k);
+  p.text(`STAGE ${w.stage.id}`, bx - 4, 5, SNOW[4], { align: "right", outline: INK });
+  p.rect(bx - 1, by - 1, bw + 2, 5, INK);
+  p.rect(bx, by, bw, 3, hex("#2a2a4a"));
+  p.rect(bx, by, fill, 3, GOLD[3]);
+  p.rect(bx, by, fill, 1, GOLD[4]);
+  if (fill > 0) p.rect(bx + fill - 1, by - 1, 2, 5, GOLD[5]);
+}
+
+/**
+ * The whole picture, DOM-free: the sky with the weather composited behind, then the scene over it.
+ * render(game, fxm, dt, out) fills out (RGBA bytes).
+ */
+export function createView() {
+  const frame = createFrame(VIEW_W, VIEW_H), back = createFrame(VIEW_W, VIEW_H), top = createFrame(VIEW_W, VIEW_H);
+  const backdrop = new Uint32Array(VIEW_W * VIEW_H), backBytes = new Uint8ClampedArray(backdrop.buffer);
+  const scene = new Uint32Array(VIEW_W * VIEW_H), sceneBytes = new Uint8ClampedArray(scene.buffer);
+  const skies = {};
+  const rng = new Rng(7);
+  const state = { dx: 0, dy: 0, prevY: null, clock: 0, giftColor: new WeakMap(), nextGift: 0 };
+  let shakeLeft = 0;
+  return {
+    render(game, fxm, dt, out) {
+      if (!game.paused) state.clock += dt;
+      shakeLeft = Math.max(0, shakeLeft - dt);
+      state.dx = shakeLeft > 0 ? rng.int(-SHAKE_PX, SHAKE_PX) : 0;
+      state.dy = shakeLeft > 0 ? rng.int(-SHAKE_PX, SHAKE_PX) : 0;
+      const bg = viewOf(game).stage.bg;
+      // the weather loop lights only the sky, not the sprites in front of it
+      clearFrame(back);
+      fxm.draw(back, "bg");
+      composite(back, backBytes, (skies[bg] ??= buildSky(bg)));
+      clearFrame(frame);
+      drawScene(frame, game, fxm, state);
+      composite(frame, sceneBytes, backdrop);
+      // countdown and iris over everything, so no glow from below leaks through the iris
+      clearFrame(top);
+      fxm.draw(top, "screen");
+      composite(top, out, scene);
+    },
+    shake(seconds) {
+      shakeLeft = Math.max(shakeLeft, seconds);
+    },
+  };
+}
+
+export function createRenderer(canvas) {
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(VIEW_W, VIEW_H);
+  const view = createView();
+  let last = null;
+  return {
+    draw(game, fxm) {
+      const now = performance.now() / 1000;
+      const dt = last === null ? 0 : Math.min(0.1, now - last);
+      last = now;
+      view.render(game, fxm, dt, img.data);
+      ctx.putImageData(img, 0, 0);
+    },
+    shake: view.shake,
+  };
+}

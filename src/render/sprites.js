@@ -1,0 +1,253 @@
+// Sprite data: rows of characters, one palette per sprite (PALS). Drawn with Painter.sprite.
+import { HOUSE_KINDS } from "../game/houses.js";
+import { XMAS } from "./palette.js";
+
+const [R0, R1, R2, R3, R4, R5] = XMAS.red;
+const [, G1, G2, G3, G4, G5] = XMAS.green;
+const [, Y1, Y2, Y3, Y4, Y5] = XMAS.gold;
+const [, , S2, S3, S4, S5] = XMAS.snow;
+
+// ---- the sleigh: Santa in red with his sack, a reindeer out front. 32 x 18; frames tilt the reindeer.
+// The sleigh half (cols 0-18) stays put; the reindeer (cols 19-31) rides 2 px up or down and the reins follow.
+const SLEIGH_BODY = [
+  "...................",
+  "....wW.drRRd.......",
+  "....WwdrrRRRd......",
+  ".....w.wwwwwww.....",
+  "...gg..wssksS......",
+  "..xXXx.cwwwwwwr....",
+  ".xXXXXxrcwwwwwrrr..",
+  "GxXXXXxrrrcwwrrrrk.",
+  "dxxxxxxdrrrrwrrrd.G",
+  "dGGGGGGGGGGGGGGGGGg",
+  "drRRRRRRRRRRRRRRRrG",
+  "drrrrgrrrrrgrrrrrG.",
+  ".dddddddddddddddG..",
+  "...o.......o.....g.",
+  ".gggggggggggggggg..",
+  "...................",
+];
+const DEER_RUN = [
+  "........e.e.e",
+  ".........eee.",
+  ".........bbb.",
+  ".........bkBb",
+  "........bbbbn",
+  ".......bbb...",
+  "......gbbb...",
+  "....bBBBBBbb.",
+  "...wbbbbbbbb.",
+  "....nbbbbbbn.",
+  "...nn....nn..",
+  "..nn......nn.",
+  ".k..........k",
+  ".............",
+];
+const DEER_TUCK = [
+  ...DEER_RUN.slice(0, 10),
+  "....nn..nn...",
+  ".....n...n...",
+  ".....k...k...",
+  ".............",
+];
+const MITTEN = [17, 7]; // in body rows
+const COLLAR = [6, 6]; // in deer rows
+
+function sleighFrame(deer, dy) {
+  const H = 18, W = 32;
+  const grid = Array.from({ length: H }, () => Array(W).fill("."));
+  SLEIGH_BODY.forEach((row, r) => [...row].forEach((ch, c) => ch !== "." && (grid[r + 2][c] = ch)));
+  deer.forEach((row, r) => [...row].forEach((ch, c) => ch !== "." && r + 2 + dy < H && (grid[r + 2 + dy][c + 19] = ch)));
+  // reins: a straight line from the mitten to the collar
+  const x0 = MITTEN[0] + 1, y0 = MITTEN[1] + 2, x1 = COLLAR[0] + 18, y1 = COLLAR[1] + 2 + dy;
+  for (let x = x0; x <= x1; x++) {
+    const y = Math.round(y0 + ((y1 - y0) * (x - x0)) / (x1 - x0));
+    if (grid[y][x] === ".") grid[y][x] = "l";
+  }
+  return grid.map((r) => r.join(""));
+}
+
+export const SLEIGH_FRAMES = [sleighFrame(DEER_RUN, 0), sleighFrame(DEER_TUCK, -2), sleighFrame(DEER_RUN, 2)];
+export const SLEIGH_OFFSET = [0, -2]; // draw the frame here relative to the sleigh's (x, y)
+
+// ---- houses: built from the HOUSE_KINDS boxes so the chimney sits exactly on the game's chimney rect.
+const CHIMNEY_H = 10;
+const STYLE = [
+  { roof: 13, planks: true, floors: 1 },
+  { roof: 15, planks: false, floors: 1 },
+  { roof: 20, planks: true, floors: 2 },
+];
+
+function buildHouse(kind, lit) {
+  const { w, h, cx } = HOUSE_KINDS[kind];
+  const st = STYLE[kind];
+  const H = h + CHIMNEY_H, top = CHIMNEY_H, eave = top + st.roof - 1;
+  const g = Array.from({ length: H }, () => Array(w).fill("."));
+  const set = (x, y, ch) => x >= 0 && y >= 0 && x < w && y < H && (g[y][x] = ch);
+  const fill = (x, y, ww, hh, ch) => { for (let j = 0; j < hh; j++) for (let i = 0; i < ww; i++) set(x + i, y + j, ch); };
+  const hash = (a, b) => ((a * 73856093) ^ (b * 19349663) ^ (kind * 83492791)) >>> 0;
+
+  // the roof: a gable, ridge narrow at the top, eaves overhanging the walls by 2 px; thick snow on top
+  const half = w / 2;
+  const inset = (y) => Math.max(0, Math.round((half - 3) * (1 - (y - top) / (eave - top))));
+  const roofLeft = (y) => inset(y), roofRight = (y) => w - 1 - inset(y);
+  // chimney first, so the roof's snow buries its foot
+  for (let y = 0; y <= eave; y++) {
+    if (y > top && roofLeft(y) <= cx && roofRight(y) >= cx + 7) break;
+    for (let x = cx; x < cx + 8; x++) {
+      // bricks 4 x 2 in running bond, lit on the left
+      const i = x - cx, course = (y - 2) % 3, joint = (i + (Math.floor((y - 2) / 3) % 2 ? 2 : 0)) % 4 === 0;
+      const brick = course === 2 || (joint && i > 0) || i === 7 ? "m" : i < 2 ? "C" : "c";
+      set(x, y, y === 0 ? (x === cx || x === cx + 7 ? "w" : "W") : y === 1 ? (x === cx || x === cx + 7 ? "s" : "k") : brick);
+    }
+  }
+  for (let y = top; y <= eave; y++) {
+    const l = roofLeft(y), r = roofRight(y), d = y - top;
+    for (let x = l; x <= r; x++) {
+      if (y > top + 1 && x >= cx && x < cx + 8 && g[y][x] !== "." && y < top + 3) continue;
+      let ch = "w";
+      if (x === l || x === r) ch = "s";
+      else if (d === 0 || (x - l) <= 1) ch = "W";
+      else if (x > half + 2 && (x + d) % 5 === 0) ch = "s";
+      if (y === eave) ch = x === l || x === r ? "k" : "S";
+      set(x, y, ch);
+    }
+  }
+  // icicles under the eave
+  for (let x = 3; x < w - 3; x += 3 + (hash(x, 1) % 3)) set(x, eave + 1, hash(x, 2) % 2 ? "s" : "w");
+
+  // walls
+  const wx0 = 2, wx1 = w - 3, wy0 = eave + 1, wy1 = H - 1;
+  for (let y = wy0; y <= wy1; y++)
+    for (let x = wx0; x <= wx1; x++) {
+      if (g[y][x] !== ".") continue;
+      let ch = "a";
+      if (y === wy0) ch = "z";
+      else if (x === wx0) ch = "A";
+      else if (x === wx1) ch = "z";
+      else if (st.planks && (y - wy0) % 4 === 0) ch = "z";
+      set(x, y, ch);
+    }
+
+  // door with a wreath
+  const doorW = 6, doorH = Math.min(11, wy1 - wy0 - 2), doorX = kind === 1 ? 6 : wx0 + 3, doorY = wy1 - doorH + 1;
+  fill(doorX, doorY, doorW, doorH, "d");
+  fill(doorX, doorY, 1, doorH, "D");
+  fill(doorX + 1, doorY + 2, 4, 3, "g");
+  fill(doorX + 2, doorY + 3, 2, 1, "d");
+  set(doorX + 2, doorY + 4, "r");
+  set(doorX + 4, doorY + Math.floor(doorH / 2) + 2, "Y");
+
+  // windows: a cross frame round glass, lit warm or dark
+  const windows = [];
+  const win = (x, y) => {
+    fill(x, y, 7, 7, "f");
+    for (let j = 1; j < 6; j++)
+      for (let i = 1; i < 6; i++) {
+        if (i === 3 || j === 3) continue;
+        set(x + i, y + j, lit ? (j < 3 ? "Y" : "y") : i + j < 5 ? "Q" : "q");
+      }
+    set(x, y + 7, "s");
+    fill(x - 1, y + 6, 9, 1, "w");
+    windows.push([x + 3.5, y + 3.5]);
+  };
+  const midY = Math.round((wy0 + wy1) / 2) - 3;
+  if (kind === 0) win(wx1 - 13, midY);
+  if (kind === 1) (win(doorX + 11, midY), win(wx1 - 11, midY));
+  if (kind === 2) (win(wx0 + 3, wy0 + 4), win(wx1 - 9, wy0 + 4), win(wx1 - 9, doorY));
+
+  // snow banked against the base
+  for (let x = 0; x < w; x++) {
+    const k = hash(x >> 1, 7) % 3;
+    for (let j = 0; j <= k; j++) set(x, H - 1 - j, j === k ? "W" : "w");
+  }
+  return { rows: g.map((r) => r.join("")), windows };
+}
+
+export const HOUSES = HOUSE_KINDS.map((_, kind) => {
+  const lit = buildHouse(kind, true), dark = buildHouse(kind, false);
+  return { lit: lit.rows, dark: dark.rows, windows: lit.windows };
+});
+export const HOUSE_CHIMNEY_H = CHIMNEY_H;
+
+// ---- small things
+export const GIFTS = [
+  [".y..y.", "LyyyyL", "bbyybb", "yyyyyy", "bbyybb", "ddYYdd"],
+];
+GIFTS.push(GIFTS[0], GIFTS[0]); // same shape, three palettes
+
+export const COCOA = [
+  "..s..s..",
+  ".s..s...",
+  ".MMMMMM.",
+  ".MoWooM.",
+  ".mWmmmmh",
+  ".mWmmmmh",
+  ".dmmmmd.",
+  "..dddd..",
+];
+
+export const ICICLE = [
+  "mlWWlm",
+  "dlWlmd",
+  ".lWlm.",
+  ".lWmd.",
+  ".lWmd.",
+  "..Wm..",
+  "..Wm..",
+  "..lm..",
+  "..lm..",
+  "..ld..",
+  "..l...",
+  "..l...",
+  "..m...",
+  "..m...",
+];
+
+export const TREE = [
+  "......W......",
+  ".....wWw.....",
+  ".....gwG.....",
+  "....wWwgG....",
+  "...gWgggGG...",
+  "..wWwwgGGsw..",
+  "....gWwgG....",
+  "...gWwggGG...",
+  "..wWgggggGG..",
+  ".wWwwgggGsww.",
+  "...ggWwgGGG..",
+  "..gWwggggGG..",
+  ".gWgggggggGG.",
+  "wWwwwgggGGsww",
+  "....GtttG....",
+  ".....tTt.....",
+];
+
+export const HEART = [".rr.rr.", "rRWrrrr", "rRrrrrr", ".rrrrr.", "..rrr..", "...r..."];
+
+export const PALS = {
+  sleigh: {
+    r: R3, R: R4, d: R2, w: S4, W: S5, c: S3, s: "#f2c09a", S: "#d8906c", k: "#1a1020",
+    g: Y3, G: Y4, o: Y1, x: G2, X: G3, b: "#8a5634", B: "#c08a58", n: "#4e2e1c", e: "#ecd6a0", l: "#5a3a26",
+  },
+  houses: [
+    { a: "#6e4630", A: "#8e6040", z: "#432819" },
+    { a: "#6a2a36", A: "#8a3a46", z: "#40161f" },
+    { a: "#34546a", A: "#4c7088", z: "#203444" },
+  ].map((walls) => ({
+    ...walls, W: S5, w: S4, s: S3, S: S2, k: "#120e1e",
+    c: R2, C: R3, m: R0,
+    f: "#e2d2b0", q: "#0e1226", Q: "#26365a", y: Y4, Y: Y5,
+    d: "#3a2216", D: "#5a3a24", g: G3, r: R4,
+  })),
+  gifts: [
+    { L: R4, b: R3, d: R1, y: Y4, Y: Y2 },
+    { L: G5, b: G4, d: G2, y: R4, Y: R2 },
+    { L: Y5, b: Y3, d: Y1, y: R3, Y: R1 },
+  ],
+  cocoa: { s: S3, M: R4, m: R3, d: R1, o: "#6a3a22", W: S5, h: R2 },
+  icicle: { W: "#ffffff", l: "#a6ecff", m: "#62c8f4", d: "#2c58aa" },
+  tree: { W: S5, w: S4, s: S3, g: G3, G: G1, t: "#4a2c1c", T: "#2e1a10" },
+  heart: { r: R3, R: R4, W: R5 },
+  heartEmpty: { r: "#2a2440", R: "#3a3458", W: "#3a3458" },
+};
