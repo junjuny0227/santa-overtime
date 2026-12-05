@@ -26,6 +26,8 @@ http://localhost:8080 을 열어주세요.
 npm test
 ```
 
+폰트는 게임에 쓰이는 글자만 남긴 서브셋이에요. 문구를 바꾸면 `.superpowers/sdd/2026-12-05-santa-overtime/font-charset.mjs`의 안내대로 다시 만들어 주세요.
+
 ## 크레딧 / 라이선스
 
 - [pixelfx](https://github.com/patch-gg/pixelfx) (MIT): 이펙트 라이브러리를 `vendor/pixelfx`에 포함했어요. 자세한 출처는 `vendor/pixelfx/NOTICE.md`에 있고, Hugo Duprez / Sprite Fusion의 작업물이 쓰였어요.
