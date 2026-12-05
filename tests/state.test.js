@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createGame, startGame, setPaused, stepGame, COUNTDOWN, TRANSITION } from "../src/game/state.js";
+import { createGame, startGame, setPaused, stepGame, toTitle, COUNTDOWN, TRANSITION } from "../src/game/state.js";
 import { STAGES, FINALE_DURATION } from "../src/game/stages.js";
 import { createWorld } from "../src/game/world.js";
 
@@ -115,4 +115,16 @@ test("startGame from result fully resets the run", () => {
   assert.equal(g.score.hearts > 0, true);
   assert.notEqual(g.world, oldWorld);
   assert.equal(g.world.score, g.score);
+});
+
+test("toTitle puts a finished game back on the title (leaving a versus room)", () => {
+  const g = createGame(1225);
+  startGame(g);
+  g.mode = "result";
+  g.timer = 4;
+  toTitle(g);
+  assert.equal(g.mode, "title");
+  assert.equal(g.timer, 0);
+  assert.equal(g.paused, false);
+  assert.deepEqual(stepGame(g, DT, {}), []);
 });

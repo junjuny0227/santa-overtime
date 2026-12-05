@@ -238,3 +238,46 @@ body {
 #overlay .board .tier { color: #8cd270; white-space: nowrap; }
 #overlay .board .pts { text-align: right; }
 #overlay .board-mine { font-size: calc(var(--s) * 4.5px); color: #ffd85a; }
+
+/* versus: the room panel, the race strip over the snow, the nameplate over the ghost, the result's race lines */
+#overlay .versus { width: calc(var(--s) * 150px); }
+#overlay .vs-entry, #overlay .vs-waiting, #overlay .vs-lobby { display: flex; flex-direction: column; align-items: center; gap: calc(var(--s) * 3px); }
+#overlay .vs-row { display: flex; gap: calc(var(--s) * 3px); align-items: center; }
+#overlay .vs-label { font-size: calc(var(--s) * 4.5px); color: #a8bedc; }
+#overlay .vs-or { font-size: calc(var(--s) * 4px); color: #a8bedc; }
+#overlay .code-input { width: calc(var(--s) * 34px); text-transform: uppercase; letter-spacing: calc(var(--s) * 1px); text-align: center; }
+#overlay .vs-code { font-size: calc(var(--s) * 16px); line-height: 1; color: #ffd85a; letter-spacing: calc(var(--s) * 2px); }
+#overlay .vs-status { font-size: calc(var(--s) * 4.5px); min-height: 1.4em; color: #a8bedc; }
+#overlay .vs-status.error { color: #ff9a7e; }
+#overlay .vs-players { display: flex; flex-direction: column; gap: calc(var(--s) * 1px); font-size: calc(var(--s) * 5.5px); }
+#overlay .vs-who { display: inline-flex; gap: calc(var(--s) * 1.5px); align-items: baseline; white-space: nowrap; }
+#overlay .vs-name, #overlay .vs-tag { font-family: "Galmuri11", system-ui, sans-serif; }
+#overlay .vs-strip {
+  position: absolute;
+  left: calc(var(--s) * 3px);
+  bottom: calc(var(--s) * 3px);
+  display: flex;
+  gap: calc(var(--s) * 6px);
+  font-size: calc(var(--s) * 4.5px);
+  line-height: 1.2;
+  padding: calc(var(--s) * 1px) calc(var(--s) * 3px);
+  background: rgba(10, 26, 22, 0.75);
+  border: calc(var(--s) * 1px) solid var(--edge);
+}
+#overlay .vs-strip .lead, #overlay .vs-result .lead { color: #ffd85a; }
+#overlay .vs-state { color: #a8bedc; }
+#overlay .vs-tag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  font-size: calc(var(--s) * 4px);
+  line-height: 1.2;
+  white-space: nowrap;
+  padding: calc(var(--s) * 0.5px) calc(var(--s) * 2px);
+  background: rgba(10, 26, 22, 0.85);
+  border: calc(var(--s) * 1px) solid var(--ink);
+}
+#overlay .vs-slot { display: flex; flex-direction: column; align-items: center; gap: calc(var(--s) * 2px); }
+#overlay .vs-result { display: flex; gap: calc(var(--s) * 8px); font-size: calc(var(--s) * 5.5px); }
+#overlay .vs-verdict { font-size: calc(var(--s) * 9px); line-height: 1.1; }
+#overlay .vs-verdict.win { color: #ffd85a; }
+#overlay .vs-verdict.lose { color: #a8bedc; }

@@ -30,6 +30,13 @@ export function startGame(g) {
   return [beginCountdown(g)];
 }
 
+/** Back to the title from the result screen (leaving a versus room); nothing is running then. */
+export function toTitle(g) {
+  g.mode = "title";
+  g.timer = 0;
+  g.paused = false;
+}
+
 export function setPaused(g, on) {
   g.paused = on;
 }

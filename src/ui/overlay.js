@@ -123,6 +123,7 @@ function button(label, onClick, className = "") {
 export function createOverlay(root, handlers) {
   const { onStart, onHowto, onHowtoClose, onRetry, onSaveCard, onCopy, onMute } = handlers;
   const { ranking: rankingOn, onRanking, onRankingClose, onSubmitRanking } = handlers;
+  const { versus: versusOn, onVersus } = handlers;
 
   // title
   const title = el("section", "screen panel title");
@@ -133,6 +134,9 @@ export function createOverlay(root, handlers) {
   const rankingBtn = button("랭킹", () => onRanking());
   rankingBtn.hidden = !rankingOn;
   titleButtons.append(rankingBtn);
+  const versusBtn = button("친구와 대결", () => onVersus());
+  versusBtn.hidden = !versusOn;
+  titleButtons.append(versusBtn);
   const bestLine = el("p", "best");
   title.append(
     el("h1", "", "산타의 야근"),
@@ -173,11 +177,10 @@ export function createOverlay(root, handlers) {
   const rank = el("p", "rank");
   const newBest = el("p", "newbest", "신기록!");
   const buttons = el("div", "buttons");
-  buttons.append(
-    button("카드 저장", onSaveCard),
-    button("공유 문구 복사", onCopy),
-    button("다시 출근하기", onRetry, "primary"),
-  );
+  const retryBtn = button("다시 출근하기", onRetry, "primary");
+  buttons.append(button("카드 저장", onSaveCard), button("공유 문구 복사", onCopy), retryBtn);
+  // a versus race's scores, verdict, 다시 대결 and 나가기 (filled by ui/versus.js)
+  const versusSlot = el("div", "vs-slot");
   // ranking entry: nickname + 랭킹 등록, and the outcome under it
   const entry = el("div", "rank-entry");
   const nickInput = el("input", "nick-input");
@@ -196,6 +199,7 @@ export function createOverlay(root, handlers) {
   result.append(
     heading,
     stats,
+    versusSlot,
     resultBest,
     rank,
     newBest,
@@ -234,6 +238,13 @@ export function createOverlay(root, handlers) {
 
   return {
     hideAll,
+    /** Another screen (the versus panel) that hideAll hides too. */
+    adopt(screen) {
+      screen.hidden = true;
+      screens.push(screen);
+      mute.before(screen);
+    },
+    resultSlot: versusSlot,
     showTitle(best) {
       hideAll();
       bestLine.hidden = !(best > 0);
@@ -266,9 +277,11 @@ export function createOverlay(root, handlers) {
       mute.setAttribute("aria-label", muted ? "소리 켜기" : "음소거");
       mute.setAttribute("aria-pressed", String(muted));
     },
-    /** `nickname` prefills the ranking entry, which starts fresh for every run. */
-    showResult(summary, nickname = "") {
+    /** `nickname` prefills the ranking entry, which starts fresh for every run. `versus`: a race's result. */
+    showResult(summary, nickname = "", versus = false) {
       hideAll();
+      retryBtn.hidden = versus;
+      versusSlot.hidden = !versus;
       nickInput.value = nickname;
       entryStatus.textContent = "";
       submitBtn.disabled = false;
@@ -289,6 +302,9 @@ export function createOverlay(root, handlers) {
     setRankEntry(state, locked) {
       entryStatus.textContent = rankStatusText(state);
       submitBtn.disabled = locked;
+    },
+    focusVersusButton() {
+      versusBtn.focus();
     },
     focusRankingButton() {
       rankingBtn.focus();

@@ -2,10 +2,10 @@ import { TITLE, GAME_URL, VIEW_W, VIEW_H, COURSE_SEED } from "./config.js";
 import { fitScale } from "./scale.js";
 import { createLoop } from "./loop.js";
 import { createInput } from "./input.js";
-import { createGame, startGame, setPaused, stepGame } from "./game/state.js";
+import { createGame, startGame, setPaused, stepGame, toTitle } from "./game/state.js";
 import { createFxManager } from "./render/fx.js";
 import { createRenderer, viewOf } from "./render/renderer.js";
-import { createOverlay, bannerVisible, startsRun, howtoKey, opensHowto } from "./ui/overlay.js";
+import { createOverlay, bannerVisible, startsRun, howtoKey, opensHowto, pauseAllowed, leavesVersus, nameplateVisible } from "./ui/overlay.js";
 import { createHowtoSeen } from "./ui/howto.js";
 import { STAGES } from "./game/stages.js";
 import { rankFor } from "./game/rank.js";
@@ -17,6 +17,13 @@ import { RANKING } from "./ranking/config.js";
 import { createRankingApi } from "./ranking/api.js";
 import { createIdentity } from "./ranking/identity.js";
 import { cleanNickname, nicknameOk, rankingEnabled } from "./ranking/validate.js";
+import { createVersusUi, roomLink } from "./ui/versus.js";
+import { createSession } from "./versus/session.js";
+import { makeCode, cleanCode, codeOk } from "./versus/room.js";
+import { createGhostTrack } from "./versus/ghost.js";
+import { scoreboard } from "./versus/outcome.js";
+import { VERSUS } from "./render/palette.js";
+import { SLEIGH } from "./game/world.js";
 
 import { isPhone } from "./ui/mobile.js";
 
@@ -150,9 +157,165 @@ function startGameApp() {
       closeRanking();
     },
     onSubmitRanking: submitRanking,
+    versus: rankingOn, // the race uses the same Supabase project; no config, no versus menu
+    onVersus() {
+      blip();
+      openVersus();
+    },
   });
   ui.showTitle(best);
   ui.setMuted(audio.muted);
+
+  // ---- versus: a 2-player race over Supabase Realtime Broadcast (see src/versus/)
+  let vs = null; // the room session, from 방 만들기 / 참가 until 나가기
+  let vsPanel = false; // the room panel (entry, waiting, lobby) is up
+  let vsNick = identity.nickname(); // this page load's versus nickname (the ranking keeps its own)
+  const ghost = createGhostTrack();
+  const clock = () => performance.now() / 1000;
+  const RACING = new Set(["countdown", "play", "transition", "finale"]);
+  const colorsOf = (room) => ({ me: VERSUS[room.role], peer: VERSUS[room.role === "host" ? "guest" : "host"] });
+  const randomId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+  const vsUi = createVersusUi(overlay, ui, {
+    onCreate(raw) {
+      blip();
+      joinRoom("host", raw, makeCode((b) => crypto.getRandomValues(b)));
+    },
+    onJoin(raw, rawCode) {
+      blip();
+      joinRoom("guest", raw, cleanCode(rawCode));
+    },
+    async onCopyLink(btn) {
+      if (!vs) return;
+      blip();
+      const ok = await copyText(roomLink(GAME_URL, vs.room.code));
+      if (ok) blip("confirm");
+      btn.textContent = ok ? "복사 완료!" : "복사 실패";
+      setTimeout(() => (btn.textContent = "링크 복사"), 1500);
+    },
+    onStart() {
+      blip();
+      vs?.dispatch({ type: "start" });
+    },
+    onLeave() {
+      blip();
+      leaveVersus();
+    },
+    onRematch() {
+      blip();
+      vs?.dispatch({ type: "rematch" });
+    },
+  });
+
+  function openVersus(roomCode = "") {
+    vsPanel = true;
+    vsUi.showEntry({ nickname: vsNick, roomCode });
+  }
+
+  function joinRoom(role, rawNick, code) {
+    const nick = cleanNickname(rawNick);
+    vsNick = nick;
+    if (!nicknameOk(nick)) return vsUi.showEntry({ nickname: nick, roomCode: role === "guest" ? code : "", error: "nick" });
+    if (role === "guest" && !codeOk(code)) return vsUi.showEntry({ nickname: nick, roomCode: code, error: "notfound" });
+    vs?.close();
+    vsUi.showEntry({ nickname: nick, roomCode: role === "guest" ? code : "", busy: true });
+    vs = createSession({
+      ranking: RANKING,
+      WebSocket: window.WebSocket,
+      timers: window,
+      now: clock,
+      role,
+      code,
+      me: { id: randomId(), nick },
+      sample: raceSample,
+      onChange: onRoom,
+    });
+    if (vs.room.phase === "error") vs = null; // the socket could not even be made: onRoom already showed the error
+  }
+
+  function leaveVersus() {
+    vs?.close();
+    vs = null;
+    vsPanel = false;
+    ghost.reset();
+    vsUi.setStrip(null);
+    vsUi.setTag(null);
+    input.reset();
+    if (game.mode === "result") toTitle(game);
+    ui.showTitle(best);
+    ui.focusVersusButton();
+  }
+
+  // my race state for the room's 8 Hz messages; null outside a race. A hidden tab is "away" (its game is stopped).
+  function raceSample() {
+    if (!RACING.has(game.mode) || !game.world) return null;
+    return {
+      t: Math.round(game.world.t * 100) / 100,
+      y: Math.round(game.world.sleigh.y * 10) / 10,
+      score: game.score.score,
+      hearts: game.score.hearts,
+      stage: game.stageIndex,
+      state: document.hidden ? "away" : "play",
+    };
+  }
+
+  function onRoom(room, events) {
+    for (const e of events) {
+      if (e.type === "peerState") ghost.push(e.s.y, clock());
+      else if (e.type === "start") {
+        vsPanel = false;
+        ghost.reset();
+        input.reset();
+        begin();
+      } else if (e.type === "lobby" && game.mode === "result" && room.phase === "lobby") {
+        rankingFrom = null; // both asked for a rematch: the board, if open, gives way to the lobby
+        boardRequest++;
+        vsPanel = true;
+      }
+    }
+    if (room.phase === "error") {
+      vs = null;
+      if (vsPanel) vsUi.showEntry({ nickname: vsNick, roomCode: room.role === "guest" ? room.code : "", error: room.error });
+      return;
+    }
+    if (vsPanel) {
+      if (room.phase === "waiting") vsUi.showWaiting(room.code);
+      else if (room.phase === "lobby") {
+        const c = colorsOf(room);
+        vsUi.showLobby({ me: { nick: room.me.nick, color: c.me }, peer: { nick: room.peer.nick, color: c.peer }, host: room.role === "host" });
+      }
+    }
+    if (room.phase === "result" && game.mode === "result") showVersusResult(room);
+  }
+
+  function showVersusResult(room) {
+    vsUi.setResult({
+      myScore: game.score.score,
+      peerRun: room.peerRun,
+      lost: room.lost,
+      peerNick: room.peer?.nick ?? "",
+      colors: colorsOf(room),
+      rematch: room.rematch,
+      canRematch: !room.gone,
+    });
+  }
+
+  // the opponent's sleigh: same x, their height ~150 ms ago, only while we are on the same stage and they race
+  function ghostView() {
+    const room = vs?.room;
+    if (!room || room.phase !== "play" || !RACING.has(game.mode) || !room.peer) return null;
+    const run = room.peerRun;
+    if (run ? run.stage !== game.stageIndex || run.state === "out" || run.state === "done" : game.stageIndex !== 0) return null;
+    return { y: ghost.yAt(clock()) ?? 60, color: colorsOf(room).peer };
+  }
+
+  // the race strip and the nameplate follow the game every frame; versus.js touches the DOM only on change
+  function syncVersus(gv) {
+    const room = vs?.room;
+    const racing = room && room.peer && (room.phase === "play" || room.phase === "result") && RACING.has(game.mode);
+    vsUi.setStrip(racing ? scoreboard(game.score.score, room.peerRun, room.lost, room.peer.nick) : null, racing ? colorsOf(room) : null);
+    vsUi.setTag(racing && gv && nameplateVisible(game) ? { text: room.peer.nick, color: gv.color, x: SLEIGH.x + 16, y: gv.y - 7 } : null);
+  }
 
   // 출근하기 shows the how-to once on the first visit; the close button then starts the run
   function startFromTitle() {
@@ -198,7 +361,7 @@ function startGameApp() {
     ui.setRankEntry(r, entryLocked);
     if (r.status !== "ok") return;
     blip("confirm");
-    if (game.mode === "result" && !rankingFrom) openRanking("result");
+    if (game.mode === "result" && !rankingFrom && !vsPanel) openRanking("result");
   }
 
   async function openRanking(from) {
@@ -243,7 +406,11 @@ function startGameApp() {
         lastSummary = summary = { cleared: game.cleared, score, delivered, maxStreak, rank: rankFor(score), ...saved };
         resultRun++;
         entryLocked = false;
-        ui.showResult(lastSummary, identity.nickname());
+        ui.showResult(lastSummary, identity.nickname(), Boolean(vs));
+        if (vs) {
+          vs.dispatch({ type: "finish", mine: { t: game.world.t, y: game.world.sleigh.y, score, hearts: game.score.hearts, stage: game.stageIndex, state: game.cleared ? "done" : "out" } });
+          showVersusResult(vs.room);
+        }
       }
     }
     audio.cue(cuesFor(events, game, prev, summary));
@@ -267,7 +434,7 @@ function startGameApp() {
   }
 
   function step(dt) {
-    if (input.consumePressed("pause") && game.mode !== "title" && game.mode !== "result") setPaused(game, !game.paused);
+    if (input.consumePressed("pause") && pauseAllowed(game.mode, Boolean(vs))) setPaused(game, !game.paused);
     if (input.consumePressed("mute")) toggleMute();
     const actions = { up: input.isDown("up"), down: input.isDown("down"), drop: input.consumePressed("drop") };
     if (game.paused) return;
@@ -282,13 +449,16 @@ function startGameApp() {
       syncOverlay();
       syncAudio();
       fxm.setBackground(viewOf(game).stage.bg);
-      renderer.draw(game, fxm);
+      const gv = ghostView();
+      syncVersus(gv);
+      renderer.draw(game, fxm, gv);
     },
   });
 
-  // a hidden tab or a lost focus pauses a run
+  // a hidden tab or a lost focus pauses a solo run. A race never pauses: a hidden tab stops my game (no frames)
+  // and tells the opponent I am away; coming back carries on.
   function autoPause() {
-    if (game.mode !== "title" && game.mode !== "result") setPaused(game, true);
+    if (pauseAllowed(game.mode, Boolean(vs))) setPaused(game, true);
     input.reset();
   }
   let focused = document.hasFocus();
@@ -303,6 +473,7 @@ function startGameApp() {
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) autoPause();
+    vs?.dispatch({ type: "state", mine: raceSample() });
     syncAudio();
   });
 
@@ -321,7 +492,15 @@ function startGameApp() {
   // Space or Enter starts a run from the title screen; Enter retries from the result screen.
   // While the how-to or the ranking board is open only Enter and Esc act (they close it), and Space starts nothing.
   // Keys typed into the nickname field are text: startsRun, opensHowto and the input actions all skip text fields.
+  // The room panel takes only Esc (leave); its buttons and fields handle the rest.
   window.addEventListener("keydown", (e) => {
+    if (vsPanel) {
+      if (!leavesVersus(e)) return;
+      e.preventDefault();
+      blip();
+      leaveVersus();
+      return;
+    }
     if (rankingFrom) {
       if (!howtoKey(e)) return;
       e.preventDefault();
@@ -342,13 +521,24 @@ function startGameApp() {
       openHowto("title");
       return;
     }
-    if (!startsRun(e, game.mode)) return;
+    if (!startsRun(e, game.mode, Boolean(vs))) return;
     e.preventDefault();
     if (game.mode === "title") startFromTitle();
     else begin();
   });
 
+  // a room link (?room=CODE) opens the join form with the code filled in, and the code leaves the address bar
+  const params = new URLSearchParams(location.search);
+  if (rankingOn && params.has("room")) {
+    const code = params.get("room") ?? "";
+    const query = location.search.replace(/([?&])room=[^&]*&?/, "$1").replace(/[?&]$/, "");
+    history.replaceState(null, "", `${location.pathname}${query}${location.hash}`);
+    openVersus(code);
+  }
+  window.addEventListener("pagehide", () => vs?.close());
+
   if (new URLSearchParams(location.search).has("debug")) {
+    window.__vs = () => vs;
     window.__game = game;
     window.__fxm = fxm;
     window.__audio = audio;
