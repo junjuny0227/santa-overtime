@@ -15,16 +15,24 @@ import { isPhone } from "./ui/mobile.js";
 
 document.title = TITLE;
 
-const phone = isPhone({
-  coarse: matchMedia("(pointer: coarse)").matches,
-  fine: matchMedia("(pointer: fine)").matches,
-  width: window.innerWidth,
-});
+const phoneNow = () =>
+  isPhone({
+    coarse: matchMedia("(pointer: coarse)").matches,
+    fine: matchMedia("(pointer: fine)").matches,
+    width: window.innerWidth,
+  });
 
-if (phone) showMobileNotice();
+if (phoneNow()) showMobileNotice();
 else startGameApp();
 
 function showMobileNotice() {
+  // a desktop window that was only too narrow boots the game once it is widened
+  let reloading = false;
+  window.addEventListener("resize", () => {
+    if (reloading || phoneNow()) return;
+    reloading = true;
+    location.reload();
+  });
   document.getElementById("stage").hidden = true;
   const notice = document.getElementById("mobile-notice");
   notice.hidden = false;
