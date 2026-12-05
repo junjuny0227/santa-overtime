@@ -5,7 +5,8 @@ import { createInput } from "./input.js";
 import { createGame, startGame, setPaused, stepGame } from "./game/state.js";
 import { createFxManager } from "./render/fx.js";
 import { createRenderer, viewOf } from "./render/renderer.js";
-import { createOverlay, bannerVisible, startsRun } from "./ui/overlay.js";
+import { createOverlay, bannerVisible, startsRun, howtoKey, opensHowto } from "./ui/overlay.js";
+import { createHowtoSeen } from "./ui/howto.js";
 import { STAGES } from "./game/stages.js";
 import { rankFor } from "./game/rank.js";
 import { loadBest, saveBest } from "./game/best.js";
@@ -76,6 +77,8 @@ function startGameApp() {
   })();
   let best = loadBest(storage);
   let lastSummary = null;
+  const howtoSeen = createHowtoSeen(storage);
+  let howtoOpen = null; // null, or "start" (first visit: continues into the run) or "title"
 
   // sound: the context is made on the first key press or click (autoplay rules), and the title song waits for it
   const audio = createAudio({ AudioContext: window.AudioContext ?? window.webkitAudioContext, storage });
@@ -87,7 +90,15 @@ function startGameApp() {
   const ui = createOverlay(overlay, {
     onStart() {
       blip();
-      begin();
+      startFromTitle();
+    },
+    onHowto() {
+      blip();
+      openHowto("title");
+    },
+    onHowtoClose() {
+      blip();
+      closeHowto();
     },
     onRetry() {
       blip();
@@ -118,6 +129,25 @@ function startGameApp() {
   });
   ui.showTitle(best);
   ui.setMuted(audio.muted);
+
+  // 출근하기 shows the how-to once on the first visit; the close button then starts the run
+  function startFromTitle() {
+    if (howtoSeen.shouldShow()) openHowto("start");
+    else begin();
+  }
+
+  function openHowto(kind) {
+    howtoOpen = kind;
+    howtoSeen.markSeen();
+    ui.showHowto(kind === "start");
+  }
+
+  function closeHowto() {
+    const kind = howtoOpen;
+    howtoOpen = null;
+    if (kind === "start") begin();
+    else ui.showTitle(best);
+  }
 
   function begin() {
     if (game.mode !== "title" && game.mode !== "result") return;
@@ -215,11 +245,26 @@ function startGameApp() {
     if (!muted) blip();
   }
 
-  // Space or Enter starts a run from the title screen; Enter retries from the result screen
+  // Space or Enter starts a run from the title screen; Enter retries from the result screen.
+  // While the how-to is open only Enter and Esc act, and Space starts nothing.
   window.addEventListener("keydown", (e) => {
+    if (howtoOpen) {
+      if (!howtoKey(e)) return;
+      e.preventDefault();
+      blip();
+      closeHowto();
+      return;
+    }
+    if (opensHowto(e, game.mode)) {
+      e.preventDefault();
+      blip();
+      openHowto("title");
+      return;
+    }
     if (!startsRun(e, game.mode)) return;
     e.preventDefault();
-    begin();
+    if (game.mode === "title") startFromTitle();
+    else begin();
   });
 
   if (new URLSearchParams(location.search).has("debug")) {

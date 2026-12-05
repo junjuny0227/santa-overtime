@@ -167,3 +167,23 @@ body {
 #overlay .mute[aria-pressed="true"] { color: #a8bedc; border-color: #a8bedc; }
 #overlay .mute:hover { filter: brightness(1.2); }
 #overlay .mute:focus-visible { outline: calc(var(--s) * 1px) solid #fff; outline-offset: calc(var(--s) * 1px); }
+
+#overlay .howto {
+  gap: calc(var(--s) * 2px);
+  max-width: calc(var(--s) * 304px);
+  max-height: calc(var(--s) * 172px);
+  overflow-y: auto;
+  text-align: left;
+}
+#overlay .howto h2 { align-self: center; }
+#overlay .howto-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  gap: calc(var(--s) * 2px) calc(var(--s) * 6px);
+  font-size: calc(var(--s) * 4px);
+  word-break: keep-all;
+}
+#overlay .howto-sec { display: flex; flex-direction: column; gap: calc(var(--s) * 0.5px); }
+#overlay .howto h3 { margin: 0; font-size: calc(var(--s) * 4.5px); color: #ffd85a; }
+#overlay .howto .gold { color: #ffd85a; }

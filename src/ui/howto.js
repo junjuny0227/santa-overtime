@@ -1,0 +1,81 @@
+import { BASE_POINTS, LIT_BONUS, MAX_MULT, COMBO_STEP } from "../game/score.js";
+import { RANKS } from "../game/rank.js";
+import { STAGES, FINALE_DURATION } from "../game/stages.js";
+
+const KEY = "santa-overtime:howto-seen";
+
+/** First-visit flag. Storage may be missing or throw; then it is remembered for this page load only. */
+export function createHowtoSeen(storage) {
+  let seenInMemory = false;
+  return {
+    shouldShow() {
+      if (seenInMemory) return false;
+      try {
+        return storage?.getItem(KEY) !== "1";
+      } catch {
+        return true;
+      }
+    },
+    markSeen() {
+      seenInMemory = true;
+      try {
+        storage?.setItem(KEY, "1");
+      } catch {
+        // blocked storage: it just shows again next visit
+      }
+    },
+  };
+}
+
+export const STAGE_TRAITS = {
+  1: "까마귀가 한 마리씩",
+  2: "돌풍과 까마귀 편대",
+  3: "가장 빠르고 편대가 둘씩",
+};
+
+/** The how-to text as `{ id, title, items }` sections, built from the real game constants. */
+export function howtoSections() {
+  const minutes = Math.round((STAGES.reduce((t, s) => t + s.duration, 0) + FINALE_DURATION) / 60);
+  return [
+    {
+      id: "goal",
+      title: "목표",
+      items: ["크리스마스 이브 야근! 굴뚝에 선물을 넣어 점수를 모으세요.", `${STAGES.length}개 스테이지, 약 ${minutes}분.`],
+    },
+    {
+      id: "controls",
+      title: "조작",
+      items: ["↑↓ / W S 이동 · Space 선물 투하", "P/Esc 일시정지 · M 음소거"],
+    },
+    {
+      id: "score",
+      title: "점수",
+      items: [
+        `선물 1개 ${BASE_POINTS}점`,
+        `연속 배송 ${COMBO_STEP}개마다 콤보 배수 +1 (최대 x${MAX_MULT})`,
+        `불 켜진 집은 x${LIT_BONUS} 보너스`,
+        "놓치거나 맞으면 콤보 초기화",
+      ],
+    },
+    {
+      id: "danger",
+      title: "위험",
+      items: [
+        "하트 3개, 까마귀에 맞으면 -1",
+        "오른쪽 끝에 ! 표시가 뜨면 그 높이로 까마귀가 온다는 신호",
+        "썰매 위/아래 화살표는 돌풍이 그 방향으로 민다는 신호",
+        "핫초코를 먹으면 하트 +1",
+      ],
+    },
+    {
+      id: "stages",
+      title: "스테이지",
+      items: STAGES.map((s) => `${s.id}. ${s.name} · ${STAGE_TRAITS[s.id]}`),
+    },
+    {
+      id: "ranks",
+      title: "칭호",
+      items: RANKS.map((r) => `${r.title} · ${r.min}점 이상`),
+    },
+  ];
+}

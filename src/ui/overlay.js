@@ -1,3 +1,5 @@
+import { howtoSections } from "./howto.js";
+
 const BANNER_SECONDS = 1.5;
 
 /** The stage banner shows during the first part of the countdown, never while paused. */
@@ -11,9 +13,20 @@ export function bannerVisible(g) {
  */
 export function startsRun(e, mode) {
   if (e.repeat || e.ctrlKey || e.metaKey) return false;
-  if (mode === "title") return e.code === "Space" || e.code === "Enter";
+  if (mode === "title") return e.code === "Space" || (e.code === "Enter" && !e.target?.closest?.("button"));
   if (mode === "result") return e.code === "Enter" && !e.target?.closest?.("button");
   return false;
+}
+
+/** Does this keydown close (or continue from) the how-to screen? Space never does: it is the drop key. */
+export function howtoKey(e) {
+  if (e.repeat || e.ctrlKey || e.metaKey) return false;
+  return e.code === "Enter" || e.code === "Escape";
+}
+
+/** H on the title opens the how-to screen. */
+export function opensHowto(e, mode) {
+  return mode === "title" && !e.repeat && !e.ctrlKey && !e.metaKey && e.code === "KeyH";
 }
 
 // a pixel speaker, with sound waves or with a cross
@@ -45,19 +58,38 @@ function button(label, onClick, className = "") {
  * `root` is the overlay div laid over the canvas.
  */
 export function createOverlay(root, handlers) {
-  const { onStart, onRetry, onSaveCard, onCopy, onMute } = handlers;
+  const { onStart, onHowto, onHowtoClose, onRetry, onSaveCard, onCopy, onMute } = handlers;
 
   // title
   const title = el("section", "screen panel title");
   const startBtn = button("출근하기", onStart, "primary");
+  const titleButtons = el("div", "buttons");
+  titleButtons.append(startBtn, button("게임 방법", onHowto));
   const bestLine = el("p", "best");
   title.append(
     el("h1", "", "산타의 야근"),
     el("p", "lead", "크리스마스 이브, 오늘도 야근이다. 굴뚝에 선물을 배송하라!"),
-    startBtn,
-    el("p", "keys", "↑↓ / W S 이동 · Space 선물 투하 · P/Esc 일시정지 · M 음소거"),
+    titleButtons,
+    el("p", "keys", "↑↓ / W S 이동 · Space 선물 투하 · P/Esc 일시정지 · M 음소거 · H 게임 방법"),
     bestLine,
   );
+
+  // how-to-play: text comes from the game's own constants (see howto.js)
+  const howto = el("section", "screen panel howto");
+  const howtoBody = el("div", "howto-body");
+  for (const sec of howtoSections()) {
+    const box = el("div", `howto-sec ${sec.id}`);
+    box.append(el("h3", "", sec.title));
+    for (const line of sec.items) {
+      const p = el("p");
+      // gold for multipliers such as x1.5
+      line.split(/(x[\d.]+)/).forEach((part, i) => p.append(i % 2 ? el("span", "gold", part) : part));
+      box.append(p);
+    }
+    howtoBody.append(box);
+  }
+  const howtoClose = button("닫기", onHowtoClose, "primary");
+  howto.append(el("h2", "", "게임 방법"), howtoBody, howtoClose);
 
   // stage banner
   const banner = el("div", "screen banner");
@@ -100,7 +132,7 @@ export function createOverlay(root, handlers) {
   // the speaker in the bottom-right corner, over the ground and clear of the HUD; it stays on every screen
   const mute = button("", onMute, "mute");
 
-  const screens = [title, banner, pause, result];
+  const screens = [title, howto, banner, pause, result];
   for (const s of screens) s.hidden = true;
   root.append(...screens, mute);
 
@@ -116,6 +148,12 @@ export function createOverlay(root, handlers) {
       bestLine.hidden = !(best > 0);
       bestLine.textContent = `최고 기록 ${best}점`;
       title.hidden = false;
+    },
+    /** `startsRun`: the close button reads 출근하기 and the caller starts the run. */
+    showHowto(startsRun) {
+      hideAll();
+      howtoClose.textContent = startsRun ? "출근하기" : "닫기";
+      howto.hidden = false;
     },
     showStageBanner(stage) {
       banner.textContent = `STAGE ${stage.id} · ${stage.name}`;

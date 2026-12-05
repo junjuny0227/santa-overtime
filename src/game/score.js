@@ -2,13 +2,14 @@ export const BASE_POINTS = 100;
 export const LIT_BONUS = 1.5;
 export const MAX_MULT = 5;
 export const MAX_HEARTS = 3;
+export const COMBO_STEP = 3;
 
 export function newScore() {
   return { score: 0, streak: 0, maxStreak: 0, delivered: 0, hearts: MAX_HEARTS };
 }
 
 export function multiplier(streak) {
-  return Math.min(MAX_MULT, 1 + Math.floor(streak / 3));
+  return Math.min(MAX_MULT, 1 + Math.floor(streak / COMBO_STEP));
 }
 
 /** Points use the streak before this delivery is counted. */
