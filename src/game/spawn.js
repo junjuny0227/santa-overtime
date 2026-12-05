@@ -16,7 +16,8 @@ function timeline(rng, every, duration, make, notBefore = () => 0) {
 }
 
 // A flock: 1 bird, or stage.flock[0]..[1] birds in a loose slanted line, each a little behind and above or below
-// the last. Its lane is not part of the course: the world aims it at the sleigh when its warning shows.
+// the last. Its lane is not part of the course: while it is warned the world aims it at the sleigh, following it, and
+// locks that aim when the flock enters.
 function flock(rng, stage, t) {
   const [lo, hi] = stage.flock, n = rng.int(lo, hi), step = n > 1 ? rng.range(7, 10) * rng.sign() : 0;
   let dx = 0;

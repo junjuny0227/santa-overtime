@@ -25,10 +25,10 @@ export function laneRange(f) {
 }
 
 // Where a flock flies: `lane` (its center row) and `shift` (added to every bird's wave phase, so the formation keeps its
-// shape). Re-aimed every step while the flock is warned, locked on the step it enters (see stepWorld). An aimed flock centers on the sleigh's hit box, as near as its range
-// allows, and is timed so its bird nearest that height passes the sleigh as close to it as the wave reaches. A pair's
-// second flock (`opposite`, a seeded 0..1) goes to the roomier side of the first flock's lane `prev`, at least
-// PAIR_GAP away, and keeps its own phases.
+// shape). Re-aimed every step while the flock is warned, locked on the step it enters (see stepWorld). An aimed flock
+// centers on the sleigh's hit box, as near as its range allows, and is timed so its bird nearest that height passes the
+// sleigh as close to it as the wave reaches. A pair's second flock (`opposite`, a seeded 0..1) goes to the roomier side
+// of the first flock's lane `prev`, at least PAIR_GAP away, and keeps its own phases.
 export function aimFlock(f, stage, sleighY, prev) {
   const [lo, hi] = laneRange(f);
   if (f.opposite != null) {

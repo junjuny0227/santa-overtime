@@ -420,18 +420,18 @@ const spanOf = (group, from = Math.max(0, group[0].t - CROW_WARN - 0.05)) => ({ 
 // The group alone at its real time with the stage's real gusts, flown by the world's own code (hits off). Per step: the
 // gust push, the clock, and each bird whose box is level with the sleigh's in x (its flock k, course bird b and x).
 // None of that depends on the sleigh. Its height does, through the aims: blockedAt() places each bird as the world would.
-// `warn`: the step the group is first warned; `lock`: the step its first flock enters and its aims lock.
+// `lock`: the step its first flock enters and its aims lock.
 // `start` 0 runs the clock from the stage's start, so step i is the world's own step i.
 function groupTrace(stage, group, gusts, start) {
   const { from, steps: n } = spanOf(group, start);
   const { w } = make({ ...emptyCourse(), crows: group, gusts: gusts.filter((g) => g.t + g.dur > from) }, { ...stage, duration: 999 });
   w.t = from;
   const who = new Map(), s = sleighBox(0), steps = [];
-  let warn = -1, lock = -1;
+  let lock = -1;
   for (let i = 0; i < n; i++) {
     w.invuln = Infinity;
     const entered = w.next.crow;
-    if (stepWorld(w, SDT, NONE).some((e) => e.type === "crow-warn") && warn < 0) warn = i;
+    stepWorld(w, SDT, NONE);
     if (w.next.crow > 0 && lock < 0) lock = i;
     let j = w.crows.length;
     for (let k = w.next.crow - 1; k >= entered; k--) for (const b of [...group[k].birds].reverse()) who.set(w.crows[--j], { k, b });
@@ -439,7 +439,7 @@ function groupTrace(stage, group, gusts, start) {
     steps.push({ push: w.gust ? w.gust.dir : 0, t: w.t, birds });
   }
   const level = steps.flatMap((st, i) => (st.birds.length && i >= lock ? [i] : []));
-  return { steps, warn, lock, first: level[0], last: level.at(-1) };
+  return { steps, lock, first: level[0], last: level.at(-1) };
 }
 
 function blockedAt(step, group, aims, out) {
