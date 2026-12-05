@@ -22,17 +22,17 @@ export function startsRun(e, mode) {
  * Does this keydown close (or continue from) the how-to screen? Space never does: it is the drop key.
  * A focused button handles its own Enter (the close button, or the mute button); Esc always closes.
  */
+export function howtoKey(e) {
+  if (e.repeat || e.ctrlKey || e.metaKey) return false;
+  return e.code === "Escape" || (e.code === "Enter" && !e.target?.closest?.("button"));
+}
+
 /** A how-to line as [text, class] parts: multipliers such as x1.5 in gold, the height bonus's ↑x1.5 in ice blue. */
 export function highlightParts(line) {
   return line
     .split(/(↑?x[\d.]+)/)
     .filter((part) => part !== "")
     .map((part) => [part, /^↑?x[\d.]+$/.test(part) ? (part[0] === "↑" ? "ice" : "gold") : null]);
-}
-
-export function howtoKey(e) {
-  if (e.repeat || e.ctrlKey || e.metaKey) return false;
-  return e.code === "Escape" || (e.code === "Enter" && !e.target?.closest?.("button"));
 }
 
 /** H on the title opens the how-to screen. */

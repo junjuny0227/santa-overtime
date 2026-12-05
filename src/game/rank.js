@@ -2,10 +2,12 @@
 // lands in 정규직 루돌프, and 산타 본부장 needs a near-perfect combo run.
 // Task 14 (harder crows): 팀장 눈사람 35000 -> 30000, so a strong run that falls late in stage 3 keeps its tier.
 // Task 20 (height bonus up to x1.5; only a house's first gift scores): 팀장 눈사람 30000 -> 40000, 산타 본부장
-// 70000 -> 110000. On seed 1225, one gift into every house with no combo break scores 81750 all low, 98100 all mid and
-// 122625 all high, so 본부장 needs about half the drops high even with a perfect combo: a flawless bot dropping mostly
-// from mid height (102770) stays 팀장, one that cruises high (65% high drops, 113945) makes it. Careful bots stay
-// 정규직 루돌프 (max 37060); good bots are 팀장, and 7 of 10 good bots that hug the roofs reach it too (the rest 루돌프).
+// 70000 -> 110000. On seed 1225, one gift into each of the 149 reachable houses with no combo break scores 82250 all
+// low, 98700 all mid and 123375 all high. So 본부장 needs high drops on top of a perfect combo: at best about 37-40% of
+// them (the rest mid, the highs on lit houses at x5), and half or more in real play with a break or two (each costs about
+// 4000). A flawless bot dropping mostly from mid height (102770) stays 팀장, one that cruises high (65% high drops,
+// 113945) makes it. Careful bots stay 정규직 루돌프 (max 37060); good bots are 팀장, and 7 of 10 good bots that hug the
+// roofs reach it too (the rest 루돌프).
 export const RANKS = [
   { min: 0, title: "인턴 요정" },
   { min: 5000, title: "신입 엘프" },
