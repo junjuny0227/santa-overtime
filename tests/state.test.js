@@ -1,0 +1,93 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createGame, startGame, setPaused, stepGame, COUNTDOWN, TRANSITION } from "../src/game/state.js";
+import { STAGES, FINALE_DURATION } from "../src/game/stages.js";
+import { createWorld } from "../src/game/world.js";
+
+const DT = 1 / 120;
+const modes = (events) => events.filter((e) => e.type === "mode").map((e) => `${e.mode}:${e.stageIndex}`);
+
+test("constants", () => {
+  assert.equal(COUNTDOWN, 3.1);
+  assert.equal(TRANSITION, 2.2);
+});
+
+test("stepping in title returns [] and changes nothing", () => {
+  const g = createGame(1225);
+  assert.deepEqual(stepGame(g, DT, {}), []);
+  assert.equal(g.mode, "title");
+  assert.equal(g.timer, 0);
+});
+
+test("startGame returns the countdown mode event and builds the stage world", () => {
+  const g = createGame(1225);
+  const ev = startGame(g);
+  assert.deepEqual(ev, [{ type: "mode", mode: "countdown", stageIndex: 0 }]);
+  assert.equal(g.mode, "countdown");
+  assert.ok(g.world);
+  assert.equal(g.world.score, g.score);
+});
+
+test("a full run with no input reaches a cleared result with the expected mode sequence", () => {
+  const g = createGame(1225);
+  const all = [...startGame(g)];
+  const total = 3 * (COUNTDOWN + 90) + 2 * TRANSITION + FINALE_DURATION + 0.1;
+  for (let i = 0; i < Math.ceil(total / DT); i++) all.push(...stepGame(g, DT));
+  assert.equal(g.mode, "result");
+  assert.equal(g.cleared, true);
+  assert.deepEqual(modes(all), [
+    "countdown:0", "play:0", "transition:0",
+    "countdown:1", "play:1", "transition:1",
+    "countdown:2", "play:2", "finale:2",
+    "result:2",
+  ]);
+  assert.ok(!all.some((e) => e.type === "gameover"));
+});
+
+test("the world is not stepped during the countdown", () => {
+  const g = createGame(1225);
+  startGame(g);
+  for (let i = 0; i < 120; i++) stepGame(g, DT);
+  assert.equal(g.world.t, 0);
+});
+
+test("hearts reaching 0 in play ends the run with gameover", () => {
+  const g = createGame(1225);
+  startGame(g);
+  for (let i = 0; i < Math.ceil((COUNTDOWN + 0.1) / DT) && g.mode !== "play"; i++) stepGame(g, DT);
+  assert.equal(g.mode, "play");
+  g.score.hearts = 0;
+  const ev = stepGame(g, DT, {});
+  assert.equal(g.mode, "result");
+  assert.equal(g.cleared, false);
+  const types = ev.map((e) => e.type);
+  assert.ok(types.indexOf("gameover") >= 0 && types.indexOf("gameover") < types.indexOf("mode"));
+});
+
+test("an icicle hit at 1 heart ends the run", () => {
+  const g = createGame(1225);
+  startGame(g);
+  while (g.mode !== "play") stepGame(g, DT);
+  g.score.hearts = 1;
+  g.world.icicles.push({ x: 60, y: g.world.sleigh.y, vy: 0 });
+  const ev = [];
+  for (let i = 0; i < 10 && g.mode === "play"; i++) ev.push(...stepGame(g, DT, {}));
+  assert.equal(g.mode, "result");
+  assert.equal(g.cleared, false);
+  assert.ok(ev.some((e) => e.type === "gameover"));
+});
+
+test("paused: no change and no events", () => {
+  const g = createGame(1225);
+  startGame(g);
+  while (g.mode !== "play") stepGame(g, DT);
+  stepGame(g, 0.5, {});
+  const { timer, mode } = g;
+  setPaused(g, true);
+  for (let i = 0; i < 10 / DT; i++) assert.deepEqual(stepGame(g, DT, {}), []);
+  assert.equal(g.timer, timer);
+  assert.equal(g.mode, mode);
+  setPaused(g, false);
+  stepGame(g, DT, {});
+  assert.ok(g.timer > timer);
+});
