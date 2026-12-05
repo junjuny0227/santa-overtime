@@ -6,6 +6,8 @@ test("rankFor maps scores to titles at the thresholds", () => {
   assert.equal(rankFor(0), "인턴 요정");
   assert.equal(rankFor(4999), "인턴 요정");
   assert.equal(rankFor(5000), "신입 엘프");
+  assert.equal(rankFor(29999), "정규직 루돌프");
+  assert.equal(rankFor(30000), "팀장 눈사람");
   assert.equal(rankFor(69999), "팀장 눈사람");
   assert.equal(rankFor(70000), "산타 본부장");
 });
