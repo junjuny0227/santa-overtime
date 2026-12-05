@@ -150,7 +150,7 @@ test("every cue name the game uses has a sound", () => {
   const { audio } = make();
   audio.unlock();
   const ctx = audio.context;
-  const names = ["drop", "deliver", "sparkle", "miss", "hit", "cocoa", "gustWarn", "gust", "caw", "tick", "go", "jingle",
+  const names = ["drop", "deliver", "sparkle", "highSparkle", "miss", "hit", "cocoa", "gustWarn", "gust", "caw", "tick", "go", "jingle",
     "firework", "fanfare", "sadTrombone", "newBest", "ui", "confirm"];
   for (const name of names) {
     const before = ctx.started.length;

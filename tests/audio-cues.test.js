@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cuesFor, comboNote, createLimiter, COUNT_TICKS, GO_AT } from "../src/audio/cues.js";
+import { cuesFor, comboNote, deliverNote, createLimiter, COUNT_TICKS, GO_AT } from "../src/audio/cues.js";
 import { createGame, startGame, stepGame } from "../src/game/state.js";
 import { STAGE_SONGS } from "../src/audio/songs.js";
 import { MAX_MULT } from "../src/game/score.js";
@@ -17,6 +17,25 @@ test("the delivery chime climbs with every combo multiplier", () => {
   assert.equal(comboNote(MAX_MULT + 3), comboNote(MAX_MULT));
   const [cue] = cuesFor([{ type: "deliver", lit: false, mult: 3, points: 300 }], inPlay, play);
   assert.deepEqual(cue, { sfx: "deliver", note: comboNote(3) });
+});
+
+test("a mid drop lifts the chime a step and a high drop two, over the combo pitch, never above D7", () => {
+  for (let m = 1; m <= MAX_MULT; m++) {
+    assert.equal(deliverNote(m, 0), comboNote(m));
+    assert.ok(deliverNote(m, 1) > deliverNote(m, 0) && deliverNote(m, 2) > deliverNote(m, 1), `x${m}`);
+    assert.ok(deliverNote(m, 2) - deliverNote(m, 0) <= 5, `x${m}: at most a fourth up`);
+  }
+  assert.equal(deliverNote(MAX_MULT + 3, 2), deliverNote(MAX_MULT, 2));
+  assert.equal(deliverNote(MAX_MULT, 2), 98);
+  const [cue] = cuesFor([{ type: "deliver", lit: false, mult: 3, points: 360, height: 1 }], inPlay, play);
+  assert.deepEqual(cue, { sfx: "deliver", note: deliverNote(3, 1) });
+});
+
+test("a high drop adds a small sparkle of its own; a mid one does not", () => {
+  const ev = (lit, height) => [{ type: "deliver", lit, mult: 1, points: 100, height }];
+  assert.deepEqual(sfx(cuesFor(ev(false, 1), inPlay, play)), ["deliver"]);
+  assert.deepEqual(sfx(cuesFor(ev(false, 2), inPlay, play)), ["deliver", "highSparkle"]);
+  assert.deepEqual(sfx(cuesFor(ev(true, 2), inPlay, play)), ["deliver", "sparkle", "highSparkle"]);
 });
 
 test("a lit house adds a sparkle over the chime", () => {

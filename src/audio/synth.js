@@ -102,6 +102,9 @@ export const SFX = {
 
   sparkle: { dur: 0.2, play: (c, k, o, t) => run(c, k, o, t + 0.08, [96, 100, 103, 108], 0.035, { wave: "triangle", dur: 0.08, vol: 0.14 }) },
 
+  // a high drop: a thin rising flick after the chime, in a pulse so it stays apart from the lit sparkle's triangle
+  highSparkle: { dur: 0.22, play: (c, k, o, t) => run(c, k, o, t + 0.12, [91, 96, 103], 0.03, { wave: "p12", dur: 0.07, vol: 0.08 }) },
+
   miss: { dur: 0.1, play: (c, k, o, t) => tone(c, k, o, { wave: "triangle", f0: 170, f1: 70, t, dur: 0.1, vol: 0.3 }) },
 
   hit: {

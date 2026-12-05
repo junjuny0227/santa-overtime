@@ -13,13 +13,20 @@ const FIREWORK_EVERY = 0.8;
 const NEW_BEST_DELAY = 1.6;
 const TITLE_AFTER_RESULT = 3.5;
 
-// the delivery chime climbs a major pentatonic from C6, one step per multiplier
-const COMBO_STEPS = [0, 2, 4, 7, 9];
+// the delivery chime climbs a major pentatonic from C6, one step per multiplier, and one more per height tier (mid,
+// high). The scale ends at D7: x5 from high is the top note.
+const COMBO_STEPS = [0, 2, 4, 7, 9, 12, 14];
 const COMBO_ROOT = 84;
 
-/** MIDI note of the delivery chime at combo multiplier `mult` (1..MAX_MULT). */
+/** MIDI note of the delivery chime at combo multiplier `mult` (1..MAX_MULT) and height tier `height` (0..2). */
+export function deliverNote(mult, height = 0) {
+  const step = Math.min(Math.max(mult, 1), MAX_MULT) - 1 + height;
+  return COMBO_ROOT + COMBO_STEPS[Math.min(step, COMBO_STEPS.length - 1)];
+}
+
+/** MIDI note of the delivery chime at combo multiplier `mult` from a low drop. */
 export function comboNote(mult) {
-  return COMBO_ROOT + COMBO_STEPS[Math.min(Math.max(mult, 1), MAX_MULT) - 1];
+  return deliverNote(mult, 0);
 }
 
 const SIMPLE = { drop: "drop", miss: "miss", "crow-hit": "hit", cocoa: "cocoa", "gust-warn": "gustWarn", gust: "gust", "crow-warn": "caw" };
@@ -57,8 +64,9 @@ export function cuesFor(events, game, prev, summary = null) {
   for (const e of events) {
     if (SIMPLE[e.type]) out.push({ sfx: SIMPLE[e.type] });
     else if (e.type === "deliver") {
-      out.push({ sfx: "deliver", note: comboNote(e.mult) });
+      out.push({ sfx: "deliver", note: deliverNote(e.mult, e.height) });
       if (e.lit) out.push({ sfx: "sparkle" });
+      if (e.height === 2) out.push({ sfx: "highSparkle" });
     } else if (e.type === "mode") modeCues(e, game, summary, out);
   }
   // a mode that just began counts from before its zero
