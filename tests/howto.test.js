@@ -99,3 +99,8 @@ test("Enter on a focused title button leaves the click to the button", () => {
   assert.equal(startsRun(key("Enter", { target: onButton }), "title"), false);
   assert.equal(startsRun(key("Space", { target: onButton }), "title"), true);
 });
+
+test("the score section says only one gift per house scores", () => {
+  const score = howtoSections().find((s) => s.id === "score").items;
+  assert.ok(score.includes("한 집에는 선물 하나만 점수"));
+});

@@ -55,6 +55,7 @@ export function howtoSections() {
         `연속 배송 ${COMBO_STEP}개마다 콤보 배수 +1 (최대 x${MAX_MULT})`,
         `불 켜진 집은 x${LIT_BONUS} 보너스`,
         `높은 곳에서 던질수록 보너스 (↑x${HEIGHT_BONUS[1]}, 최대 ↑x${HEIGHT_BONUS[2]})`,
+        "한 집에는 선물 하나만 점수",
         "놓치거나 맞으면 콤보 초기화",
       ],
     },
