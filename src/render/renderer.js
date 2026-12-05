@@ -260,31 +260,33 @@ function drawGust(p, g, t, cy) {
   }
 }
 
-// ---- crows: a blinking "!" at the right edge on the incoming flock's lane, in the wind's ice colors
+// ---- crows: a blinking red badge with a white "!" at the right edge on the incoming flock's lane. Lit from the top
+// left, with a dark edge so it reads on every sky; the "!" is a straight stem, a gap and a dot.
 const BANG = [
-  ".ooooo.",
-  ".owwwo.",
-  ".owwwo.",
-  ".owwwo.",
-  ".owwwo.",
-  ".owwwo.",
-  ".owwwo.",
-  ".ooooo.",
-  ".......",
-  ".ooooo.",
-  ".owwwo.",
-  ".owwwo.",
-  ".ooooo.",
+  "....ooooo....",
+  "..oohhhhhoo..",
+  ".ohhhwwwhrro.",
+  ".ohrrwwwrrso.",
+  "ohrrrwwwrrrso",
+  "ohrrrwwwrrrso",
+  "ohrrrwwwrrrso",
+  "ohrrrwwwrrrso",
+  "orrrrrrrrrrso",
+  ".orrrwwwrrso.",
+  ".orrrwwwrsso.",
+  "..oosssssoo..",
+  "....ooooo....",
 ];
-const BANG_X = VIEW_W - 11;
+const BANG_PAL = { o: RED[0], s: RED[2], r: RED[3], h: RED[4], w: SNOW[5] };
+const BANG_X = VIEW_W - 16;
 const FLAP = [0, 1, 2, 1];
 
 // always at full strength, even over a house or chimney: it is the only warning of a real hazard
 function drawCrowWarn(p, cw, t) {
   if (frac(t * 4) > 0.65) return; // blink 4 times a second, like the gust chevron
   const H = BANG.length, y = Math.min(GROUND_Y - H - 2, Math.max(HUD_BOTTOM, Math.round(cw.y - H / 2)));
-  p.glow(BANG_X + 3, y + 6, 12, WIND.mid, 0.35);
-  p.sprite(BANG, CHEVRON_PAL, BANG_X, y);
+  p.glow(BANG_X + 6, y + 6, 13, RED[3], 0.3);
+  p.sprite(BANG, BANG_PAL, BANG_X, y);
 }
 
 function drawCrow(p, c, t) {
