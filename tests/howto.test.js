@@ -73,10 +73,10 @@ test("Enter on a focused button leaves the click to the button, Esc still closes
   assert.equal(howtoKey(key("Escape", { target: onButton })), true);
 });
 
-test("how-to says the crows aim at the sleigh, and the ! still marks their height", () => {
+test("how-to says the crows aim at the sleigh, and the red ! follows the sleigh until the crow comes in", () => {
   const danger = howtoSections().find((s) => s.id === "danger").items;
   assert.ok(danger.includes("까마귀는 썰매 높이를 노리고 와요"));
-  assert.ok(danger.some((i) => i.includes("! 표시")));
+  assert.ok(danger.includes("오른쪽 끝 빨간 ! 표시는 썰매를 따라오다가, 까마귀가 나타나면 그 높이에 멈춰요"));
 });
 
 test("how-to mentions MAX_HEARTS", () => {
