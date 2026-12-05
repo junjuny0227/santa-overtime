@@ -188,3 +188,53 @@ body {
 #overlay .howto h3 { margin: 0; font-size: calc(var(--s) * 4.5px); color: #ffd85a; }
 #overlay .howto .gold { color: #ffd85a; }
 #overlay .howto .ice { color: #7ad8ff; } /* the in-game height label's ICE */
+
+/* ranking: nicknames are player text the font subset cannot cover, so they fall back cleanly */
+#overlay .rank-entry { display: flex; gap: calc(var(--s) * 3px); align-items: stretch; }
+#overlay .nick-input {
+  box-sizing: border-box;
+  width: calc(var(--s) * 60px);
+  font-family: "Galmuri11", system-ui, sans-serif;
+  font-size: calc(var(--s) * 5.5px);
+  color: var(--ink);
+  background: #06120e;
+  border: calc(var(--s) * 1px) solid var(--edge);
+  border-radius: 0;
+  padding: calc(var(--s) * 1px) calc(var(--s) * 3px);
+}
+#overlay .nick-input::placeholder { color: #6f7f78; }
+#overlay .nick-input:focus { outline: calc(var(--s) * 1px) solid #fff; outline-offset: 0; }
+#overlay .rank-status { font-size: calc(var(--s) * 4.5px); min-height: 1.4em; color: #a8bedc; }
+#overlay .btn:disabled { opacity: 0.5; cursor: default; filter: none; transform: none; }
+
+#overlay .ranking { width: calc(var(--s) * 150px); max-height: calc(var(--s) * 172px); }
+#overlay .board-msg { font-size: calc(var(--s) * 5.5px); padding: calc(var(--s) * 6px) 0; }
+#overlay .board {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  font-size: calc(var(--s) * 4.5px);
+  line-height: 1.25;
+}
+#overlay .board li {
+  display: grid;
+  grid-template-columns: calc(var(--s) * 9px) 1fr calc(var(--s) * 30px) calc(var(--s) * 22px);
+  gap: calc(var(--s) * 3px);
+  padding: 0 calc(var(--s) * 2px);
+  text-align: left;
+}
+#overlay .board li:nth-child(odd) { background: rgba(255, 243, 184, 0.05); }
+#overlay .board li.me { background: rgba(232, 168, 40, 0.3); color: #ffd85a; }
+#overlay .board .no { text-align: right; color: #a8bedc; }
+#overlay .board .nick {
+  font-family: "Galmuri11", system-ui, sans-serif;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#overlay .board .tier { color: #8cd270; white-space: nowrap; }
+#overlay .board .pts { text-align: right; }
+#overlay .board-mine { font-size: calc(var(--s) * 4.5px); color: #ffd85a; }

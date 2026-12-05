@@ -13,6 +13,11 @@ export function keyToAction(code) {
   return KEY_ACTIONS[code] ?? null;
 }
 
+/** Is this keydown target a text field (the ranking nickname input)? Keys typed there are text, not game input. */
+export function isTextEntry(target) {
+  return Boolean(target?.closest?.("input, textarea"));
+}
+
 /** Action-based keyboard input. `target` is any EventTarget (e.g. window). */
 export function createInput(target) {
   const down = new Set();
@@ -20,6 +25,7 @@ export function createInput(target) {
 
   function onKeyDown(e) {
     if (e.ctrlKey || e.metaKey) return; // keep browser shortcuts working
+    if (isTextEntry(e.target)) return; // typing a nickname: Space, M, P, Esc and W/S are just letters
     const action = keyToAction(e.code);
     if (!action) return;
     e.preventDefault();

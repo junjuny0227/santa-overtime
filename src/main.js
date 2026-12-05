@@ -13,6 +13,10 @@ import { loadBest, saveBest } from "./game/best.js";
 import { renderCard, downloadCard, copyText, shareText } from "./ui/card.js";
 import { createAudio } from "./audio/engine.js";
 import { cuesFor } from "./audio/cues.js";
+import { RANKING } from "./ranking/config.js";
+import { createRankingApi } from "./ranking/api.js";
+import { createIdentity } from "./ranking/identity.js";
+import { cleanNickname, nicknameOk, rankingEnabled } from "./ranking/validate.js";
 
 import { isPhone } from "./ui/mobile.js";
 
@@ -80,6 +84,16 @@ function startGameApp() {
   const howtoSeen = createHowtoSeen(storage);
   let howtoOpen = null; // null, or "start" (first visit: continues into the run) or "title"
 
+  // global ranking (Supabase); with no config every ranking control stays hidden
+  const rankingOn = rankingEnabled(RANKING);
+  const rankingApi = rankingOn ? createRankingApi({ ...RANKING, fetch: window.fetch.bind(window) }) : null;
+  const identity = createIdentity(storage);
+  let rankingFrom = null; // null, or "title" / "result": where the board was opened and returns to
+  let boardRequest = 0; // a board answer that arrives after the board closed or reopened is dropped
+  let myRank = null; // { rank, best } from this page load's last successful submit
+  let resultRun = 0; // one per result screen: an answer for an earlier run must not touch the current one
+  let entryLocked = false; // a submit is in flight, or this run is registered
+
   // sound: the context is made on the first key press or click (autoplay rules), and the title song waits for it
   const audio = createAudio({ AudioContext: window.AudioContext ?? window.webkitAudioContext, storage });
   window.addEventListener("keydown", () => audio.unlock(), true);
@@ -126,6 +140,16 @@ function startGameApp() {
       setTimeout(() => (btn.textContent = label), 1500);
     },
     onMute: toggleMute,
+    ranking: rankingOn,
+    onRanking() {
+      blip();
+      openRanking("title");
+    },
+    onRankingClose() {
+      blip();
+      closeRanking();
+    },
+    onSubmitRanking: submitRanking,
   });
   ui.showTitle(best);
   ui.setMuted(audio.muted);
@@ -153,6 +177,49 @@ function startGameApp() {
     }
   }
 
+  async function submitRanking(raw) {
+    if (!lastSummary || entryLocked) return;
+    blip();
+    const nickname = cleanNickname(raw);
+    if (!nicknameOk(nickname)) {
+      ui.setRankEntry({ status: "invalid" }, false);
+      return;
+    }
+    const run = resultRun;
+    entryLocked = true;
+    ui.setRankEntry({ status: "submitting" }, true);
+    const r = await rankingApi.submit(nickname, identity.token(), lastSummary.score);
+    if (r.status === "ok") {
+      identity.setNickname(nickname);
+      myRank = { rank: r.rank, best: r.best };
+    }
+    if (run !== resultRun) return; // a new run started meanwhile
+    entryLocked = r.status === "ok"; // one registration per run
+    ui.setRankEntry(r, entryLocked);
+    if (r.status !== "ok") return;
+    blip("confirm");
+    if (game.mode === "result" && !rankingFrom) openRanking("result");
+  }
+
+  async function openRanking(from) {
+    rankingFrom = from;
+    ui.showRanking();
+    const req = ++boardRequest;
+    const top = await rankingApi.top();
+    if (req === boardRequest && rankingFrom) ui.setBoard(top, identity.nickname(), myRank);
+  }
+
+  function closeRanking() {
+    const from = rankingFrom;
+    rankingFrom = null;
+    boardRequest++;
+    input.reset(); // Esc is also "pause"; nothing typed here may leak into the game
+    if (from === "title") {
+      ui.showTitle(best);
+      ui.focusRankingButton();
+    } else ui.backToResult();
+  }
+
   function begin() {
     if (game.mode !== "title" && game.mode !== "result") return;
     const prev = { mode: game.mode, timer: game.timer };
@@ -174,7 +241,9 @@ function startGameApp() {
         const saved = saveBest(storage, score, best);
         best = saved.best;
         lastSummary = summary = { cleared: game.cleared, score, delivered, maxStreak, rank: rankFor(score), ...saved };
-        ui.showResult(lastSummary);
+        resultRun++;
+        entryLocked = false;
+        ui.showResult(lastSummary, identity.nickname());
       }
     }
     audio.cue(cuesFor(events, game, prev, summary));
@@ -250,8 +319,16 @@ function startGameApp() {
   }
 
   // Space or Enter starts a run from the title screen; Enter retries from the result screen.
-  // While the how-to is open only Enter and Esc act, and Space starts nothing.
+  // While the how-to or the ranking board is open only Enter and Esc act (they close it), and Space starts nothing.
+  // Keys typed into the nickname field are text: startsRun, opensHowto and the input actions all skip text fields.
   window.addEventListener("keydown", (e) => {
+    if (rankingFrom) {
+      if (!howtoKey(e)) return;
+      e.preventDefault();
+      blip();
+      closeRanking();
+      return;
+    }
     if (howtoOpen) {
       if (!howtoKey(e)) return;
       e.preventDefault();

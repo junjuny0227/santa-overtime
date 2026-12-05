@@ -1,4 +1,6 @@
 import { howtoSections } from "./howto.js";
+import { isTextEntry } from "../input.js";
+import { rankFor } from "../game/rank.js";
 
 const BANNER_SECONDS = 1.5;
 
@@ -12,7 +14,7 @@ export function bannerVisible(g) {
  * drop key and would restart by accident, and a focused result button handles its own Enter.
  */
 export function startsRun(e, mode) {
-  if (e.repeat || e.ctrlKey || e.metaKey) return false;
+  if (e.repeat || e.ctrlKey || e.metaKey || isTextEntry(e.target)) return false;
   if (mode === "title") return e.code === "Space" || (e.code === "Enter" && !e.target?.closest?.("button"));
   if (mode === "result") return e.code === "Enter" && !e.target?.closest?.("button");
   return false;
@@ -23,7 +25,7 @@ export function startsRun(e, mode) {
  * A focused button handles its own Enter (the close button, or the mute button); Esc always closes.
  */
 export function howtoKey(e) {
-  if (e.repeat || e.ctrlKey || e.metaKey) return false;
+  if (e.repeat || e.ctrlKey || e.metaKey || isTextEntry(e.target)) return false;
   return e.code === "Escape" || (e.code === "Enter" && !e.target?.closest?.("button"));
 }
 
@@ -37,7 +39,38 @@ export function highlightParts(line) {
 
 /** H on the title opens the how-to screen. */
 export function opensHowto(e, mode) {
-  return mode === "title" && !e.repeat && !e.ctrlKey && !e.metaKey && e.code === "KeyH";
+  return mode === "title" && !e.repeat && !e.ctrlKey && !e.metaKey && !isTextEntry(e.target) && e.code === "KeyH";
+}
+
+const STATUS_TEXT = {
+  submitting: "등록 중...",
+  taken: "이미 사용 중인 닉네임이에요",
+  invalid: "닉네임은 한글·영문·숫자 1–10자",
+  too_fast: "잠시 후 다시 시도해 주세요",
+  error: "랭킹 서버에 연결할 수 없어요",
+};
+
+/** The result screen's line under the ranking entry, for a submit state (`{ status, rank? }`). */
+export function rankStatusText(r) {
+  if (!r) return "";
+  return r.status === "ok" ? `등록 완료! ${r.rank}위` : STATUS_TEXT[r.status] ?? "";
+}
+
+/** TOP 20 rows for the board, with the title for each score and the player's own nickname marked. */
+export function boardRows(rows, myNickname) {
+  const me = myNickname.toLowerCase();
+  return rows.map((r, i) => ({
+    no: i + 1,
+    nickname: r.nickname,
+    title: rankFor(r.score),
+    score: r.score,
+    me: me !== "" && r.nickname.toLowerCase() === me,
+  }));
+}
+
+/** "내 순위" under the board, from the last submit this page load, only when it is outside the TOP 20. */
+export function myRankText(mine) {
+  return mine && mine.rank > 20 ? `내 순위 ${mine.rank}위 · ${mine.best}점` : null;
 }
 
 // a pixel speaker, with sound waves or with a cross
@@ -70,6 +103,7 @@ function button(label, onClick, className = "") {
  */
 export function createOverlay(root, handlers) {
   const { onStart, onHowto, onHowtoClose, onRetry, onSaveCard, onCopy, onMute } = handlers;
+  const { ranking: rankingOn, onRanking, onRankingClose, onSubmitRanking } = handlers;
 
   // title
   const title = el("section", "screen panel title");
@@ -77,6 +111,9 @@ export function createOverlay(root, handlers) {
   const titleButtons = el("div", "buttons");
   const howtoBtn = button("게임 방법", onHowto);
   titleButtons.append(startBtn, howtoBtn);
+  const rankingBtn = button("랭킹", () => onRanking());
+  rankingBtn.hidden = !rankingOn;
+  titleButtons.append(rankingBtn);
   const bestLine = el("p", "best");
   title.append(
     el("h1", "", "산타의 야근"),
@@ -122,14 +159,39 @@ export function createOverlay(root, handlers) {
     button("공유 문구 복사", onCopy),
     button("다시 출근하기", onRetry, "primary"),
   );
+  // ranking entry: nickname + 랭킹 등록, and the outcome under it
+  const entry = el("div", "rank-entry");
+  const nickInput = el("input", "nick-input");
+  Object.assign(nickInput, { type: "text", maxLength: 10, placeholder: "닉네임", autocomplete: "off", spellcheck: false });
+  nickInput.setAttribute("aria-label", "닉네임");
+  const submitBtn = button("랭킹 등록", () => onSubmitRanking(nickInput.value));
+  // Enter in the field registers (the window's retry-on-Enter ignores text fields); not mid-IME-composition
+  nickInput.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing || e.repeat) return;
+    e.preventDefault();
+    if (!submitBtn.disabled) onSubmitRanking(nickInput.value);
+  });
+  entry.append(nickInput, submitBtn);
+  const entryStatus = el("p", "rank-status");
+  entry.hidden = entryStatus.hidden = !rankingOn;
   result.append(
     heading,
     stats,
     resultBest,
     rank,
     newBest,
+    entry,
+    entryStatus,
     buttons,
   );
+
+  // ranking board (TOP 20), opened from the title or after registering
+  const board = el("section", "screen panel ranking");
+  const boardMsg = el("p", "board-msg");
+  const boardList = el("ol", "board");
+  const boardMine = el("p", "board-mine");
+  const boardClose = button("닫기", () => onRankingClose(), "primary");
+  board.append(el("h2", "", "랭킹"), boardMsg, boardList, boardMine, boardClose);
 
   // Space is the game's drop key; it must never activate a focused overlay button
   // (the click would fire alongside the recorded drop). Enter and mouse still work.
@@ -142,7 +204,7 @@ export function createOverlay(root, handlers) {
   // the speaker in the bottom-right corner, over the ground and clear of the HUD; it stays on every screen
   const mute = button("", onMute, "mute");
 
-  const screens = [title, howto, banner, pause, result];
+  const screens = [title, howto, banner, pause, result, board];
   for (const s of screens) s.hidden = true;
   root.append(...screens, mute);
 
@@ -185,8 +247,12 @@ export function createOverlay(root, handlers) {
       mute.setAttribute("aria-label", muted ? "소리 켜기" : "음소거");
       mute.setAttribute("aria-pressed", String(muted));
     },
-    showResult(summary) {
+    /** `nickname` prefills the ranking entry, which starts fresh for every run. */
+    showResult(summary, nickname = "") {
       hideAll();
+      nickInput.value = nickname;
+      entryStatus.textContent = "";
+      submitBtn.disabled = false;
       heading.textContent = summary.cleared ? "오늘 밤 배송 완료!" : "과로로 조기 퇴근...";
       stats.textContent = `배송 ${summary.delivered}개 · 최고 콤보 x${summary.maxStreak} · ${summary.score}점`;
       resultBest.hidden = !(summary.best > 0);
@@ -194,6 +260,48 @@ export function createOverlay(root, handlers) {
       rank.textContent = summary.rank;
       newBest.hidden = !summary.isNewBest;
       result.hidden = false;
+    },
+    /** Back on the result screen as it was left (nickname, status line). */
+    backToResult() {
+      hideAll();
+      result.hidden = false;
+    },
+    /** The status line for a submit state; `locked` disables 랭킹 등록 (in flight, or this run is in). */
+    setRankEntry(state, locked) {
+      entryStatus.textContent = rankStatusText(state);
+      submitBtn.disabled = locked;
+    },
+    focusRankingButton() {
+      rankingBtn.focus();
+    },
+    showRanking() {
+      hideAll();
+      boardMsg.textContent = "불러오는 중...";
+      boardMsg.hidden = false;
+      boardList.replaceChildren();
+      boardList.hidden = boardMine.hidden = true;
+      board.hidden = false;
+      boardClose.focus();
+    },
+    /** `top` is the api's top() answer; `nickname` marks my row; `mine` is my last submit ({ rank, best }). */
+    setBoard(top, nickname, mine) {
+      if (top.status !== "ok" || top.rows.length === 0) {
+        boardMsg.textContent = top.status === "ok" ? "아직 기록이 없어요" : "랭킹을 불러올 수 없어요";
+        return;
+      }
+      boardMsg.hidden = true;
+      // nicknames are player text: textContent only
+      boardList.replaceChildren(
+        ...boardRows(top.rows, nickname).map((r) => {
+          const li = el("li", r.me ? "me" : "");
+          li.append(el("span", "no", String(r.no)), el("span", "nick", r.nickname), el("span", "tier", r.title), el("span", "pts", String(r.score)));
+          return li;
+        }),
+      );
+      boardList.hidden = false;
+      const line = myRankText(mine);
+      boardMine.textContent = line ?? "";
+      boardMine.hidden = line === null;
     },
   };
 }

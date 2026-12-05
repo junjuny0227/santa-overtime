@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createInput, keyToAction } from "../src/input.js";
+import { createInput, keyToAction, isTextEntry } from "../src/input.js";
 
 const key = (type, code, repeat = false) =>
   Object.assign(new Event(type), { code, repeat, preventDefault() {} });
@@ -81,3 +81,28 @@ test("keys pressed with ctrl or meta are ignored and not prevented", () => {
   assert.equal(input.consumePressed("pause"), false);
   assert.equal(prevented, 0);
 });
+
+test("keys typed into a text field (the nickname input) are not game actions and type normally", () => {
+  const t = new EventTarget();
+  const input = createInput(t);
+  const field = { closest: (sel) => (sel.includes("input") ? field : null) };
+  let prevented = 0;
+  for (const code of ["Space", "KeyM", "KeyP", "Escape", "KeyW", "KeyS", "ArrowUp"]) {
+    const e = Object.assign(new Event("keydown"), { code, repeat: false, preventDefault() { prevented++; } });
+    Object.defineProperty(e, "target", { value: field });
+    t.dispatchEvent(e);
+  }
+  assert.equal(prevented, 0);
+  for (const a of ["drop", "mute", "pause", "up", "down"]) assert.equal(input.consumePressed(a), false, a);
+  assert.equal(input.isDown("up"), false);
+});
+
+test("isTextEntry spots inputs and textareas only", () => {
+  const at = (match) => ({ closest: (sel) => (sel.split(",").map((s) => s.trim()).includes(match) ? {} : null) });
+  assert.equal(isTextEntry(at("input")), true);
+  assert.equal(isTextEntry(at("textarea")), true);
+  assert.equal(isTextEntry(at("button")), false);
+  assert.equal(isTextEntry(null), false);
+  assert.equal(isTextEntry(window_), false);
+});
+const window_ = {}; // a window or document target has no closest()
