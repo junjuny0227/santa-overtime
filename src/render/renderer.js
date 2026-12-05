@@ -161,7 +161,7 @@ function drawSmoke(p, x, top, t, seed, strength) {
 const WIND = { hi: hex("#f4fdff"), mid: hex("#9fe2ff"), dim: hex("#5a92c4"), edge: hex("#141c3c") };
 const HUD_BOTTOM = 22;
 // streams travel x0 -> x0 - run, ending just ahead of the deer; each one's head flicks hook px the push way
-const WARN = { lines: 8, x0: 326, run: 220, curl: 10, hook: 6, hookLen: 12 };
+const WARN = { lines: 9, base: 5, x0: 326, run: 220, curl: 10, hook: 6, hookLen: 12 };
 const GUST = { streaks: 15, flecks: 18, slope: 0.2, band: 30 };
 // two fat chevrons pointing up (flipY for down), 9 x 12
 const CHEVRON = [
@@ -201,7 +201,7 @@ function windColor(j, len, hot) {
 
 function drawGustWarn(p, gw, t, cy) {
   const k = Math.min(1, Math.max(0, 1 - (gw.at - t) / GUST_WARN)); // 0 at warning start, 1 as the gust hits
-  const n = 3 + Math.round(k * (WARN.lines - 3)), len = 30 + k * 34, hot = k > 0.5;
+  const n = WARN.base + Math.round(k * (WARN.lines - WARN.base)), len = 38 + k * 28, hot = k > 0.4;
   for (let pass = 0; pass < 2; pass++)
     for (let i = 0; i < n; i++) {
       const life = 0.55 + rand(i, 71) * 0.2, a = frac(t / life + rand(i, 72));
@@ -217,13 +217,22 @@ function drawGustWarn(p, gw, t, cy) {
     }
 }
 
-function drawChevron(p, gw, t, cy) {
-  const ph = frac(t * 4);
+// in the sleigh's own column: above it for an upward push, below it for a downward one, out of the
+// incoming lane; dimmed where it would sit over a house or chimney
+function drawChevron(p, w, t) {
+  const gw = w.gustWarn, ph = frac(t * 4);
   if (ph > 0.65) return; // blink 4 times a second
-  const y = Math.max(HUD_BOTTOM, Math.round(cy - 6 + (ph > 0.3 ? 2 * gw.dir : 0))); // and nudge the push way
-  const x = SLEIGH.x + 35;
-  p.glow(x + 4, y + 6, 10, WIND.mid, 0.3);
-  p.sprite(CHEVRON, CHEVRON_PAL, x, y, { flipY: gw.dir > 0 });
+  const top = Math.round(w.sleigh.y) + SLEIGH_OFFSET[1], H = CHEVRON.length;
+  const at = gw.dir < 0 ? top - H - 2 : top + SLEIGH_FRAMES[0].length + 1;
+  const y = Math.min(GROUND_Y - H - 2, Math.max(HUD_BOTTOM, at + (ph > 0.3 ? 2 * gw.dir : 0))); // nudge the push way
+  const x = SLEIGH.x + 8;
+  let a = 1;
+  for (const house of w.course.houses) {
+    const sx = screenX(w, house.x), kind = HOUSE_KINDS[house.kind];
+    if (x + 9 > sx && x < sx + kind.w && y + H > GROUND_Y - kind.h - HOUSE_CHIMNEY_H) a = 0.45;
+  }
+  p.glow(x + 4, y + 6, 10, WIND.mid, 0.3 * a);
+  p.sprite(CHEVRON, CHEVRON_PAL, x, y, { flipY: gw.dir > 0, a });
 }
 
 function drawGust(p, g, t, cy) {
@@ -289,6 +298,8 @@ export function drawScene(frame, game, fxm, state) {
         p.glow(sx + kind.w / 2, GROUND_Y + 3, 22, WARM, 0.16);
       }
     }
+    // after the houses, under the gifts and hazards so nothing the player must see is hidden
+    if (windy && w.gustWarn) drawChevron(p, w, v.t);
     for (const g of w.gifts) {
       let i = state.giftColor.get(g);
       if (i === undefined) state.giftColor.set(g, (i = state.nextGift++ % GIFTS.length));
@@ -305,7 +316,6 @@ export function drawScene(frame, game, fxm, state) {
   }
 
   if (v.sleighY !== null) drawSleigh(p, v, state);
-  if (windy && w.gustWarn) drawChevron(p, w.gustWarn, v.t, w.sleigh.y + 7);
   fxm.draw(frame, "front");
 
   frame.ox = frame.oy = 0;
