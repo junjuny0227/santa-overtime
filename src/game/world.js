@@ -9,6 +9,8 @@ export const GIFT_G = 220;
 export const GUST_PUSH = 45;
 export const GUST_WARN = 1.0;
 export const CROW_WARN = 1.0;
+// the warning stays this long after a flock enters, so the lead bird is seen flying in under it
+const CROW_HANDOFF = 0.25;
 export const INVULN = 1.5;
 // A crow is placed by its center. It flies left at the scroll plus `speed`, bobbing at `wave` rad/s.
 // Its center stays in top..bottom: there its box always meets a reachable sleigh box, and the sprite clears the HUD.
@@ -34,7 +36,7 @@ export function createWorld(stage, course, score) {
     invuln: 0,
     cooldown: 0,
     done: false,
-    next: { crow: 0, crowWarn: 0, gust: 0, cocoa: 0 },
+    next: { crow: 0, crowWarn: 0, crowWarnEnd: 0, gust: 0, cocoa: 0 },
   };
 }
 
@@ -92,7 +94,8 @@ export function stepWorld(w, dt, actions) {
     const f = course.crows[w.next.crow++];
     for (const b of f.birds) w.crows.push({ x: VIEW_W + CROW.w / 2 + b.dx, y: f.y + b.dy, lane: f.y + b.dy, amp: f.wave, ph: b.ph });
   }
-  w.crowWarn = course.crows.slice(w.next.crow, w.next.crowWarn).map((f) => ({ y: f.y, at: f.t }));
+  while (w.next.crowWarnEnd < w.next.crowWarn && w.t >= course.crows[w.next.crowWarnEnd].t + CROW_HANDOFF) w.next.crowWarnEnd++;
+  w.crowWarn = course.crows.slice(w.next.crowWarnEnd, w.next.crowWarn).map((f) => ({ y: f.y, at: f.t }));
   while (w.next.cocoa < course.cocoas.length && w.t >= course.cocoas[w.next.cocoa].t) {
     w.cocoas.push({ x: COCOA_SPAWN_X, y: course.cocoas[w.next.cocoa++].y });
   }

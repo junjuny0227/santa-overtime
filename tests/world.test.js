@@ -110,7 +110,7 @@ test("a crow in the sleigh's lane costs a heart, bursts, and the next one passes
   assert.equal(w.crows.length, 0);
 });
 
-test("a crow is warned CROW_WARN seconds before it enters, then the warning gives way to the crow", () => {
+test("a crow is warned CROW_WARN seconds before it enters, and the warning hands off to the bird", () => {
   assert.equal(CROW_WARN, 1.0);
   const { w } = make({ ...emptyCourse(), crows: [single(3, 90)] }, { ...STAGE, duration: 99 });
   const before = run(w, 1.9);
@@ -119,9 +119,12 @@ test("a crow is warned CROW_WARN seconds before it enters, then the warning give
   const warned = run(w, 0.2);
   assert.deepEqual(w.crowWarn, [{ y: 90, at: 3 }]);
   assert.deepEqual(warned.filter((e) => e.type === "crow-warn"), [{ type: "crow-warn", y: 90 }]);
-  const after = run(w, 1.0);
-  assert.deepEqual(w.crowWarn, []);
+  // it stays up while the bird flies in under it, then goes
+  run(w, 0.95);
   assert.equal(w.crows.length, 1);
+  assert.deepEqual(w.crowWarn, [{ y: 90, at: 3 }]);
+  const after = run(w, 0.3);
+  assert.deepEqual(w.crowWarn, []);
   assert.equal(after.filter((e) => e.type === "crow-warn").length, 0);
 });
 
