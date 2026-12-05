@@ -40,7 +40,8 @@ export function aimFlock(f, stage, sleighY, prev) {
   const b = f.birds.reduce((n, b) => (Math.abs(lane + b.dy - c) < Math.abs(lane + n.dy - c) ? b : n));
   const meets = f.t + (VIEW_W + CROW.w / 2 + b.dx - (SLEIGH.x + SLEIGH.hit.dx + SLEIGH.hit.w / 2)) / (stage.scroll + CROW.speed);
   const s = Math.min(1, Math.max(-1, (c - lane - b.dy) / f.wave));
-  return { lane, shift: Math.asin(s) - CROW.wave * meets - b.ph };
+  const shift = Math.asin(s) - CROW.wave * meets - b.ph, turn = 2 * Math.PI;
+  return { lane, shift: ((shift % turn) + turn) % turn }; // a phase in [0, 2pi): the renderer times wing flaps by it too
 }
 
 const GIFT_SIZE = 6;

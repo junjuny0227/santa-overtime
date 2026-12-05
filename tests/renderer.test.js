@@ -5,7 +5,8 @@ import { createFxManager } from "../src/render/fx.js";
 import { createGame } from "../src/game/state.js";
 import { STAGES } from "../src/game/stages.js";
 import { newScore } from "../src/game/score.js";
-import { createWorld } from "../src/game/world.js";
+import { createWorld, stepWorld } from "../src/game/world.js";
+import { buildCourse } from "../src/game/spawn.js";
 import { VIEW_W, VIEW_H } from "../src/config.js";
 
 // The crow "!" for a low flock, drawn at the right edge, with or without a house right under it.
@@ -30,4 +31,19 @@ test("the crow warning is drawn at full strength over a house at the right edge"
       const i = (y * VIEW_W + x) * 4;
       assert.deepEqual([...housed.slice(i, i + 3)], [...open.slice(i, i + 3)], `pixel ${x},${y}`);
     }
+});
+
+test("crows aimed at the sleigh draw at any time in every stage", () => {
+  for (const [i, stage] of STAGES.entries()) {
+    const game = createGame(1225);
+    game.world = createWorld(stage, { ...buildCourse(stage, 1225), houses: [] }, newScore());
+    game.mode = "play";
+    game.stageIndex = i;
+    const view = createView(), fx = createFxManager(), out = new Uint8ClampedArray(VIEW_W * VIEW_H * 4);
+    for (let n = 0; n < stage.duration * 20; n++) {
+      game.world.invuln = Infinity;
+      stepWorld(game.world, 1 / 20, {});
+      if (game.world.crows.length) assert.doesNotThrow(() => view.render(game, fx, game.world.t, out), `stage ${stage.id} at ${game.world.t.toFixed(2)} s`);
+    }
+  }
 });
