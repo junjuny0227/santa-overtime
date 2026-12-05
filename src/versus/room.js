@@ -12,6 +12,8 @@ export const JOIN_WAIT = 3; // no welcome this long after joining: the room is n
 export const HB_EVERY = 2; // heartbeat in the lobby and the result; states stand in for it during the race
 export const SILENCE = 5; // nothing heard this long: the peer is lost
 export const STATE_EVERY = 1 / 8; // 8 Hz race state
+// the session's 125 ms timer fires a few ms early or late; a tick that comes early must not skip a whole state
+const STATE_SLACK = 0.03;
 
 export function makeCode(getRandomValues) {
   const bytes = getRandomValues(new Uint8Array(CODE_LEN));
@@ -144,7 +146,7 @@ export function reduce(room, action) {
       return;
     }
     if (r.peer && !r.lost && now - r.at.heard >= SILENCE) peerQuit(false);
-    if (r.phase === "play" && mine && now - r.at.state >= STATE_EVERY - 1e-9) sendState(mine);
+    if (r.phase === "play" && mine && now - r.at.state >= STATE_EVERY - STATE_SLACK) sendState(mine);
     if ((r.phase === "lobby" || r.phase === "result") && r.peer && now - r.at.hb >= HB_EVERY - 1e-9) {
       r.at.hb = now;
       out("hb");

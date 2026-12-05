@@ -137,10 +137,14 @@ test("only the host starts, and only with a guest; a start reaches the guest at 
 
 test("in play my state goes out at 8 Hz, and the peer's states are kept and passed on", () => {
   const { host } = playing();
+  // the session ticks at 8 Hz, and browser timers jitter by a few ms either way: every tick still sends
   const ticks = [];
-  for (let i = 0; i < 80; i++) ticks.push({ type: "tick", now: 2 + i / 80, mine: sample({ t: i / 80 }) });
+  for (let i = 0; i < 8; i++) ticks.push({ type: "tick", now: 2 + i / 8 + (i % 2 ? -0.004 : 0.004), mine: sample({ t: i / 80 }) });
   const r = run(host, ...ticks);
   assert.equal(r.sent.length, 8, "8 states in one second, no extra hb");
+  const fast = [];
+  for (let i = 0; i < 80; i++) fast.push({ type: "tick", now: 2 + i / 80, mine: sample() });
+  assert.ok(run(host, ...fast).sent.length <= 11, "faster ticks do not raise the rate much past 8 Hz");
   assert.ok(r.sent.every((m) => m.event === "state" && m.payload.from === "h1"));
   assert.deepEqual(r.sent[0].payload, { from: "h1", ...sample({ t: 0 }) });
 
