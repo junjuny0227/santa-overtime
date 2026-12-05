@@ -1,4 +1,4 @@
-import { MAX_HEARTS, BASE_POINTS, LIT_BONUS, MAX_MULT, COMBO_STEP } from "../game/score.js";
+import { MAX_HEARTS, BASE_POINTS, LIT_BONUS, MAX_MULT, COMBO_STEP, HEIGHT_BONUS } from "../game/score.js";
 import { RANKS } from "../game/rank.js";
 import { STAGES, FINALE_DURATION } from "../game/stages.js";
 
@@ -54,6 +54,7 @@ export function howtoSections() {
         `선물 1개 ${BASE_POINTS}점`,
         `연속 배송 ${COMBO_STEP}개마다 콤보 배수 +1 (최대 x${MAX_MULT})`,
         `불 켜진 집은 x${LIT_BONUS} 보너스`,
+        `높은 곳에서 던질수록 보너스 (↑x${HEIGHT_BONUS[1]}, 최대 ↑x${HEIGHT_BONUS[2]})`,
         "놓치거나 맞으면 콤보 초기화",
       ],
     },

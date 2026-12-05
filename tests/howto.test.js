@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHowtoSeen, howtoSections, STAGE_TRAITS } from "../src/ui/howto.js";
 import { howtoKey, opensHowto, startsRun } from "../src/ui/overlay.js";
-import { BASE_POINTS, LIT_BONUS, MAX_MULT, MAX_HEARTS, COMBO_STEP, multiplier } from "../src/game/score.js";
+import { BASE_POINTS, LIT_BONUS, MAX_MULT, MAX_HEARTS, COMBO_STEP, HEIGHT_BONUS, multiplier } from "../src/game/score.js";
 import { RANKS } from "../src/game/rank.js";
 import { STAGES } from "../src/game/stages.js";
 
@@ -51,6 +51,12 @@ test("how-to text is built from the real constants", () => {
   for (const r of RANKS) assert.match(t, new RegExp(`${r.title}.*${r.min}점 이상`));
   for (const st of STAGES) assert.match(t, new RegExp(`${st.name}`));
   assert.match(t, new RegExp(`${STAGES.length}개 스테이지`));
+});
+
+test("the score section has one line on the height bonus, with its multipliers from the constants", () => {
+  const score = howtoSections().find((s) => s.id === "score").items;
+  const lines = score.filter((l) => l.includes("높은 곳"));
+  assert.deepEqual(lines, [`높은 곳에서 던질수록 보너스 (↑x${HEIGHT_BONUS[1]}, 최대 ↑x${HEIGHT_BONUS[2]})`]);
 });
 
 test("every stage has a trait", () => {
