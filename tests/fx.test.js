@@ -188,3 +188,9 @@ test("the height label adds nothing in the HUD band", () => {
     assert.deepEqual(drawn(high).color.subarray(0, 22 * 320), drawn(plain).color.subarray(0, 22 * 320), `frame ${i}`);
   }
 });
+
+test("a gift into an already delivered chimney starts no effect", () => {
+  const fxm = createFxManager();
+  fxm.handle([{ type: "deliver-dup", x: 100, y: 100 }]);
+  assert.equal(fxm.count(), 0);
+});

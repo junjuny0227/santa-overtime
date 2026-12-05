@@ -58,6 +58,7 @@ export function createWorld(stage, course, score) {
     gifts: [],
     crows: [],
     cocoas: [],
+    delivered: new Set(), // houses that took a gift: only a house's first gift scores
     gust: null,
     gustWarn: null,
     crowWarn: [],
@@ -145,6 +146,12 @@ export function stepWorld(w, dt, actions) {
       const sx = screenX(w, house.x);
       const chimney = chimneyRect(house, sx);
       if (overlaps(rect, chimney)) {
+        // a later gift into a delivered chimney scores nothing and is no miss, so the combo stands
+        if (w.delivered.has(house)) {
+          events.push({ type: "deliver-dup", ...center(chimney) });
+          return false;
+        }
+        w.delivered.add(house);
         const mult = multiplier(score.streak);
         // the fall: from the gift's bottom where it was dropped to the chimney opening it entered
         const height = heightTier(chimney.y - (g.y0 + GIFT_SIZE));

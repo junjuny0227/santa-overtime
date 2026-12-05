@@ -38,6 +38,10 @@ test("a high drop adds a small sparkle of its own; a mid one does not", () => {
   assert.deepEqual(sfx(cuesFor(ev(true, 2), inPlay, play)), ["deliver", "sparkle", "highSparkle"]);
 });
 
+test("a gift into an already delivered chimney makes no sound", () => {
+  assert.deepEqual(cuesFor([{ type: "deliver-dup", x: 70, y: 110 }], inPlay, play), []);
+});
+
 test("a lit house adds a sparkle over the chime", () => {
   assert.deepEqual(sfx(cuesFor([{ type: "deliver", lit: true, mult: 1, points: 150 }], inPlay, play)), ["deliver", "sparkle"]);
 });

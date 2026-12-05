@@ -144,6 +144,43 @@ test("the gift keeps the height it was dropped from while the sleigh moves on", 
   assert.equal(d.height, 2);
 });
 
+// Two real drops into one lone kind-0 house: from the top, then 22 steps (past the cooldown) later from sleigh y 64,
+// timed so the second gift reaches the opening about 0.05 s after the first, while the chimney is still over the column.
+function doubleTap({ lit = false, streak = 0 } = {}) {
+  const { w, score } = make(emptyCourse(), HUGE);
+  score.streak = streak;
+  const T = Math.sqrt((2 * (116 - (SLEIGH.minY + 18))) / 220);
+  const house = { x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 4 - HOUSE_KINDS[0].cx, kind: 0, lit };
+  w.course.houses.push(house);
+  w.sleigh.y = SLEIGH.minY;
+  const events = stepWorld(w, DT, { ...NONE, drop: true });
+  events.push(...run(w, 22 * DT));
+  w.sleigh.y = 64;
+  events.push(...stepWorld(w, DT, { ...NONE, drop: true }), ...run(w, 2));
+  return { w, score, house, of: (type) => events.filter((e) => e.type === type) };
+}
+
+test("a double tap scores once: the second gift into a delivered chimney is worth nothing and is no miss", () => {
+  const { w, score, house, of } = doubleTap();
+  assert.equal(of("drop").length, 2, "both gifts were really dropped");
+  assert.equal(of("deliver").length, 1);
+  assert.equal(of("deliver-dup").length, 1, "the second gift entered the same chimney");
+  assert.equal(of("miss").length, 0);
+  assert.equal(score.score, 150);
+  assert.deepEqual([score.delivered, score.streak, score.maxStreak], [1, 1, 1]);
+  assert.ok(w.delivered.has(house));
+  assert.equal(w.gifts.length, 0);
+});
+
+test("a duplicate leaves a running combo as it is, and the first gift keeps its lit and height bonuses", () => {
+  const run5 = doubleTap({ streak: 5 });
+  assert.deepEqual([run5.score.streak, run5.score.maxStreak, run5.score.delivered], [6, 6, 1]);
+  assert.equal(run5.score.score, 300); // x2 combo x high 1.5, once
+  const lit = doubleTap({ lit: true });
+  assert.deepEqual(lit.of("deliver").map((e) => [e.points, e.height, e.lit]), [[225, 2, true]]);
+  assert.equal(lit.score.score, 225);
+});
+
 test("a drop over empty ground misses and resets the streak", () => {
   const { w, score } = make();
   score.streak = 4;
