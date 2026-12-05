@@ -260,33 +260,62 @@ function drawGust(p, g, t, cy) {
   }
 }
 
-// ---- crows: a blinking red badge with a white "!" at the right edge on the incoming flock's lane. Lit from the top
-// left, with a dark edge so it reads on every sky; the "!" is a straight stem, a gap and a dot.
+// ---- crows: a blinking red "!" in a red ring at the right edge on the incoming flock's lane. The "!" keeps its
+// outlined shape (a straight stem, a gap, a dot); the ring has a dark outer edge so it reads on every sky, and the sky
+// shows between the ring and the "!".
 const BANG = [
-  "....ooooo....",
-  "..oohhhhhoo..",
-  ".ohhhwwwhrro.",
-  ".ohrrwwwrrso.",
-  "ohrrrwwwrrrso",
-  "ohrrrwwwrrrso",
-  "ohrrrwwwrrrso",
-  "ohrrrwwwrrrso",
-  "orrrrrrrrrrso",
-  ".orrrwwwrrso.",
-  ".orrrwwwrsso.",
-  "..oosssssoo..",
-  "....ooooo....",
+  ".ooooo.",
+  ".owwwo.",
+  ".owwwo.",
+  ".owwwo.",
+  ".owwwo.",
+  ".owwwo.",
+  ".owwwo.",
+  ".ooooo.",
+  ".......",
+  ".ooooo.",
+  ".owwwo.",
+  ".owwwo.",
+  ".ooooo.",
 ];
-const BANG_PAL = { o: RED[0], s: RED[2], r: RED[3], h: RED[4], w: SNOW[5] };
-const BANG_X = VIEW_W - 16;
+// a 23x23 ring, 2 px of red inside a 1 px dark edge, symmetric in all eight octants
+const RING = [
+  "........ooooooo........",
+  "......oorrrrrrroo......",
+  ".....orrrrrrrrrrro.....",
+  "...oorrr.......rrroo...",
+  "...orr...........rro...",
+  "..orr.............rro..",
+  ".orr...............rro.",
+  ".orr...............rro.",
+  "orr.................rro",
+  "orr.................rro",
+  "orr.................rro",
+  "orr.................rro",
+  "orr.................rro",
+  "orr.................rro",
+  "orr.................rro",
+  ".orr...............rro.",
+  ".orr...............rro.",
+  "..orr.............rro..",
+  "...orr...........rro...",
+  "...oorrr.......rrroo...",
+  ".....orrrrrrrrrrro.....",
+  "......oorrrrrrroo......",
+  "........ooooooo........",
+];
+const BANG_PAL = { o: RED[0], w: RED[4] };
+const RING_PAL = { o: RED[0], r: RED[3] };
+const RING_X = VIEW_W - RING.length - 2;
 const FLAP = [0, 1, 2, 1];
 
 // always at full strength, even over a house or chimney: it is the only warning of a real hazard
 function drawCrowWarn(p, cw, t) {
   if (frac(t * 4) > 0.65) return; // blink 4 times a second, like the gust chevron
-  const H = BANG.length, y = Math.min(GROUND_Y - H - 2, Math.max(HUD_BOTTOM, Math.round(cw.y - H / 2)));
-  p.glow(BANG_X + 6, y + 6, 13, RED[3], 0.3);
-  p.sprite(BANG, BANG_PAL, BANG_X, y);
+  const D = RING.length, y = Math.min(GROUND_Y - D - 2, Math.max(HUD_BOTTOM, Math.round(cw.y) - (D >> 1)));
+  p.glow(RING_X + (D >> 1), y + (D >> 1), 14, RED[3], 0.18);
+  p.sprite(RING, RING_PAL, RING_X, y);
+  p.sprite(BANG, BANG_PAL, RING_X + ((D - BANG[0].length) >> 1), y + ((D - BANG.length) >> 1));
 }
 
 function drawCrow(p, c, t) {

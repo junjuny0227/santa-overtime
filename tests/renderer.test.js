@@ -23,36 +23,49 @@ function drawWarning(houses, y = 105) {
   return out;
 }
 
-// The marker for a flock on lane 105: a 13x13 badge at (VIEW_W - 16, 99), its "!" stem in columns 5-7, rows 2-7, its dot
-// in rows 9-10.
-const BX = VIEW_W - 16, BY = 99;
+// The marker for a flock on lane 105: a 23x23 ring at (VIEW_W - 25, 94), and inside it the 7x13 "!" at (+8, +5): its
+// fill in columns 2-4, rows 1-6 (stem) and 10-11 (dot).
+const RX = VIEW_W - 25, RY = 94, BX = RX + 8, BY = RY + 5;
 const rgb = (out, x, y) => [...out.slice((y * VIEW_W + x) * 4, (y * VIEW_W + x) * 4 + 3)];
-const white = ([r, g, b]) => Math.min(r, g, b) >= 240;
-const red = ([r, g, b]) => r >= 200 && g < 100 && b < 100;
+const red = ([r, g, b]) => r >= 180 && g < 110 && b < 110;
 const darkRed = ([r, g, b]) => Math.max(r, g, b) < 100 && r > 2 * g && r > 2 * b;
+const sky = (c) => !red(c) && !darkRed(c);
 
-test("the crow warning is a white ! in a red disc with a dark edge", () => {
+test("the crow warning is a red ! inside a red ring with a dark edge, the sky showing between them", () => {
   const out = drawWarning([]), at = (x, y) => rgb(out, x, y);
-  for (let y = BY + 2; y <= BY + 7; y++) for (let x = BX + 5; x <= BX + 7; x++) assert.ok(white(at(x, y)), `stem ${x},${y}: ${at(x, y)}`);
-  for (let y = BY + 9; y <= BY + 10; y++) for (let x = BX + 5; x <= BX + 7; x++) assert.ok(white(at(x, y)), `dot ${x},${y}: ${at(x, y)}`);
-  for (const [x, y] of [[BX + 6, BY + 8], [BX + 3, BY + 5], [BX + 9, BY + 5], [BX + 2, BY + 9]]) assert.ok(red(at(x, y)), `fill ${x},${y}: ${at(x, y)}`);
-  for (const [x, y] of [[BX, BY + 6], [BX + 12, BY + 6], [BX + 6, BY], [BX + 6, BY + 12]]) assert.ok(darkRed(at(x, y)), `edge ${x},${y}: ${at(x, y)}`);
+  for (const [from, to] of [[1, 6], [10, 11]])
+    for (let y = BY + from; y <= BY + to; y++) for (let x = BX + 2; x <= BX + 4; x++) assert.ok(red(at(x, y)), `! fill ${x},${y}: ${at(x, y)}`);
+  for (const [x, y] of [[BX + 1, BY + 3], [BX + 5, BY + 3], [BX + 3, BY], [BX + 3, BY + 7], [BX + 3, BY + 9]]) assert.ok(darkRed(at(x, y)), `! outline ${x},${y}: ${at(x, y)}`);
+  assert.ok(sky(at(BX + 3, BY + 8)), "a gap between stem and dot");
+  // the ring at its four sides: the dark edge outside, red inside it, then sky
+  for (const [ex, ey, rx, ry, gx, gy] of [
+    [RX, RY + 11, RX + 1, RY + 11, RX + 4, RY + 11],
+    [RX + 22, RY + 11, RX + 21, RY + 11, RX + 18, RY + 11],
+    [RX + 11, RY, RX + 11, RY + 1, RX + 11, RY + 3],
+    [RX + 11, RY + 22, RX + 11, RY + 21, RX + 11, RY + 19],
+  ]) {
+    assert.ok(darkRed(at(ex, ey)), `ring edge ${ex},${ey}: ${at(ex, ey)}`);
+    assert.ok(red(at(rx, ry)), `ring ${rx},${ry}: ${at(rx, ry)}`);
+    assert.ok(sky(at(gx, gy)), `sky inside the ring ${gx},${gy}: ${at(gx, gy)}`);
+  }
 });
 
 test("a crow warning for a high lane stays below the HUD band", () => {
   const out = drawWarning([], 10), at = (x, y) => rgb(out, x, y);
-  assert.ok(darkRed(at(BX + 6, 22)), `top edge on row 22: ${at(BX + 6, 22)}`);
-  for (let y = 24; y <= 29; y++) assert.ok(white(at(BX + 6, y)), `stem ${y}`);
+  assert.ok(darkRed(at(RX + 11, 22)), `ring top edge on row 22: ${at(RX + 11, 22)}`);
+  for (let y = 28; y <= 33; y++) assert.ok(red(at(BX + 3, y)), `stem ${y}: ${at(BX + 3, y)}`);
 });
 
 test("the crow warning is drawn at full strength over a house at the right edge", () => {
   const open = drawWarning([]), housed = drawWarning([{ x: 290, kind: 2, lit: false }]);
-  // the badge's solid middle: its "!" and the red around it
-  for (let y = BY + 2; y <= BY + 10; y++)
-    for (let x = BX + 2; x <= BX + 10; x++) {
-      const i = (y * VIEW_W + x) * 4;
-      assert.deepEqual([...housed.slice(i, i + 3)], [...open.slice(i, i + 3)], `pixel ${x},${y}`);
-    }
+  // the "!" and the ring's left and right sides
+  const marker = [];
+  for (let y = BY; y < BY + 13; y++) for (let x = BX + 1; x <= BX + 5; x++) marker.push([x, y]);
+  for (let y = RY + 8; y <= RY + 14; y++) marker.push([RX, y], [RX + 1, y], [RX + 2, y], [RX + 20, y], [RX + 21, y], [RX + 22, y]);
+  for (const [x, y] of marker) {
+    const i = (y * VIEW_W + x) * 4;
+    assert.deepEqual([...housed.slice(i, i + 3)], [...open.slice(i, i + 3)], `pixel ${x},${y}`);
+  }
 });
 
 test("crows aimed at the sleigh draw at any time in every stage", () => {
