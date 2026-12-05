@@ -6,14 +6,13 @@ import * as blizzard from "../vendor/pixelfx/fx/weather/blizzard.js";
 import * as aurora from "../vendor/pixelfx/fx/weather/aurora.js";
 import * as shootingStars from "../vendor/pixelfx/fx/weather/shooting-stars.js";
 import * as collectBurst from "../vendor/pixelfx/fx/pickups/collect-burst.js";
-import * as snowflakeBurst from "../vendor/pixelfx/fx/ice/snowflake-burst.js";
 import * as starIris from "../vendor/pixelfx/fx/transitions/star-iris.js";
 import * as countdown from "../vendor/pixelfx/fx/ui/countdown.js";
 import * as confetti from "../vendor/pixelfx/fx/ui/confetti.js";
 import * as fireworkBurst from "../vendor/pixelfx/fx/explosions/firework-burst.js";
 import * as fireworkRocket from "../vendor/pixelfx/fx/explosions/firework-rocket.js";
 
-const effects = { snow, blizzard, aurora, shootingStars, collectBurst, snowflakeBurst, starIris, countdown, confetti, fireworkBurst, fireworkRocket };
+const effects = { snow, blizzard, aurora, shootingStars, collectBurst, starIris, countdown, confetti, fireworkBurst, fireworkRocket };
 
 const lit = (a) => a.some((v) => v !== 0);
 
