@@ -279,17 +279,12 @@ const BANG = [
 const BANG_X = VIEW_W - 11;
 const FLAP = [0, 1, 2, 1];
 
-// dimmed where it would sit over a house or chimney at the right edge
-function drawCrowWarn(p, w, cw, t) {
+// always at full strength, even over a house or chimney: it is the only warning of a real hazard
+function drawCrowWarn(p, cw, t) {
   if (frac(t * 4) > 0.65) return; // blink 4 times a second, like the gust chevron
   const H = BANG.length, y = Math.min(GROUND_Y - H - 2, Math.max(HUD_BOTTOM, Math.round(cw.y - H / 2)));
-  let a = 1;
-  for (const house of w.course.houses) {
-    const sx = screenX(w, house.x), kind = HOUSE_KINDS[house.kind];
-    if (BANG_X + 7 > sx && BANG_X < sx + kind.w && y + H > GROUND_Y - kind.h - HOUSE_CHIMNEY_H) a = 0.45;
-  }
-  p.glow(BANG_X + 3, y + 6, 12, WIND.mid, 0.35 * a);
-  p.sprite(BANG, CHEVRON_PAL, BANG_X, y, { a });
+  p.glow(BANG_X + 3, y + 6, 12, WIND.mid, 0.35);
+  p.sprite(BANG, CHEVRON_PAL, BANG_X, y);
 }
 
 function drawCrow(p, c, t) {
@@ -349,7 +344,7 @@ export function drawScene(frame, game, fxm, state) {
     }
     for (const c of w.crows) drawCrow(p, c, v.t);
     // over the crows, so the lead bird slides out from behind it
-    if (windy) for (const cw of w.crowWarn) drawCrowWarn(p, w, cw, v.t);
+    if (windy) for (const cw of w.crowWarn) drawCrowWarn(p, cw, v.t);
   }
 
   if (v.sleighY !== null) drawSleigh(p, v, state);
