@@ -1,4 +1,9 @@
-const BANNER_MS = 1500;
+const BANNER_SECONDS = 1.5;
+
+/** The stage banner shows during the first part of the countdown, never while paused. */
+export function bannerVisible(g) {
+  return g.mode === "countdown" && g.timer < BANNER_SECONDS && !g.paused;
+}
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -23,7 +28,6 @@ function button(label, onClick, className = "") {
  */
 export function createOverlay(root, handlers) {
   const { onStart, onRetry, onSaveCard, onCopy } = handlers;
-  let bannerTimer = 0;
 
   // title
   const title = el("section", "screen panel title");
@@ -65,12 +69,19 @@ export function createOverlay(root, handlers) {
     el("p", "keys", "링크드인에는 저장한 카드를 글에 직접 첨부해 주세요."),
   );
 
+  // Space is the game's drop key; it must never activate a focused overlay button
+  // (the click would fire alongside the recorded drop). Enter and mouse still work.
+  const blockSpace = (e) => {
+    if (e.code === "Space" && e.target.closest?.("button")) e.preventDefault();
+  };
+  root.addEventListener("keydown", blockSpace);
+  root.addEventListener("keyup", blockSpace);
+
   const screens = [title, banner, pause, result];
   for (const s of screens) s.hidden = true;
   root.append(...screens);
 
   function hideAll() {
-    clearTimeout(bannerTimer);
     for (const s of screens) s.hidden = true;
     if (root.contains(document.activeElement)) document.activeElement.blur();
   }
@@ -84,10 +95,11 @@ export function createOverlay(root, handlers) {
       title.hidden = false;
     },
     showStageBanner(stage) {
-      clearTimeout(bannerTimer);
       banner.textContent = `STAGE ${stage.id} · ${stage.name}`;
       banner.hidden = false;
-      bannerTimer = setTimeout(() => (banner.hidden = true), BANNER_MS);
+    },
+    hideStageBanner() {
+      banner.hidden = true;
     },
     showPause(on) {
       pause.hidden = !on;

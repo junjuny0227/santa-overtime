@@ -5,7 +5,7 @@ import { createInput } from "./input.js";
 import { createGame, startGame, setPaused, stepGame } from "./game/state.js";
 import { createFxManager } from "./render/fx.js";
 import { createRenderer, viewOf } from "./render/renderer.js";
-import { createOverlay } from "./ui/overlay.js";
+import { createOverlay, bannerVisible } from "./ui/overlay.js";
 import { STAGES } from "./game/stages.js";
 import { rankFor } from "./game/rank.js";
 
@@ -52,11 +52,29 @@ function onEvents(events) {
     if (e.type !== "mode") continue;
     if (e.mode === "countdown") {
       ui.hideAll();
-      ui.showStageBanner(STAGES[e.stageIndex]);
+      bannerShown = pauseShown = false; // hideAll cleared them
     } else if (e.mode === "result") {
+      bannerShown = pauseShown = false;
       const { score, delivered, maxStreak } = game.score;
       ui.showResult({ cleared: game.cleared, score, delivered, maxStreak, rank: rankFor(score), best: 0, isNewBest: false });
     }
+  }
+}
+
+// the banner and pause panel follow game state; touch the DOM only on change
+let bannerShown = false;
+let pauseShown = false;
+function syncOverlay() {
+  const banner = bannerVisible(game);
+  if (banner !== bannerShown) {
+    bannerShown = banner;
+    if (banner) ui.showStageBanner(STAGES[game.stageIndex]);
+    else ui.hideStageBanner();
+  }
+  const pause = game.paused && game.mode !== "title" && game.mode !== "result";
+  if (pause !== pauseShown) {
+    pauseShown = pause;
+    ui.showPause(pause);
   }
 }
 
@@ -71,7 +89,7 @@ function step(dt) {
 const loop = createLoop({
   step,
   render() {
-    ui.showPause(game.paused && game.mode !== "title" && game.mode !== "result");
+    syncOverlay();
     fxm.setBackground(viewOf(game).stage.bg);
     renderer.draw(game, fxm);
   },
