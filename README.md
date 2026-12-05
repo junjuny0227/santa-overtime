@@ -1,0 +1,31 @@
+# 산타의 야근
+
+크리스마스 이브, 산타를 도와 굴뚝에 선물을 배송하고 내 산타 등급을 확인하는 PC용 브라우저 게임이에요.
+
+## 플레이 방법
+
+- 이동: `↑` `↓` 또는 `W` `S`
+- 선물 투하: `Space`
+- 일시정지: `P`
+- 시작: `Space` 또는 `Enter` (또는 "출근하기" 버튼)
+
+PC 키보드 전용이에요. 모바일에서는 안내 화면이 나와요.
+
+## 로컬 실행
+
+```
+npm run serve
+```
+
+http://localhost:8080 을 열어주세요.
+
+## 테스트
+
+```
+npm test
+```
+
+## 크레딧 / 라이선스
+
+- [pixelfx](https://github.com/patch-gg/pixelfx) (MIT): 이펙트 라이브러리를 `vendor/pixelfx`에 포함했어요. 자세한 출처는 `vendor/pixelfx/NOTICE.md`에 있고, Hugo Duprez / Sprite Fusion의 작업물이 쓰였어요.
+- [Galmuri](https://github.com/quiple/galmuri) (SIL OFL 1.1): 게임 폰트 Galmuri11.

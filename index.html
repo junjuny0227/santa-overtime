@@ -4,6 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>산타의 야근</title>
+  <meta name="description" content="크리스마스 이브, 산타의 야근을 도와주세요. 굴뚝에 선물을 배송하고 내 산타 등급을 확인하세요!">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="산타의 야근">
+  <meta property="og:description" content="크리스마스 이브, 산타의 야근을 도와주세요. 굴뚝에 선물을 배송하고 내 산타 등급을 확인하세요!">
+  <meta property="og:image" content="https://junjuny0227.github.io/santa-overtime/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:url" content="https://junjuny0227.github.io/santa-overtime/">
+  <meta property="og:locale" content="ko_KR">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -11,7 +22,13 @@
     <canvas id="game" width="320" height="180"></canvas>
     <div id="overlay" aria-live="polite"></div>
   </div>
-  <div id="mobile-notice" hidden></div>
+  <div id="mobile-notice" hidden>
+    <div class="panel">
+      <p class="lead">산타의 야근은 PC 키보드로 플레이하는 게임이에요.</p>
+      <p class="sub">PC에서 열어주세요!</p>
+      <button type="button" class="btn" id="copy-link">링크 복사</button>
+    </div>
+  </div>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

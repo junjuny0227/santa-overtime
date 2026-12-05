@@ -1,4 +1,4 @@
-import { TITLE, VIEW_W, VIEW_H, COURSE_SEED } from "./config.js";
+import { TITLE, GAME_URL, VIEW_W, VIEW_H, COURSE_SEED } from "./config.js";
 import { fitScale } from "./scale.js";
 import { createLoop } from "./loop.js";
 import { createInput } from "./input.js";
@@ -11,145 +11,169 @@ import { rankFor } from "./game/rank.js";
 import { loadBest, saveBest } from "./game/best.js";
 import { renderCard, downloadCard, copyText, shareText } from "./ui/card.js";
 
+import { isPhone } from "./ui/mobile.js";
+
 document.title = TITLE;
 
-const canvas = document.getElementById("game");
-const overlay = document.getElementById("overlay");
+const phone = isPhone({
+  coarse: matchMedia("(pointer: coarse)").matches,
+  fine: matchMedia("(pointer: fine)").matches,
+  width: window.innerWidth,
+});
 
-function resize() {
-  const k = fitScale(window.innerWidth, window.innerHeight);
-  const w = VIEW_W * k, h = VIEW_H * k;
-  canvas.style.width = `${w}px`;
-  canvas.style.height = `${h}px`;
-  overlay.style.width = `${w}px`;
-  overlay.style.height = `${h}px`;
-  overlay.style.setProperty("--s", String(k));
+if (phone) showMobileNotice();
+else startGameApp();
+
+function showMobileNotice() {
+  document.getElementById("stage").hidden = true;
+  const notice = document.getElementById("mobile-notice");
+  notice.hidden = false;
+  const btn = document.getElementById("copy-link");
+  btn.addEventListener("click", async () => {
+    btn.textContent = (await copyText(GAME_URL)) ? "복사 완료!" : "복사 실패";
+    setTimeout(() => (btn.textContent = "링크 복사"), 1500);
+  });
 }
-window.addEventListener("resize", resize);
-resize();
 
-const game = createGame(COURSE_SEED);
-const input = createInput(window);
-const fxm = createFxManager();
-const renderer = createRenderer(canvas);
+function startGameApp() {
+  const canvas = document.getElementById("game");
+  const overlay = document.getElementById("overlay");
 
-// storage can throw (blocked cookies, private mode); best.js copes
-const storage = (() => {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
+  function resize() {
+    const k = fitScale(window.innerWidth, window.innerHeight);
+    const w = VIEW_W * k, h = VIEW_H * k;
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
+    overlay.style.width = `${w}px`;
+    overlay.style.height = `${h}px`;
+    overlay.style.setProperty("--s", String(k));
   }
-})();
-let best = loadBest(storage);
-let lastSummary = null;
+  window.addEventListener("resize", resize);
+  resize();
 
-const ui = createOverlay(overlay, {
-  onStart: begin,
-  onRetry: begin,
-  async onSaveCard(btn) {
-    if (!lastSummary) return;
+  const game = createGame(COURSE_SEED);
+  const input = createInput(window);
+  const fxm = createFxManager();
+  const renderer = createRenderer(canvas);
+
+  // storage can throw (blocked cookies, private mode); best.js copes
+  const storage = (() => {
     try {
-      downloadCard(await renderCard(lastSummary), "santa-overtime.png");
+      return window.localStorage;
     } catch {
+      return null;
+    }
+  })();
+  let best = loadBest(storage);
+  let lastSummary = null;
+
+  const ui = createOverlay(overlay, {
+    onStart: begin,
+    onRetry: begin,
+    async onSaveCard(btn) {
+      if (!lastSummary) return;
+      try {
+        downloadCard(await renderCard(lastSummary), "santa-overtime.png");
+      } catch {
+        const label = (btn.dataset.label ??= btn.textContent);
+        btn.textContent = "저장 실패";
+        setTimeout(() => (btn.textContent = label), 1500);
+      }
+    },
+    async onCopy(btn) {
+      if (!lastSummary) return;
       const label = (btn.dataset.label ??= btn.textContent);
-      btn.textContent = "저장 실패";
+      btn.textContent = (await copyText(shareText(lastSummary))) ? "복사 완료!" : "복사 실패";
       setTimeout(() => (btn.textContent = label), 1500);
-    }
-  },
-  async onCopy(btn) {
-    if (!lastSummary) return;
-    const label = (btn.dataset.label ??= btn.textContent);
-    btn.textContent = (await copyText(shareText(lastSummary))) ? "복사 완료!" : "복사 실패";
-    setTimeout(() => (btn.textContent = label), 1500);
-  },
-});
-ui.showTitle(best);
+    },
+  });
+  ui.showTitle(best);
 
-function begin() {
-  if (game.mode !== "title" && game.mode !== "result") return;
-  onEvents(startGame(game));
-}
+  function begin() {
+    if (game.mode !== "title" && game.mode !== "result") return;
+    onEvents(startGame(game));
+  }
 
-function onEvents(events) {
-  const shake = fxm.handle(events, game);
-  if (shake) renderer.shake(shake);
-  for (const e of events) {
-    if (e.type !== "mode") continue;
-    if (e.mode === "countdown") {
-      ui.hideAll();
-      bannerShown = pauseShown = false; // hideAll cleared them
-    } else if (e.mode === "result") {
-      bannerShown = pauseShown = false;
-      const { score, delivered, maxStreak } = game.score;
-      const saved = saveBest(storage, score);
-      best = saved.best;
-      lastSummary = { cleared: game.cleared, score, delivered, maxStreak, rank: rankFor(score), ...saved };
-      ui.showResult(lastSummary);
+  function onEvents(events) {
+    const shake = fxm.handle(events, game);
+    if (shake) renderer.shake(shake);
+    for (const e of events) {
+      if (e.type !== "mode") continue;
+      if (e.mode === "countdown") {
+        ui.hideAll();
+        bannerShown = pauseShown = false; // hideAll cleared them
+      } else if (e.mode === "result") {
+        bannerShown = pauseShown = false;
+        const { score, delivered, maxStreak } = game.score;
+        const saved = saveBest(storage, score);
+        best = saved.best;
+        lastSummary = { cleared: game.cleared, score, delivered, maxStreak, rank: rankFor(score), ...saved };
+        ui.showResult(lastSummary);
+      }
     }
   }
-}
 
-// the banner and pause panel follow game state; touch the DOM only on change
-let bannerShown = false;
-let pauseShown = false;
-function syncOverlay() {
-  const banner = bannerVisible(game);
-  if (banner !== bannerShown) {
-    bannerShown = banner;
-    if (banner) ui.showStageBanner(STAGES[game.stageIndex]);
-    else ui.hideStageBanner();
+  // the banner and pause panel follow game state; touch the DOM only on change
+  let bannerShown = false;
+  let pauseShown = false;
+  function syncOverlay() {
+    const banner = bannerVisible(game);
+    if (banner !== bannerShown) {
+      bannerShown = banner;
+      if (banner) ui.showStageBanner(STAGES[game.stageIndex]);
+      else ui.hideStageBanner();
+    }
+    const pause = game.paused && game.mode !== "title" && game.mode !== "result";
+    if (pause !== pauseShown) {
+      pauseShown = pause;
+      ui.showPause(pause);
+    }
   }
-  const pause = game.paused && game.mode !== "title" && game.mode !== "result";
-  if (pause !== pauseShown) {
-    pauseShown = pause;
-    ui.showPause(pause);
+
+  function step(dt) {
+    if (input.consumePressed("pause") && game.mode !== "title" && game.mode !== "result") setPaused(game, !game.paused);
+    const actions = { up: input.isDown("up"), down: input.isDown("down"), drop: input.consumePressed("drop") };
+    if (game.paused) return;
+    onEvents(stepGame(game, dt, actions));
+    fxm.update(dt);
   }
-}
 
-function step(dt) {
-  if (input.consumePressed("pause") && game.mode !== "title" && game.mode !== "result") setPaused(game, !game.paused);
-  const actions = { up: input.isDown("up"), down: input.isDown("down"), drop: input.consumePressed("drop") };
-  if (game.paused) return;
-  onEvents(stepGame(game, dt, actions));
-  fxm.update(dt);
-}
+  const loop = createLoop({
+    step,
+    render() {
+      syncOverlay();
+      fxm.setBackground(viewOf(game).stage.bg);
+      renderer.draw(game, fxm);
+    },
+  });
 
-const loop = createLoop({
-  step,
-  render() {
-    syncOverlay();
-    fxm.setBackground(viewOf(game).stage.bg);
-    renderer.draw(game, fxm);
-  },
-});
+  // a hidden tab or a lost focus pauses a run
+  function autoPause() {
+    if (game.mode !== "title" && game.mode !== "result") setPaused(game, true);
+    input.reset();
+  }
+  window.addEventListener("blur", autoPause);
+  document.addEventListener("visibilitychange", () => document.hidden && autoPause());
 
-// a hidden tab or a lost focus pauses a run
-function autoPause() {
-  if (game.mode !== "title" && game.mode !== "result") setPaused(game, true);
-  input.reset();
-}
-window.addEventListener("blur", autoPause);
-document.addEventListener("visibilitychange", () => document.hidden && autoPause());
+  // Space or Enter starts a run from the title screen
+  window.addEventListener("keydown", (e) => {
+    if ((e.code !== "Space" && e.code !== "Enter") || e.repeat || e.ctrlKey || e.metaKey || game.mode !== "title") return;
+    e.preventDefault();
+    begin();
+  });
 
-// Space or Enter starts a run from the title screen
-window.addEventListener("keydown", (e) => {
-  if ((e.code !== "Space" && e.code !== "Enter") || e.repeat || e.ctrlKey || e.metaKey || game.mode !== "title") return;
-  e.preventDefault();
-  begin();
-});
+  if (new URLSearchParams(location.search).has("debug")) {
+    window.__game = game;
+    window.__fxm = fxm;
+    /** Fast-forward the game by `seconds` of simulated time (no input). */
+    window.__skip = (seconds) => {
+      for (let t = 0; t < seconds; t += 1 / 120) step(1 / 120);
+    };
+  }
 
-if (new URLSearchParams(location.search).has("debug")) {
-  window.__game = game;
-  window.__fxm = fxm;
-  /** Fast-forward the game by `seconds` of simulated time (no input). */
-  window.__skip = (seconds) => {
-    for (let t = 0; t < seconds; t += 1 / 120) step(1 / 120);
-  };
-}
-
-function frame(now) {
-  loop.tick(now / 1000);
+  function frame(now) {
+    loop.tick(now / 1000);
+    requestAnimationFrame(frame);
+  }
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);

@@ -73,7 +73,10 @@ export async function renderCard(summary) {
     text(ctx, summary.rank, W / 2, py + 150, 96, "#ffd85a", "#6a3e0c", 7);
     text(ctx, `배송 ${summary.delivered}개 · 최고 콤보 x${summary.maxStreak} · ${summary.score}점`, W / 2, py + 232, 36, "#fff3b8");
   } else {
-    text(ctx, summary.rank, W / 2, py + 190, 112, "#ffd85a", "#6a3e0c", 8);
+    // a long title line (the link-preview image) shrinks to fit inside the panel
+    ctx.font = `112px ${FONT}, sans-serif`;
+    const size = Math.min(112, Math.floor((112 * (pw - 60)) / ctx.measureText(summary.rank).width));
+    text(ctx, summary.rank, W / 2, py + 125 + size / 2, size, "#ffd85a", "#6a3e0c", Math.max(2, Math.round(size / 14)));
   }
   text(ctx, GAME_URL, W / 2, H - 22, 22, "#fff3b8");
   return canvas;
