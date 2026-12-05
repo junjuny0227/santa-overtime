@@ -1,0 +1,225 @@
+// The 2-player room as a pure reducer with explicit time (seconds). No sockets, no DOM: the session feeds it
+// actions and sends what it returns. Every message carries `from` (the sender's random id); anything not from
+// the peer is ignored, except a hello (host) and a welcome or full addressed `to` me (guest).
+
+/** Room code letters: no 0/O, 1/I/L. */
+export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const CODE_LEN = 4;
+const CODE_RE = new RegExp(`^[${CODE_ALPHABET}]{${CODE_LEN}}$`);
+
+export const HELLO_EVERY = 1; // a guest repeats its hello until welcomed
+export const JOIN_WAIT = 3; // no welcome this long after joining: the room is not there
+export const HB_EVERY = 2; // heartbeat in the lobby and the result; states stand in for it during the race
+export const SILENCE = 5; // nothing heard this long: the peer is lost
+export const STATE_EVERY = 1 / 8; // 8 Hz race state
+
+export function makeCode(getRandomValues) {
+  const bytes = getRandomValues(new Uint8Array(CODE_LEN));
+  return [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+}
+
+export function cleanCode(raw) {
+  return String(raw ?? "").trim().toUpperCase();
+}
+
+export function codeOk(code) {
+  return CODE_RE.test(code);
+}
+
+/**
+ * phase: connecting -> waiting (host) / joining (guest) -> lobby -> play -> result -> lobby ...; or error / left.
+ * error: "unreachable" | "notfound" | "full" | "lost". `lost`: the peer went quiet (or left: `gone`) mid-race.
+ */
+export function createRoom({ role, code, me }) {
+  return {
+    role,
+    code,
+    me,
+    peer: null,
+    phase: "connecting",
+    error: null,
+    lost: false,
+    gone: false,
+    peerRun: null, // the peer's last state { t, y, score, hearts, stage, state }
+    mine: null, // my last sent state
+    rematch: { me: false, peer: false },
+    at: { joined: 0, hello: -Infinity, heard: 0, hb: -Infinity, state: -Infinity },
+  };
+}
+
+const fresh = (r) => ({ ...r, lost: false, gone: false, peerRun: null, mine: null, rematch: { me: false, peer: false } });
+
+/** One action -> { room, send: [{ event, payload }], events: [{ type, ... }] }. The input room is not changed. */
+export function reduce(room, action) {
+  const now = action.now;
+  let r = { ...room, at: { ...room.at } };
+  const send = [];
+  const events = [];
+  const out = (event, payload = {}) => send.push({ event, payload: { from: r.me.id, ...payload } });
+  const fail = (error) => {
+    r.phase = "error";
+    r.error = error;
+    events.push({ type: "error", error });
+  };
+  const racing = () => r.phase === "play" || r.phase === "result";
+
+  switch (action.type) {
+    case "joined":
+      r.at.joined = now;
+      if (r.role === "host") r.phase = "waiting";
+      else {
+        r.phase = "joining";
+        r.at.hello = now;
+        out("hello", { nick: r.me.nick });
+      }
+      break;
+
+    case "fail":
+      if (racing()) r.lost = true;
+      else if (r.phase !== "left" && r.phase !== "error") fail("unreachable");
+      break;
+
+    case "recv":
+      receive(action.event, action.payload ?? {});
+      break;
+
+    case "start":
+      if (r.role === "host" && r.phase === "lobby" && r.peer) {
+        out("start");
+        r = { ...fresh(r), phase: "play" };
+        events.push({ type: "start" });
+      }
+      break;
+
+    case "tick":
+      tick(action.mine);
+      break;
+
+    case "state":
+      if (r.phase === "play" && action.mine) sendState(action.mine);
+      break;
+
+    case "finish":
+      if (r.phase === "play") {
+        sendState(action.mine);
+        r.phase = "result";
+        r.at.hb = now;
+      }
+      break;
+
+    case "rematch":
+      if (r.phase === "result" && !r.gone && !r.rematch.me) {
+        r.rematch = { ...r.rematch, me: true };
+        out("rematch");
+        if (r.rematch.peer) toLobby();
+      }
+      break;
+
+    case "leave":
+      if (r.phase !== "connecting" && r.phase !== "error" && r.phase !== "left") out("bye");
+      r.phase = "left";
+      break;
+  }
+  return { room: r, send, events };
+
+  function sendState(mine) {
+    r.mine = mine;
+    r.at.state = now;
+    out("state", mine);
+  }
+
+  function toLobby() {
+    r = { ...fresh(r), phase: "lobby" };
+    r.at.hb = now;
+    events.push({ type: "lobby" });
+  }
+
+  function tick(mine) {
+    if (r.phase === "joining") {
+      if (now - r.at.joined >= JOIN_WAIT) return fail("notfound");
+      if (now - r.at.hello >= HELLO_EVERY) {
+        r.at.hello = now;
+        out("hello", { nick: r.me.nick });
+      }
+      return;
+    }
+    if (r.peer && !r.lost && now - r.at.heard >= SILENCE) peerQuit(false);
+    if (r.phase === "play" && mine && now - r.at.state >= STATE_EVERY - 1e-9) sendState(mine);
+    if ((r.phase === "lobby" || r.phase === "result") && r.peer && now - r.at.hb >= HB_EVERY - 1e-9) {
+      r.at.hb = now;
+      out("hb");
+    }
+  }
+
+  // the peer went quiet (`left`: said bye). In the lobby the host waits for someone new and a guest is done;
+  // mid-race their last state stands, marked lost.
+  function peerQuit(left) {
+    if (r.phase === "lobby" || r.phase === "waiting") {
+      if (r.role === "host") {
+        r.peer = null;
+        r.phase = "waiting";
+        events.push({ type: "lobby" });
+      } else fail("lost");
+      return;
+    }
+    r.lost = true;
+    r.gone = r.gone || left;
+    events.push({ type: "lost" });
+  }
+
+  function receive(event, p) {
+    const sender = p.from;
+    if (event === "hello" && r.role === "host") {
+      if (r.phase !== "waiting" && r.phase !== "lobby" && r.phase !== "play" && r.phase !== "result") return;
+      if (r.peer && r.peer.id !== sender) return out("full", { to: sender });
+      if (r.peer && r.gone) return;
+      const first = !r.peer;
+      r.peer = { id: sender, nick: String(p.nick ?? "") };
+      r.at.heard = now;
+      r.lost = false;
+      out("welcome", { nick: r.me.nick, to: sender });
+      if (first) {
+        r.phase = "lobby";
+        r.at.hb = now;
+        events.push({ type: "peer" });
+      }
+      return;
+    }
+    if (r.role === "guest" && r.phase === "joining") {
+      if (p.to !== r.me.id) return;
+      if (event === "welcome") {
+        r.peer = { id: sender, nick: String(p.nick ?? "") };
+        r.phase = "lobby";
+        r.at.heard = r.at.hb = now;
+        events.push({ type: "peer" });
+      } else if (event === "full") fail("full");
+      return;
+    }
+    if (!r.peer || sender !== r.peer.id || r.gone) return;
+    r.at.heard = now;
+    r.lost = false;
+    switch (event) {
+      case "start":
+        if (r.role === "guest" && r.phase === "lobby") {
+          r = { ...fresh(r), phase: "play" };
+          events.push({ type: "start" });
+        }
+        break;
+      case "state": {
+        const s = { t: p.t, y: p.y, score: p.score, hearts: p.hearts, stage: p.stage, state: p.state };
+        if (!racing()) break;
+        r.peerRun = s;
+        events.push({ type: "peerState", s });
+        break;
+      }
+      case "rematch":
+        if (!racing()) break;
+        r.rematch = { ...r.rematch, peer: true };
+        if (r.phase === "result" && r.rematch.me) toLobby();
+        break;
+      case "bye":
+        peerQuit(true);
+        break;
+    }
+  }
+}
