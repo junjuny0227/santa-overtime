@@ -304,8 +304,8 @@ const RING = [
   "......oorrrrrrroo......",
   "........ooooooo........",
 ];
-const BANG_PAL = { o: RED[0], w: RED[4] };
-const RING_PAL = { o: RED[0], r: RED[3] };
+const BANG_PAL = { o: RED[0], w: RED[5] };
+const RING_PAL = { o: RED[0], r: RED[4] };
 const RING_X = VIEW_W - RING.length - 2;
 const FLAP = [0, 1, 2, 1];
 
@@ -313,7 +313,7 @@ const FLAP = [0, 1, 2, 1];
 function drawCrowWarn(p, cw, t) {
   if (frac(t * 4) > 0.65) return; // blink 4 times a second, like the gust chevron
   const D = RING.length, y = Math.min(GROUND_Y - D - 2, Math.max(HUD_BOTTOM, Math.round(cw.y) - (D >> 1)));
-  p.glow(RING_X + (D >> 1), y + (D >> 1), 14, RED[3], 0.18);
+  p.glow(RING_X + (D >> 1), y + (D >> 1), 13, RED[4], 0.35);
   p.sprite(RING, RING_PAL, RING_X, y);
   p.sprite(BANG, BANG_PAL, RING_X + ((D - BANG[0].length) >> 1), y + ((D - BANG.length) >> 1));
 }

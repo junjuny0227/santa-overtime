@@ -27,14 +27,16 @@ function drawWarning(houses, y = 105) {
 // fill in columns 2-4, rows 1-6 (stem) and 10-11 (dot).
 const RX = VIEW_W - 25, RY = 94, BX = RX + 8, BY = RY + 5;
 const rgb = (out, x, y) => [...out.slice((y * VIEW_W + x) * 4, (y * VIEW_W + x) * 4 + 3)];
-const red = ([r, g, b]) => r >= 180 && g < 110 && b < 110;
-const darkRed = ([r, g, b]) => Math.max(r, g, b) < 100 && r > 2 * g && r > 2 * b;
-const sky = (c) => !red(c) && !darkRed(c);
+// the "!" is the palest, hottest red (RED[5]), the ring a bright coral (RED[4]), the edges dark red (RED[0])
+const pale = ([r, g, b]) => r >= 240 && g >= 130 && g <= 210 && b < g && r - g >= 40;
+const coral = ([r, g, b]) => r >= 220 && g >= 60 && g < 130 && b < 120;
+const darkRed = ([r, g, b]) => Math.max(r, g, b) < 130 && r > 2 * g && r > 2 * b; // RED[0] lifted by the glow
+const sky = (c) => !pale(c) && !coral(c) && !darkRed(c);
 
-test("the crow warning is a red ! inside a red ring with a dark edge, the sky showing between them", () => {
+test("the crow warning is a pale hot-red ! inside a coral ring with dark edges, the sky showing between them", () => {
   const out = drawWarning([]), at = (x, y) => rgb(out, x, y);
   for (const [from, to] of [[1, 6], [10, 11]])
-    for (let y = BY + from; y <= BY + to; y++) for (let x = BX + 2; x <= BX + 4; x++) assert.ok(red(at(x, y)), `! fill ${x},${y}: ${at(x, y)}`);
+    for (let y = BY + from; y <= BY + to; y++) for (let x = BX + 2; x <= BX + 4; x++) assert.ok(pale(at(x, y)), `! fill ${x},${y}: ${at(x, y)}`);
   for (const [x, y] of [[BX + 1, BY + 3], [BX + 5, BY + 3], [BX + 3, BY], [BX + 3, BY + 7], [BX + 3, BY + 9]]) assert.ok(darkRed(at(x, y)), `! outline ${x},${y}: ${at(x, y)}`);
   assert.ok(sky(at(BX + 3, BY + 8)), "a gap between stem and dot");
   // the ring at its four sides: the dark edge outside, red inside it, then sky
@@ -45,7 +47,7 @@ test("the crow warning is a red ! inside a red ring with a dark edge, the sky sh
     [RX + 11, RY + 22, RX + 11, RY + 21, RX + 11, RY + 19],
   ]) {
     assert.ok(darkRed(at(ex, ey)), `ring edge ${ex},${ey}: ${at(ex, ey)}`);
-    assert.ok(red(at(rx, ry)), `ring ${rx},${ry}: ${at(rx, ry)}`);
+    assert.ok(coral(at(rx, ry)), `ring ${rx},${ry}: ${at(rx, ry)}`);
     assert.ok(sky(at(gx, gy)), `sky inside the ring ${gx},${gy}: ${at(gx, gy)}`);
   }
 });
@@ -53,7 +55,7 @@ test("the crow warning is a red ! inside a red ring with a dark edge, the sky sh
 test("a crow warning for a high lane stays below the HUD band", () => {
   const out = drawWarning([], 10), at = (x, y) => rgb(out, x, y);
   assert.ok(darkRed(at(RX + 11, 22)), `ring top edge on row 22: ${at(RX + 11, 22)}`);
-  for (let y = 28; y <= 33; y++) assert.ok(red(at(BX + 3, y)), `stem ${y}: ${at(BX + 3, y)}`);
+  for (let y = 28; y <= 33; y++) assert.ok(pale(at(BX + 3, y)), `stem ${y}: ${at(BX + 3, y)}`);
 });
 
 test("the crow warning is drawn at full strength over a house at the right edge", () => {
