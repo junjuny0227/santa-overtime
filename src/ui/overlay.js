@@ -122,7 +122,6 @@ export function createOverlay(root, handlers) {
     rank,
     newBest,
     buttons,
-    el("p", "keys", "링크드인에는 저장한 카드를 글에 직접 첨부해 주세요."),
   );
 
   // Space is the game's drop key; it must never activate a focused overlay button
