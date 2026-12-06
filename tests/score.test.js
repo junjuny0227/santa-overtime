@@ -57,12 +57,22 @@ test("the multiplier caps at 5 at streak 12", () => {
   assert.equal(s.streak, 13);
 });
 
-test("a miss resets the streak and keeps maxStreak", () => {
+test("a miss drops the combo one step (to the start of the step below) and keeps maxStreak", () => {
   const s = newScore();
   for (let i = 0; i < 5; i++) onDeliver(s, { lit: false });
-  onMiss(s);
+  onMiss(s); // x2 -> x1
   assert.equal(s.streak, 0);
   assert.equal(s.maxStreak, 5);
+  s.streak = 14; // x5
+  onMiss(s);
+  assert.equal(s.streak, 9);
+  assert.equal(multiplier(s.streak), 4);
+  s.streak = 6; // x3, at the step's start
+  onMiss(s);
+  assert.equal(multiplier(s.streak), 2);
+  s.streak = 2; // x1 stays x1
+  onMiss(s);
+  assert.equal(s.streak, 0);
 });
 
 test("a hit from 1 heart gives 0 hearts", () => {

@@ -33,8 +33,9 @@ export function onDeliver(s, { lit, height = 0 }) {
   return points;
 }
 
+/** A missed gift costs one combo step, not the whole combo: the streak drops to the start of the step below. */
 export function onMiss(s) {
-  s.streak = 0;
+  s.streak = Math.max(0, (multiplier(s.streak) - 2) * COMBO_STEP);
 }
 
 /** Returns the hearts left after the hit. */

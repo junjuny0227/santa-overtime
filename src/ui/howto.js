@@ -56,7 +56,7 @@ export function howtoSections() {
         `불 켜진 집은 x${LIT_BONUS} 보너스`,
         `높은 곳에서 던질수록 보너스 (↑x${HEIGHT_BONUS[1]}, 최대 ↑x${HEIGHT_BONUS[2]})`,
         "한 집에는 선물 하나만 점수",
-        "놓치거나 맞으면 콤보 초기화",
+        "놓치면 콤보 배수 -1, 맞으면 콤보 초기화",
       ],
     },
     {

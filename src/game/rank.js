@@ -8,12 +8,16 @@
 // 4000). A flawless bot dropping mostly from mid height (102770) stays 팀장, one that cruises high (65% high drops,
 // 113945) makes it. Careful bots stay 정규직 루돌프 (max 37060); good bots are 팀장, and 7 of 10 good bots that hug the
 // roofs reach it too (the rest 루돌프).
+// Later (user playtest: past 20-30k felt out of reach): a missed gift now costs one combo step instead of the whole
+// combo (crow hits still reset it). Flawless runs are unchanged (102770 / 113945); careful bots rose from 15700-34600 to
+// 16950-60790. 팀장 눈사람 40000 -> 30000 (careful bots that clear stage 3 reach it, the ones that fall stay 루돌프),
+// 산타 본부장 110000 -> 80000 (a flawless combo run, or a strong one with a few misses).
 export const RANKS = [
   { min: 0, title: "인턴 요정" },
   { min: 5000, title: "신입 엘프" },
   { min: 12000, title: "정규직 루돌프" },
-  { min: 40000, title: "팀장 눈사람" },
-  { min: 110000, title: "산타 본부장" },
+  { min: 30000, title: "팀장 눈사람" },
+  { min: 80000, title: "산타 본부장" },
 ];
 
 /** Title of the highest RANKS entry whose min <= score. */
