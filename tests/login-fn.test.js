@@ -53,7 +53,7 @@ function happyRoutes(info = student) {
   };
 }
 
-test("happy path: form exchange with code_verifier and client_secret, bearer userinfo, login_player with sha256(token) and no email, raw token returned", async () => {
+test("happy path: JSON exchange with code_verifier and client_secret, bearer userinfo, login_player with sha256(token) and no email, raw token returned", async () => {
   const { fetch, calls } = fakeFetch(happyRoutes());
   const res = await login({ body, env, fetch, randomBytes, sha256Hex });
 
@@ -65,10 +65,9 @@ test("happy path: form exchange with code_verifier and client_secret, bearer use
 
   const [tokenCall, infoCall, rpcCall] = calls;
   assert.equal(tokenCall.init.method, "POST");
-  assert.equal(tokenCall.init.headers["Content-Type"], "application/x-www-form-urlencoded");
-  assert.equal(tokenCall.init.headers.Authorization, undefined, "client_secret_post only, no Basic auth");
-  const form = new URLSearchParams(tokenCall.init.body);
-  assert.deepEqual(Object.fromEntries(form), {
+  assert.equal(tokenCall.init.headers["Content-Type"], "application/json");
+  assert.equal(tokenCall.init.headers.Authorization, undefined, "secret in the body only, no Basic auth");
+  assert.deepEqual(JSON.parse(tokenCall.init.body), {
     grant_type: "authorization_code",
     code: "code-1",
     client_id: "client-1",

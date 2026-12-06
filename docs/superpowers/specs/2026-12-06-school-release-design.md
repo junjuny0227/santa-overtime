@@ -149,7 +149,7 @@
 
 ### DataGSM 요청·응답 (docs.datagsm.kr/oauth 기준)
 - **토큰 교환**: `POST https://oauth.authorization.datagsm.kr/v1/oauth/token`
-  - 형식은 `application/x-www-form-urlencoded`다.
+  - 형식은 JSON(`application/json`)이다. 문서는 form이라고 하지만 실제 서버는 form 본문을 "grant_type은 필수입니다"로 거절한다(2026-12-06 확인).
   - 본문: `grant_type=authorization_code`, `code`, `client_id`, `redirect_uri`, `code_verifier`, `client_secret`(client_secret_post 방식).
   - 응답: `access_token`, `token_type`(Bearer), `expires_in`(3600), `refresh_token`, `scope`. `id_token`은 openid 범위가 없어 null이다.
   - 오류는 `{error, error_description}`이고, `invalid_grant`면 code가 만료됐거나 이미 쓴 것이다(5분, 1회용).

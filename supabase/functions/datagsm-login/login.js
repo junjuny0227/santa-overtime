@@ -51,15 +51,16 @@ export async function login({ body, env, fetch, randomBytes, sha256Hex }) {
 
   const tokenRes = await fetch(TOKEN_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-    body: new URLSearchParams({
+    // DataGSM reads the token request as JSON: a form body is refused with "grant_type은 필수입니다" (checked live).
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
       grant_type: "authorization_code",
       code,
       client_id: env.CLIENT_ID,
       redirect_uri,
       code_verifier,
       client_secret: env.CLIENT_SECRET,
-    }).toString(),
+    }),
   });
   const tokenJson = await tokenRes.json().catch(() => null);
   const accessToken = tokenRes.ok ? tokenJson?.access_token : null;
