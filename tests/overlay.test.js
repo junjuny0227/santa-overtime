@@ -61,10 +61,10 @@ test("the ranking status line for each submit outcome", () => {
 });
 
 test("board rows: rank, nickname, title from rank.js, score, and my row marked case-insensitively", () => {
-  const rows = boardRows([{ nickname: "Santa", score: 120000 }, { nickname: "루돌프", score: 13000 }, { nickname: "x", score: 0 }], "santa");
+  const rows = boardRows([{ nickname: "Santa", score: 120000 }, { nickname: "루돌프", score: 30000 }, { nickname: "x", score: 0 }], "santa");
   assert.deepEqual(rows, [
     { no: 1, nickname: "Santa", title: "산타 본부장", score: 120000, me: true },
-    { no: 2, nickname: "루돌프", title: "정규직 루돌프", score: 13000, me: false },
+    { no: 2, nickname: "루돌프", title: "정규직 루돌프", score: 30000, me: false },
     { no: 3, nickname: "x", title: "인턴 요정", score: 0, me: false },
   ]);
   assert.equal(boardRows([{ nickname: "a", score: 1 }], "").at(0).me, false);

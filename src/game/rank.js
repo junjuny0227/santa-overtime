@@ -12,12 +12,15 @@
 // combo (crow hits still reset it). Flawless runs are unchanged (102770 / 113945); careful bots rose from 15700-34600 to
 // 16950-60790. 팀장 눈사람 40000 -> 30000 (careful bots that clear stage 3 reach it, the ones that fall stay 루돌프),
 // 산타 본부장 110000 -> 80000 (a flawless combo run, or a strong one with a few misses).
+// Then set by the user: 신입 엘프 10000, 정규직 루돌프 25000, 팀장 눈사람 40000, 산타 본부장 70000. Careful bots: the
+// two that fall in stage 3 (16950, 23360) are 신입, finishers 29460 정규직 and 40920 / 60790 팀장; 본부장 needs a run
+// with only a few misses (flawless 102770 / 113945). Random play (at most 1450) stays 인턴.
 export const RANKS = [
   { min: 0, title: "인턴 요정" },
-  { min: 5000, title: "신입 엘프" },
-  { min: 12000, title: "정규직 루돌프" },
-  { min: 30000, title: "팀장 눈사람" },
-  { min: 80000, title: "산타 본부장" },
+  { min: 10000, title: "신입 엘프" },
+  { min: 25000, title: "정규직 루돌프" },
+  { min: 40000, title: "팀장 눈사람" },
+  { min: 70000, title: "산타 본부장" },
 ];
 
 /** Title of the highest RANKS entry whose min <= score. */

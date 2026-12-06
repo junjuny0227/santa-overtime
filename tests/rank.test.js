@@ -4,14 +4,14 @@ import { RANKS, rankFor } from "../src/game/rank.js";
 
 test("rankFor maps scores to titles at the thresholds", () => {
   assert.equal(rankFor(0), "인턴 요정");
-  assert.equal(rankFor(4999), "인턴 요정");
-  assert.equal(rankFor(5000), "신입 엘프");
-  assert.equal(rankFor(11999), "신입 엘프");
-  assert.equal(rankFor(12000), "정규직 루돌프");
-  assert.equal(rankFor(29999), "정규직 루돌프");
-  assert.equal(rankFor(30000), "팀장 눈사람");
-  assert.equal(rankFor(79999), "팀장 눈사람");
-  assert.equal(rankFor(80000), "산타 본부장");
+  assert.equal(rankFor(9999), "인턴 요정");
+  assert.equal(rankFor(10000), "신입 엘프");
+  assert.equal(rankFor(24999), "신입 엘프");
+  assert.equal(rankFor(25000), "정규직 루돌프");
+  assert.equal(rankFor(39999), "정규직 루돌프");
+  assert.equal(rankFor(40000), "팀장 눈사람");
+  assert.equal(rankFor(69999), "팀장 눈사람");
+  assert.equal(rankFor(70000), "산타 본부장");
 });
 
 test("RANKS is ordered by ascending min", () => {
