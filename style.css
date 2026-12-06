@@ -269,6 +269,7 @@ body {
 }
 #overlay .vs-strip .lead, #overlay .vs-result .lead { color: #ffd85a; }
 #overlay .vs-state { color: #a8bedc; }
+#overlay .vs-hint { color: #a8bedc; }
 #overlay .vs-tag {
   position: absolute;
   transform: translate(-50%, -100%);

@@ -13,6 +13,9 @@ export function outcome(myScore, peerRun, lost) {
   return myScore > theirs ? "win" : myScore < theirs ? "lose" : "draw";
 }
 
+/** Shown on the strip while Esc can end my race (the opponent is gone). */
+export const EXIT_HINT = "Esc: 결과 보기";
+
 const STATUS = { out: "탈락", done: "완주", away: "자리 비움" };
 
 export function peerStatus(peerRun, lost) {
@@ -26,10 +29,11 @@ export function formatScore(n) {
 }
 
 /** Both sides of the race strip: the higher score leads, a tie has no leader. */
-export function scoreboard(myScore, peerRun, lost, peerNick) {
+export function scoreboard(myScore, peerRun, lost, peerNick, canExit = false) {
   const theirs = peerRun?.score ?? 0;
   return {
     me: { label: "나", score: formatScore(myScore), lead: myScore > theirs },
     peer: { label: peerNick, score: formatScore(theirs), lead: theirs > myScore, status: peerStatus(peerRun, lost) },
+    hint: canExit ? EXIT_HINT : "",
   };
 }

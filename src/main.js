@@ -2,10 +2,10 @@ import { TITLE, GAME_URL, VIEW_W, VIEW_H, COURSE_SEED } from "./config.js";
 import { fitScale } from "./scale.js";
 import { createLoop } from "./loop.js";
 import { createInput } from "./input.js";
-import { createGame, startGame, setPaused, stepGame, toTitle } from "./game/state.js";
+import { createGame, startGame, setPaused, endRun, stepGame, toTitle } from "./game/state.js";
 import { createFxManager } from "./render/fx.js";
 import { createRenderer, viewOf } from "./render/renderer.js";
-import { createOverlay, bannerVisible, startsRun, howtoKey, opensHowto, pauseAllowed, leavesVersus, nameplateVisible } from "./ui/overlay.js";
+import { createOverlay, bannerVisible, startsRun, howtoKey, opensHowto, pauseAllowed, versusExitAllowed, leavesVersus, nameplateVisible } from "./ui/overlay.js";
 import { createHowtoSeen } from "./ui/howto.js";
 import { STAGES } from "./game/stages.js";
 import { rankFor } from "./game/rank.js";
@@ -315,7 +315,8 @@ function startGameApp() {
   function syncVersus(gv) {
     const room = vs?.room;
     const racing = room && room.peer && (room.phase === "play" || room.phase === "result") && RACING.has(game.mode);
-    vsUi.setStrip(racing ? scoreboard(game.score.score, room.peerRun, room.lost, room.peer.nick) : null, racing ? colorsOf(room) : null);
+    const canExit = racing && room.phase === "play" && versusExitAllowed(game.mode, true, room.lost);
+    vsUi.setStrip(racing ? scoreboard(game.score.score, room.peerRun, room.lost, room.peer.nick, canExit) : null, racing ? colorsOf(room) : null);
     vsUi.setTag(racing && gv && nameplateVisible(game) ? { text: room.peer.nick, color: gv.color, x: SLEIGH.x + 16, y: gv.y - 7 } : null);
   }
 
@@ -436,7 +437,13 @@ function startGameApp() {
   }
 
   function step(dt) {
-    if (input.consumePressed("pause") && pauseAllowed(game.mode, Boolean(vs))) setPaused(game, !game.paused);
+    if (input.consumePressed("pause")) {
+      if (pauseAllowed(game.mode, Boolean(vs))) setPaused(game, !game.paused);
+      else if (vs?.room.phase === "play" && versusExitAllowed(game.mode, true, vs.room.lost)) {
+        onEvents(endRun(game), { mode: game.mode, timer: game.timer }); // the opponent is gone: end my race here
+        return;
+      }
+    }
     if (input.consumePressed("mute")) toggleMute();
     const actions = { up: input.isDown("up"), down: input.isDown("down"), drop: input.consumePressed("drop") };
     if (game.paused) return;

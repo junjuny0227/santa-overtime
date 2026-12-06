@@ -45,6 +45,7 @@ test("the scoreboard marks the leader, and nobody on a tie", () => {
   assert.deepEqual(scoreboard(12300, run(11800, "play"), false, "루돌프"), {
     me: { label: "나", score: "12,300", lead: true },
     peer: { label: "루돌프", score: "11,800", lead: false, status: "" },
+    hint: "",
   });
   const tie = scoreboard(500, run(500, "out"), false, "루돌프");
   assert.equal(tie.me.lead, false);
@@ -53,4 +54,9 @@ test("the scoreboard marks the leader, and nobody on a tie", () => {
   const lost = scoreboard(0, null, true, "루돌프");
   assert.equal(lost.peer.score, "0");
   assert.equal(lost.peer.status, "연결 끊김");
+});
+
+test("the strip shows the exit hint only when leaving is allowed", () => {
+  assert.equal(scoreboard(10, { score: 5 }, true, "민").hint, "");
+  assert.equal(scoreboard(10, { score: 5 }, true, "민", true).hint, "Esc: 결과 보기");
 });

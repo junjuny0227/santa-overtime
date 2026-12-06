@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { startsRun, pauseAllowed, leavesVersus, nameplateVisible } from "../src/ui/overlay.js";
+import { startsRun, pauseAllowed, versusExitAllowed, leavesVersus, nameplateVisible } from "../src/ui/overlay.js";
 
 const key = (code, extra = {}) => ({ code, repeat: false, ctrlKey: false, metaKey: false, isComposing: false, target: null, ...extra });
 const inField = { closest: (sel) => (sel.includes("input") ? {} : null) };
@@ -36,4 +36,13 @@ test("the nameplate shows through the first countdown and 2 s into the race", ()
   assert.equal(nameplateVisible({ mode: "countdown", stageIndex: 1, timer: 0 }), false);
   assert.equal(nameplateVisible({ mode: "result", stageIndex: 0, timer: 0 }), false);
   assert.equal(nameplateVisible({ mode: "title", stageIndex: 0, timer: 0 }), false);
+});
+
+test("a race can be left only while the opponent is lost", () => {
+  for (const mode of ["countdown", "play", "transition", "finale"]) {
+    assert.equal(versusExitAllowed(mode, true, true), true, mode);
+    assert.equal(versusExitAllowed(mode, true, false), false, mode);
+    assert.equal(versusExitAllowed(mode, false, true), false, mode);
+  }
+  for (const mode of ["title", "result"]) assert.equal(versusExitAllowed(mode, true, true), false, mode);
 });

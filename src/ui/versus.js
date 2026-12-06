@@ -185,6 +185,7 @@ export function createVersusUi(root, ui, handlers) {
         return row;
       };
       strip.replaceChildren(side(board.me, colors.me), side(board.peer, colors.peer));
+      if (board.hint) strip.append(el("span", "vs-hint", board.hint));
     },
     /** The opponent's name over their ghost, at game pixel (x, y) (its bottom center); null hides it. */
     setTag(at) {

@@ -43,6 +43,11 @@ export function pauseAllowed(mode, versus) {
   return !versus && mode !== "title" && mode !== "result";
 }
 
+/** A versus race can be left with Esc/P only while the opponent's connection is lost. */
+export function versusExitAllowed(mode, versus, lost) {
+  return Boolean(versus && lost) && (mode === "countdown" || mode === "play" || mode === "transition" || mode === "finale");
+}
+
 /** Esc leaves the versus panel, from its text fields too (Esc types nothing), but not while an IME is composing. */
 export function leavesVersus(e) {
   return e.code === "Escape" && !e.repeat && !e.isComposing && !e.ctrlKey && !e.metaKey;

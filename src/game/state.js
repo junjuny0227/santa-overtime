@@ -37,6 +37,14 @@ export function toTitle(g) {
   g.paused = false;
 }
 
+/** Ends a versus run on the spot (the opponent is gone): the result screen, not cleared, and no "gameover" cue. */
+export function endRun(g) {
+  if (g.mode !== "countdown" && g.mode !== "play" && g.mode !== "transition" && g.mode !== "finale") return [];
+  g.cleared = false;
+  g.paused = false;
+  return [setMode(g, "result")];
+}
+
 export function setPaused(g, on) {
   g.paused = on;
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createGame, startGame, setPaused, stepGame, toTitle, COUNTDOWN, TRANSITION } from "../src/game/state.js";
+import { createGame, startGame, setPaused, endRun, stepGame, toTitle, COUNTDOWN, TRANSITION } from "../src/game/state.js";
 import { STAGES, FINALE_DURATION } from "../src/game/stages.js";
 import { createWorld } from "../src/game/world.js";
 
@@ -127,4 +127,28 @@ test("toTitle puts a finished game back on the title (leaving a versus room)", (
   assert.equal(g.timer, 0);
   assert.equal(g.paused, false);
   assert.deepEqual(stepGame(g, DT, {}), []);
+});
+
+test("endRun ends a racing run as not cleared, with no gameover event", () => {
+  for (const mode of ["countdown", "play", "transition", "finale"]) {
+    const g = createGame(1);
+    g.mode = mode;
+    g.cleared = true;
+    g.paused = true;
+    const events = endRun(g);
+    assert.equal(g.mode, "result", mode);
+    assert.equal(g.cleared, false, mode);
+    assert.equal(g.paused, false, mode);
+    assert.deepEqual(events.map((e) => e.type), ["mode"], mode);
+    assert.equal(events[0].mode, "result");
+  }
+});
+
+test("endRun does nothing from the title or the result", () => {
+  for (const mode of ["title", "result"]) {
+    const g = createGame(1);
+    g.mode = mode;
+    assert.deepEqual(endRun(g), []);
+    assert.equal(g.mode, mode);
+  }
 });
