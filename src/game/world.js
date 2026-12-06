@@ -165,9 +165,13 @@ export function stepWorld(w, dt, actions) {
       const target = magnetTarget(w, g);
       if (target) {
         const c = chimneyRect(target, screenX(w, target.x));
-        // match the chimney's screen speed (it moves left at scroll), plus a capped pull toward it
-        const pull = MAGNET.pull * (c.x + c.w / 2 - (g.x + GIFT_SIZE / 2));
-        g.vx = -stage.scroll + Math.max(-MAGNET.maxVx, Math.min(MAGNET.maxVx, pull));
+        // intercept: aim at where the chimney will be when the gift's bottom reaches its opening, so a gift already
+        // on course gets vx ~ 0 (the house scrolls under it) and only a gift off course is steered
+        // (the per-frame integration falls G*dt*T/2 further than the continuous fall, so it is part of the solve)
+        const b = g.vy + (GIFT_G * dt) / 2;
+        const T = Math.max(dt, (-b + Math.sqrt(b * b + 2 * GIFT_G * (c.y - (g.y + GIFT_SIZE)))) / GIFT_G);
+        const predicted = c.x + c.w / 2 - stage.scroll * T;
+        g.vx = Math.max(-MAGNET.maxVx, Math.min(MAGNET.maxVx, (predicted - (g.x + GIFT_SIZE / 2)) / T));
       }
     }
     g.x = Math.max(0, Math.min(VIEW_W - GIFT_SIZE, g.x + g.vx * dt));
@@ -187,8 +191,9 @@ export function stepWorld(w, dt, actions) {
         const mult = multiplier(score.streak);
         // the fall: from the gift's bottom where it was dropped to the chimney opening it entered
         const height = heightTier(chimney.y - (g.y0 + GIFT_SIZE));
-        const points = onDeliver(score, { lit: house.lit || w.effects.nose > 0, height });
-        events.push({ type: "deliver", ...center(chimney), lit: house.lit || w.effects.nose > 0, points, mult, height });
+        const lit = house.lit || w.effects.nose > 0;
+        const points = onDeliver(score, { lit, height });
+        events.push({ type: "deliver", ...center(chimney), lit, points, mult, height });
         return false;
       }
     }
@@ -247,6 +252,9 @@ export function stepWorld(w, dt, actions) {
     return it.x >= -ITEM_SIZE;
   });
 
-  if (w.t >= stage.duration) w.done = true;
+  if (w.t >= stage.duration) {
+    w.done = true;
+    for (const kind of Object.keys(w.effects)) w.effects[kind] = 0; // effects end with the stage, silently
+  }
   return events;
 }

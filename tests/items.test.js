@@ -31,6 +31,7 @@ test("buildItems is seeded and stays in the rules", () => {
     const items = buildItems(s, 1225);
     assert.deepEqual(items, buildItems(s, 1225));
     assert.ok(items.length >= 3 && items.length <= 7, `${items.length} items`);
+    if (items.length >= 4) assert.deepEqual([...new Set(items.map((it) => it.kind))].sort(), [...ITEM_KINDS].sort(), `stage ${s.id} mix`);
     items.forEach((it, i) => {
       assert.ok(it.t >= 8 && it.t <= s.duration - 6, `t ${it.t}`);
       assert.ok(it.y >= 24 && it.y <= 100, `y ${it.y}`);
@@ -209,6 +210,31 @@ test("magnet steers a gift into a scrolling chimney at every real stage speed", 
   }
 });
 
+test("magnet leaves a gift aimed to meet a scrolling chimney alone", () => {
+  for (const { scroll } of STAGES) {
+    // the chimney drifts scroll * T left during a straight fall, so it arrives centred under the gift
+    // (counted in frames, as the game integrates the fall)
+    const top = chimneyRect({ kind: 0 }, 0).y;
+    let n = 0, y = SLEIGH.minY + 12 + 6, vy = 0;
+    while (y < top) { vy += 220 * DT; y += vy * DT; n++; }
+    const T = n * DT;
+    for (const magnet of [6, 0]) {
+      const { w } = stillWorld(0, magnet, scroll);
+      w.sleigh.y = SLEIGH.minY;
+      w.course.houses[0].x += scroll * T;
+      stepWorld(w, DT, dropOnce);
+      let maxVx = 0;
+      const ev = [];
+      for (let i = 0; i < 150; i++) {
+        ev.push(...stepWorld(w, DT, NONE));
+        for (const g of w.gifts) maxVx = Math.max(maxVx, Math.abs(g.vx));
+      }
+      assert.equal(types(ev, "deliver").length, 1, `scroll ${scroll} magnet ${magnet}`);
+      assert.ok(maxVx < 1, `vx ${maxVx} at scroll ${scroll}`);
+    }
+  }
+});
+
 test("magnet never sends a gift off screen and caps its steering speed", () => {
   const { w } = stillWorld(MAGNET.reach - 2, 6);
   w.gifts.push({ x: 0, y: 20, vy: 0, vx: 0, y0: 20 });
@@ -217,8 +243,7 @@ test("magnet never sends a gift off screen and caps its steering speed", () => {
   for (let i = 0; i < 120; i++) {
     stepWorld(w, DT, NONE);
     for (const g of w.gifts) {
-      // the pull on top of keeping pace with the scroll (here 0) is capped
-      assert.ok(Math.abs(g.vx + w.stage.scroll) <= MAGNET.maxVx + 1e-9, `vx ${g.vx}`);
+      assert.ok(Math.abs(g.vx) <= MAGNET.maxVx + 1e-9, `vx ${g.vx}`);
       assert.ok(g.x >= 0 && g.x <= VIEW_W, `x ${g.x}`);
     }
   }
@@ -236,4 +261,15 @@ test("after the magnet ends a gift keeps its sideways speed", () => {
   stepWorld(w, DT, NONE);
   assert.equal(gift.vx, vx);
   assert.ok(Math.abs(gift.x - (x + vx * DT)) < 1e-9);
+});
+
+test("effects end with the stage, silently", () => {
+  const score = newScore();
+  const w = createWorld({ ...STAGE, duration: 1 }, emptyCourse(), score);
+  w.effects.nose = 8;
+  w.effects.magnet = 8;
+  const ev = run(w, 1.2);
+  assert.equal(w.done, true);
+  assert.deepEqual(w.effects, { nose: 0, scarf: 0, magnet: 0, drink: 0 });
+  assert.equal(types(ev, "item-end").length, 0);
 });

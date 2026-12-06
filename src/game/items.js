@@ -24,15 +24,25 @@ export function magnetTarget(w, gift) {
   return best;
 }
 
-// Pickup times and heights for a stage: about one every 18 s, never twice the same kind in a row. It has its own Rng,
-// seeded off the course's (seed * 10 + stage.id) times a prime, so it never moves a house, crow, gust or cocoa.
+// Pickup times and heights for a stage: about one every 18 s. Kinds come from a shuffled cycle of all four (reshuffled
+// when it runs out, never starting with the previous kind), so a stage has an even mix and no back-to-back repeat.
+// It has its own Rng, seeded off the course's (seed * 10 + stage.id) times a prime, so it never moves a house, crow,
+// gust or cocoa.
 export function buildItems(stage, seed) {
   const rng = new Rng((seed * 10 + stage.id) * 7919 + 1);
   const items = [];
+  let bag = [];
   let prev = null;
+  const shuffle = () => {
+    const a = [...ITEM_KINDS];
+    for (let i = a.length - 1; i > 0; i--) { const j = rng.int(0, i); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  };
   for (let t = 8; t <= stage.duration - 6; t += 18 * rng.range(0.6, 1.4)) {
-    let kind;
-    do kind = rng.pick(ITEM_KINDS); while (kind === prev);
+    if (bag.length === 0) {
+      do bag = shuffle(); while (bag[0] === prev);
+    }
+    const kind = bag.shift();
     items.push({ t, y: rng.range(24, 100), kind });
     prev = kind;
   }

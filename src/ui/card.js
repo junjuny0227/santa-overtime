@@ -15,14 +15,20 @@ export function shareText({ delivered, maxStreak, score, rank }) {
 }
 
 // A frame of the real game (snow, houses, the sleigh) with no HUD, painted by the game's own renderer.
-function sceneBytes() {
-  const game = createGame(COURSE_SEED), fxm = createFxManager(), view = createView();
+export function cardGame() {
+  const game = createGame(COURSE_SEED);
   startGame(game);
   stepGame(game, COUNTDOWN + 0.01);
   for (let t = 0; t < SCENE_SECONDS; t += 1 / 60) stepGame(game, 1 / 60, {});
   game.world.sleigh.y = 52;
   game.world.invuln = 0;
+  game.world.items = []; // no pickup in the card scene
   game.mode = "result"; // the HUD is hidden in result mode
+  return game;
+}
+
+function sceneBytes() {
+  const game = cardGame(), fxm = createFxManager(), view = createView();
   fxm.setBackground(game.world.stage.bg);
   for (let t = 0; t < 4; t += 1 / 30) fxm.update(1 / 30);
   const out = new Uint8ClampedArray(VIEW_W * VIEW_H * 4);
