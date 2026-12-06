@@ -158,10 +158,19 @@ test("an active effect draws a bar under the slot, filled in proportion to the t
   const width = (left) => {
     const out = itemFrame((g) => (g.world.effects.drink = left));
     let n = 0;
-    for (let x = ITEM_SLOT.x; x < ITEM_SLOT.x + ITEM_SLOT.w; x++) if (near(rgb(out, x, barY))) n++;
+    for (let x = ITEM_SLOT.x + 4; x < ITEM_SLOT.x + ITEM_SLOT.w; x++) if (near(rgb(out, x, barY))) n++;
     return n;
   };
   assert.equal(width(0), 0);
-  assert.equal(width(ITEM_DUR.drink), ITEM_SLOT.w);
-  assert.equal(width(ITEM_DUR.drink / 2), ITEM_SLOT.w / 2);
+  assert.equal(width(ITEM_DUR.drink), ITEM_SLOT.w - 4);
+  assert.equal(width(ITEM_DUR.drink / 2), (ITEM_SLOT.w - 4) / 2);
+});
+
+test("each running effect has a mark at the left of its bar, and the rows stack downward", () => {
+  const none = itemFrame(() => {});
+  const both = itemFrame((g) => ((g.world.effects.nose = 4), (g.world.effects.magnet = 3)));
+  const top = ITEM_SLOT.y + ITEM_SLOT.h + 1;
+  assert.ok(diffs(none, both, ITEM_SLOT.x, top, ITEM_SLOT.x + 3, top + 3) >= 5, "first mark");
+  assert.ok(diffs(none, both, ITEM_SLOT.x, top + 4, ITEM_SLOT.x + 3, top + 7) >= 5, "second mark");
+  assert.equal(diffs(none, both, ITEM_SLOT.x, top + 8, ITEM_SLOT.x + ITEM_SLOT.w, top + 11), 0, "no third row");
 });

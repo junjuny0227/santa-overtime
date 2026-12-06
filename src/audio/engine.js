@@ -32,7 +32,7 @@ export function createAudio({
   let wanted = null; // the song the game asked for, kept for when the context is made
   let song = null; // { name, gain, start, cursor }
   const compiled = {};
-  const limiter = createLimiter({ maxVoices: 8, minGap: 0.04, always: ["hit"] });
+  const limiter = createLimiter({ maxVoices: 8, minGap: 0.04, always: ["hit", "scarfBlock"] });
   let delayed = []; // { gain, at }: effects scheduled for later, each behind its own gain so it can be cancelled
 
   const level = () => (muted || !active ? 0 : 1);

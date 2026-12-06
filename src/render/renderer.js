@@ -7,7 +7,7 @@ import { HOUSE_KINDS } from "../game/houses.js";
 import { multiplier, MAX_HEARTS } from "../game/score.js";
 import { TRANSITION } from "../game/state.js";
 import { XMAS, SKIES } from "./palette.js";
-import { SLEIGH_FRAMES, SLEIGH_OFFSET, HOUSES, HOUSE_CHIMNEY_H, GIFTS, PRESENT, COCOA, CROW_FRAMES, TREE, HEART, PALS, ITEM_SPRITES, ITEM_TINT } from "./sprites.js";
+import { SLEIGH_FRAMES, SLEIGH_OFFSET, HOUSES, HOUSE_CHIMNEY_H, GIFTS, PRESENT, COCOA, CROW_FRAMES, TREE, HEART, PALS, ITEM_SPRITES, ITEM_ICONS, ITEM_TINT } from "./sprites.js";
 import { ITEM_KINDS, ITEM_DUR } from "../game/items.js";
 
 const H = (list) => list.map(hex);
@@ -466,11 +466,13 @@ function drawItemSlot(p, held, effects) {
   p.rect(x, y, w, h, INK);
   p.rect(x + 1, y + 1, w - 2, h - 2, hex("#1c2440"));
   if (held) p.sprite(ITEM_SPRITES[held], PALS.items[held], x + 2, y + 2);
-  // one bar per running effect, shrinking as it runs out
+  // one row per running effect: a 3 x 3 mark and a 1 px bar beside it, shrinking as it runs out
   let row = 0;
   for (const kind of ITEM_KINDS) {
     if (!(effects[kind] > 0)) continue;
-    p.rect(x, y + h + 2 + row * 2, Math.round(w * Math.min(1, effects[kind] / ITEM_DUR[kind])), 1, hex(ITEM_TINT[kind][4]));
+    const top = y + h + 1 + row * 4;
+    p.sprite(ITEM_ICONS[kind], PALS.items[kind], x, top);
+    p.rect(x + 4, top + 1, Math.round((w - 4) * Math.min(1, effects[kind] / ITEM_DUR[kind])), 1, hex(ITEM_TINT[kind][4]));
     row++;
   }
 }

@@ -195,21 +195,26 @@ test("a gift into an already delivered chimney starts no effect", () => {
   assert.equal(fxm.count(), 0);
 });
 
-test("an item pick and a scarf block each start one effect, and the block throws no feathers", () => {
+test("an item pick and a scarf block each start one effect", () => {
   for (const e of [{ type: "item-pick", kind: "nose", x: 90, y: 50 }, { type: "scarf-block", x: 90, y: 50 }]) {
     const fxm = createFxManager();
     assert.equal(fxm.handle([e]), 0, `${e.type} asks for no shake`);
     assert.equal(fxm.count(), 1, e.type);
   }
-  const fxm = createFxManager();
-  fxm.handle([{ type: "scarf-block", x: 90, y: 24 }]);
-  fxm.update(0.25);
-  const frame = createFrame(320, 180);
-  fxm.draw(frame, "front");
-  const feathered = createFxManager();
-  feathered.handle([{ type: "crow-hit", x: 90, y: 24 }]);
-  feathered.update(0.25);
-  const f2 = createFrame(320, 180);
-  feathered.draw(f2, "front");
-  assert.notDeepEqual(frame.color, f2.color);
+});
+
+test("a scarf block is a plain green burst: pixel for pixel the scarf pick-up's, no feathers", () => {
+  const draw = (e) => {
+    const fxm = createFxManager();
+    fxm.handle([e]);
+    fxm.update(0.25);
+    const frame = createFrame(320, 180);
+    fxm.draw(frame, "front");
+    return frame;
+  };
+  const block = draw({ type: "scarf-block", x: 90, y: 60 }), pick = draw({ type: "item-pick", kind: "scarf", x: 90, y: 60 });
+  const hit = draw({ type: "crow-hit", x: 90, y: 60 });
+  assert.ok(block.color.some((c) => c !== 0), "drawn");
+  assert.deepEqual(block.color, pick.color);
+  assert.notDeepEqual(block.color, hit.color);
 });

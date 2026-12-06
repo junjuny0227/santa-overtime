@@ -194,9 +194,16 @@ export const COCOA = [
 // the four pickups, 8 x 8: a glowing red nose, a red and green scarf, a red magnet, a gold can
 export const ITEM_SPRITES = {
   nose: ["..oooo..", ".orRRro.", "orRWRRro", "orRRRRro", "orRRRrro", "orrRRrro", ".orrrro.", "..oooo.."],
-  scarf: [".oooooo.", "orRgRgro", "ogRgRgRo", ".oooooo.", "..orgo..", "..ogRo..", "..orgo..", "...oo..."],
+  scarf: ["RgRgRgRg", "RgRgRgRg", "RgRgRgRg", ".RRRR...", ".gggg...", ".RRRR...", ".gggg...", ".W.W.W.."],
   magnet: ["WW....WW", "WW....WW", "rR....Rr", "rR....Rr", "rR....Rr", "rRr..rRr", ".rRrrRr.", "..rRRr.."],
   drink: ["..wwww..", ".wWWWWw.", ".rRRRRr.", ".rWWRRr.", ".rWRRRr.", ".rRRRRr.", ".rRRRRr.", "..wwww.."],
+};
+// 3 x 3 marks of the same four for the effect bars, in the items' palettes
+export const ITEM_ICONS = {
+  nose: [".R.", "RWR", ".R."],
+  scarf: ["RgR", "gRg", "RgR"],
+  magnet: ["W.W", "R.R", "RRR"],
+  drink: ["WWW", "RRR", "RRR"],
 };
 // the colors of an item's bar and pickup burst
 export const ITEM_TINT = { nose: XMAS.red, scarf: XMAS.green, magnet: XMAS.snow, drink: XMAS.gold };
@@ -294,7 +301,7 @@ export const PALS = {
   cocoa: { s: S3, M: R4, m: R3, d: R1, o: "#6a3a22", W: S5, h: R2 },
   items: {
     nose: { o: R1, r: R3, R: R4, W: R5 },
-    scarf: { o: R1, r: R3, R: R4, g: G4 },
+    scarf: { R: R4, g: G5, W: S5 },
     magnet: { W: S5, r: R3, R: R4 },
     drink: { w: S3, W: S5, r: Y3, R: Y4 },
   },
