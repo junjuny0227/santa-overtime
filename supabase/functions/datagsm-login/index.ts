@@ -3,7 +3,7 @@
 // Nothing here logs request bodies, tokens or the email.
 import { login } from "./login.js";
 
-const CLIENT_ID = "60a51fb7-2be8-4e88-8b75-33413ebe98b5";
+const CLIENT_ID = "08d323ac-b5c6-490c-b207-a63f9d4d9800";
 const ALLOWED_REDIRECTS = ["https://junjuny0227.github.io/santa-overtime/", "http://localhost:8080/"];
 const ALLOWED_ORIGINS = ["https://junjuny0227.github.io", "http://localhost:8080"];
 

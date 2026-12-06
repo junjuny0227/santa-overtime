@@ -21,7 +21,7 @@
   - userinfo: `https://oauth.resource.datagsm.kr/userinfo`
   - scope: `datagsm:account_read datagsm:student_read`
   - `code_challenge_method=S256`
-  - client_id: `60a51fb7-2be8-4e88-8b75-33413ebe98b5`
+  - client_id: `08d323ac-b5c6-490c-b207-a63f9d4d9800`
 - redirect_uri: 운영은 `https://junjuny0227.github.io/santa-overtime/`, 개발은 `http://localhost:8080/`. 코드에서는 페이지의 `location.origin + location.pathname`을 쓴다.
 - client_secret은 Edge Function 환경변수 `DATAGSM_CLIENT_SECRET`에만 둔다. 저장소와 브라우저에는 절대 넣지 않는다.
 - 이메일은 어떤 게임 테이블에도 저장하지 않는다.
@@ -339,7 +339,7 @@
 
 **Interfaces:**
 - Produces (config.js):
-  - `DATAGSM = { clientId: "60a51fb7-2be8-4e88-8b75-33413ebe98b5", authorizeUrl: "https://oauth.authorization.datagsm.kr/v1/oauth/authorize", scope: "datagsm:account_read datagsm:student_read" }`
+  - `DATAGSM = { clientId: "08d323ac-b5c6-490c-b207-a63f9d4d9800", authorizeUrl: "https://oauth.authorization.datagsm.kr/v1/oauth/authorize", scope: "datagsm:account_read datagsm:student_read" }`
   - `LOGIN_FN = \`${RANKING.url}/functions/v1/datagsm-login\``
 - Produces (pkce.js):
   - `makeVerifier(getRandomValues) -> string`: 32바이트를 base64url로 만든 43자
