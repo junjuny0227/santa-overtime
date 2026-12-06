@@ -407,7 +407,7 @@ test("a peer's run is cleaned: finite numbers in range, a known state, else drop
     assert.equal(cleanRun(sample(bad)), null, JSON.stringify(bad));
   assert.equal(cleanRun(null), null);
   assert.equal(cleanRun("x"), null);
-  assert.deepEqual(cleanRun(sample({ y: 9999, score: 1e12, hearts: 99, stage: 7, t: -3 })), sample({ y: 180, score: 170000, hearts: 3, stage: 2, t: 0 }));
+  assert.deepEqual(cleanRun(sample({ y: 9999, score: 1e12, hearts: 99, stage: 7, t: -3 })), sample({ y: 180, score: 180000, hearts: 3, stage: 2, t: 0 }));
   assert.deepEqual(cleanRun(sample({ y: -4, score: -5.5, hearts: -1, stage: -1 })), sample({ y: 0, score: 0, hearts: 0, stage: 0 }));
   assert.equal(cleanRun(sample({ score: 12.7 })).score, 12);
 });
@@ -439,7 +439,7 @@ test("hostile race messages are dropped and never reach the game", () => {
   assert.equal(r.room.peerRun, null);
   assert.deepEqual(r.events, []);
   const ok = run(r.room, from(GUEST, "state", sample({ y: 1e6, score: 1e9 }), 4));
-  assert.deepEqual(ok.events, [{ type: "peerState", s: sample({ y: 180, score: 170000 }) }]);
+  assert.deepEqual(ok.events, [{ type: "peerState", s: sample({ y: 180, score: 180000 }) }]);
 });
 
 test("a peer whose run is already final is not settled away by a quiet spell: they come back and rematch works", () => {

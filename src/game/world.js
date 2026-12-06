@@ -188,11 +188,12 @@ export function stepWorld(w, dt, actions) {
           return false;
         }
         w.delivered.add(house);
-        const mult = multiplier(score.streak);
+        // the drink adds a combo step, past the x5 cap
+        const boost = w.effects.drink > 0 ? 1 : 0, mult = multiplier(score.streak) + boost;
         // the fall: from the gift's bottom where it was dropped to the chimney opening it entered
         const height = heightTier(chimney.y - (g.y0 + GIFT_SIZE));
         const lit = house.lit || w.effects.nose > 0;
-        const points = onDeliver(score, { lit, height });
+        const points = onDeliver(score, { lit, height, boost });
         events.push({ type: "deliver", ...center(chimney), lit, points, mult, height });
         return false;
       }
@@ -200,7 +201,7 @@ export function stepWorld(w, dt, actions) {
     const missed =
       g.y + GIFT_SIZE >= GROUND_Y || course.houses.some((h) => overlaps(rect, bodyRect(h, screenX(w, h.x))));
     if (missed) {
-      onMiss(score);
+      if (!(w.effects.drink > 0)) onMiss(score); // the drink keeps the combo through a miss
       events.push({ type: "miss", ...center(rect) });
       return false;
     }

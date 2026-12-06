@@ -6,7 +6,7 @@ const BAD_WORDS = [
 ];
 
 /** The server's score ceiling (score_cap in supabase/leaderboard.sql). */
-export const SCORE_CAP = 170000;
+export const SCORE_CAP = 180000;
 
 export function cleanNickname(raw) {
   return String(raw ?? "").trim();

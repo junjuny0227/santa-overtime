@@ -182,6 +182,33 @@ test("magnet steers a gift into a chimney it would miss", () => {
   assert.equal(types(ev2, "miss").length, 1);
 });
 
+test("drink adds one to the combo multiplier, past the x5 cap", () => {
+  const deliver = (drink) => {
+    const { w, score } = stillWorld(0, 0);
+    w.effects.drink = drink;
+    score.streak = 12; // x5
+    stepWorld(w, DT, dropOnce);
+    return types(run(w, 2), "deliver")[0];
+  };
+  const on = deliver(8), off = deliver(0);
+  assert.equal(off.mult, 5);
+  assert.equal(on.mult, 6);
+  assert.equal(on.points, Math.round((off.points * 6) / 5));
+});
+
+test("during the drink a miss keeps the combo", () => {
+  const miss = (drink) => {
+    const { w, score } = stillWorld(80, 0);
+    w.effects.drink = drink;
+    score.streak = 12;
+    stepWorld(w, DT, dropOnce);
+    assert.equal(types(run(w, 2), "miss").length, 1);
+    return score.streak;
+  };
+  assert.equal(miss(8), 12);
+  assert.ok(miss(0) < 12);
+});
+
 test("magnet ignores delivered houses and far ones", () => {
   const done = stillWorld(20, 6);
   done.w.delivered.add(done.house);

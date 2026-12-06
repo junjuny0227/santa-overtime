@@ -484,7 +484,7 @@ function drawHud(p, game, w) {
   for (let i = 0; i < MAX_HEARTS; i++) p.sprite(HEART, i < s.hearts ? PALS.heart : PALS.heartEmpty, 5 + i * 9, 5);
   p.text(String(s.score), VIEW_W - 5, 4, GOLD[4], { font: "big", align: "right", outline: INK });
   drawItemSlot(p, s.item, w.effects);
-  const m = multiplier(s.streak);
+  const m = multiplier(s.streak) + (w.effects.drink > 0 ? 1 : 0); // the drink's extra step shows too
   if (m > 1) p.text(`x${m}`, VIEW_W - 5, 14, RED[4], { font: "big", align: "right", outline: INK });
   // stage progress: a track with a gold fill and a bright head
   const bx = 124, bw = 72, by = 7, k = Math.min(1, w.t / w.stage.duration), fill = Math.round(bw * k);

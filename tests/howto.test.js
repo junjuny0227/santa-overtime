@@ -116,7 +116,7 @@ test("the items section follows score and its numbers come from the constants", 
     `빨간 코: ${ITEM_DUR.nose}초 동안 모든 집이 불 켜진 집 (x${LIT_BONUS})`,
     `목도리: ${ITEM_DUR.scarf}초 동안 까마귀 한 번 막기`,
     `선물 자석: ${ITEM_DUR.magnet}초 동안 선물이 가까운 굴뚝으로`,
-    `에너지 드링크: ${ITEM_DUR.drink}초 동안 빠른 이동과 투하`,
+    `에너지 드링크: ${ITEM_DUR.drink}초 동안 콤보 +1, 놓쳐도 콤보 유지`,
   ]);
 });
 

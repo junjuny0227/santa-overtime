@@ -23,9 +23,10 @@ export function heightTier(fall) {
   return fall >= HEIGHT_HIGH ? 2 : fall >= HEIGHT_MID ? 1 : 0;
 }
 
-/** Points use the streak before this delivery is counted. `height` is the heightTier. */
-export function onDeliver(s, { lit, height = 0 }) {
-  const points = Math.round(BASE_POINTS * (lit ? LIT_BONUS : 1) * multiplier(s.streak) * HEIGHT_BONUS[height]);
+/** Points use the streak before this delivery is counted. `height` is the heightTier; `boost` adds combo steps
+ * on top of the multiplier (the energy drink's +1, which may pass MAX_MULT). */
+export function onDeliver(s, { lit, height = 0, boost = 0 }) {
+  const points = Math.round(BASE_POINTS * (lit ? LIT_BONUS : 1) * (multiplier(s.streak) + boost) * HEIGHT_BONUS[height]);
   s.streak++;
   s.maxStreak = Math.max(s.maxStreak, s.streak);
   s.delivered++;
