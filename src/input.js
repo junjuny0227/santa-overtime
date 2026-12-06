@@ -4,6 +4,8 @@ const KEY_ACTIONS = {
   ArrowDown: "down",
   KeyS: "down",
   Space: "drop",
+  ShiftLeft: "use",
+  ShiftRight: "use",
   Escape: "pause",
   KeyP: "pause",
   KeyM: "mute",

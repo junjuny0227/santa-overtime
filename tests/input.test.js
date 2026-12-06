@@ -17,6 +17,11 @@ test("keyToAction maps keys and returns null for unmapped", () => {
   assert.equal(keyToAction("KeyQ"), null);
 });
 
+test("either Shift key uses the held item", () => {
+  assert.equal(keyToAction("ShiftLeft"), "use");
+  assert.equal(keyToAction("ShiftRight"), "use");
+});
+
 test("a press is consumed once", () => {
   const t = new EventTarget();
   const input = createInput(t);

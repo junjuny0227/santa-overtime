@@ -445,7 +445,12 @@ function startGameApp() {
       }
     }
     if (input.consumePressed("mute")) toggleMute();
-    const actions = { up: input.isDown("up"), down: input.isDown("down"), drop: input.consumePressed("drop") };
+    const actions = {
+      up: input.isDown("up"),
+      down: input.isDown("down"),
+      drop: input.consumePressed("drop"),
+      use: input.consumePressed("use"),
+    };
     if (game.paused) return;
     const prev = { mode: game.mode, timer: game.timer };
     onEvents(stepGame(game, dt, actions), prev);
