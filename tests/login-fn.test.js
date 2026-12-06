@@ -59,7 +59,7 @@ test("happy path: JSON exchange with code_verifier and client_secret, bearer use
 
   assert.equal(res.status, 200);
   const expectedToken = Array.from(randomBytes(32), (b) => b.toString(16).padStart(2, "0")).join("");
-  assert.deepEqual(res.json, { token: expectedToken, player: { display_name: "2학년 홍길동" } });
+  assert.deepEqual(res.json, { token: expectedToken, player: { display_name: "2103 홍길동" } });
 
   assert.deepEqual(calls.map((c) => c.url), [TOKEN_URL, USERINFO_URL, RPC_URL]);
 
@@ -84,7 +84,7 @@ test("happy path: JSON exchange with code_verifier and client_secret, bearer use
   const args = JSON.parse(rpcCall.init.body);
   assert.deepEqual(args, {
     p_id: 42,
-    p_display: "2학년 홍길동",
+    p_display: "2103 홍길동",
     p_object_type: "STUDENT",
     p_grade: 2,
     p_token_hash: createHash("sha256").update(expectedToken).digest("hex"),
@@ -151,13 +151,17 @@ test("PENDING teacher, WITHDRAWN student, null objectType → 403", async () => 
   assert.equal(eligible({ ...student, student: { ...student.student, role: "GRADUATE" } }), true);
 });
 
-test("displayName: 2학년 홍길동 / 홍길동 (grade null) / 졸업생 홍길동 / 선생님 김철수", () => {
+test("displayName: 2103 홍길동 (학번) / built from grade-class-number / 2학년 홍길동 / 졸업생 홍길동 / 김철수 선생님", () => {
   const s = (patch) => ({ ...student, student: { ...student.student, ...patch } });
-  assert.equal(displayName(student), "2학년 홍길동");
-  assert.equal(displayName(s({ grade: null })), "홍길동");
+  assert.equal(displayName(student), "2103 홍길동");
+  assert.equal(displayName(s({ studentNumber: "3415" })), "3415 홍길동");
+  assert.equal(displayName(s({ studentNumber: null, grade: 3, classNum: 4, number: 15 })), "3415 홍길동");
+  assert.equal(displayName(s({ studentNumber: null, grade: 1, classNum: 2, number: 3 })), "1203 홍길동");
+  assert.equal(displayName(s({ studentNumber: null, classNum: null })), "2학년 홍길동");
+  assert.equal(displayName(s({ studentNumber: null, grade: null })), "홍길동");
   assert.equal(displayName(s({ role: "GRADUATE", grade: 3 })), "졸업생 홍길동");
-  assert.equal(displayName({ id: 7, status: "ACTIVE", objectType: "TEACHER", teacher: { name: "김철수" } }), "선생님 김철수");
-  assert.equal(displayName(s({ name: "" , grade: null })), "이름 없음");
+  assert.equal(displayName({ id: 7, status: "ACTIVE", objectType: "TEACHER", teacher: { name: "김철수" } }), "김철수 선생님");
+  assert.equal(displayName(s({ name: "", studentNumber: null, grade: null })), "이름 없음");
 });
 
 test("an ACTIVE STUDENT with no student object is not eligible (403, nothing stored)", async () => {

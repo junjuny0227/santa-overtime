@@ -16,13 +16,26 @@ export function eligible(info) {
   return info.objectType === "TEACHER";
 }
 
-/** The name shown on the leaderboard and in versus: `2학년 홍길동`, `졸업생 홍길동`, `선생님 김철수`. */
+/** The name shown on the leaderboard and in versus: `2103 홍길동` (학번: grade, class, number), `졸업생 홍길동`,
+ * `김철수 선생님`. Without a student number it is built from grade, class and number, then `2학년 홍길동`, then the name. */
 export function displayName(info) {
-  if (info?.objectType === "TEACHER") return `선생님 ${nameOf(info.teacher)}`;
+  if (info?.objectType === "TEACHER") return `${nameOf(info.teacher)} 선생님`;
   const s = info?.student;
   const name = nameOf(s);
   if (s?.role === "GRADUATE") return `졸업생 ${name}`;
+  const no = studentNo(s);
+  if (no) return `${no} ${name}`;
   return Number.isInteger(s?.grade) ? `${s.grade}학년 ${name}` : name;
+}
+
+function studentNo(s) {
+  const given = typeof s?.studentNumber === "string" ? s.studentNumber.trim() : s?.studentNumber;
+  if ((Number.isInteger(given) && given > 0) || (typeof given === "string" && /^\d{3,5}$/.test(given))) return String(given);
+  const { grade, classNum, number } = s ?? {};
+  if ([grade, classNum, number].every(Number.isInteger) && grade > 0 && classNum > 0 && number > 0 && number < 100) {
+    return `${grade}${classNum}${String(number).padStart(2, "0")}`;
+  }
+  return null;
 }
 
 function nameOf(person) {

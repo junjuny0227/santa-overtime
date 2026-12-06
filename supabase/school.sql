@@ -18,7 +18,7 @@ create extension if not exists pgcrypto with schema extensions;
 
 create table if not exists public.players (
   id           bigint primary key,                 -- DataGSM account id
-  display_name text not null,                      -- `2학년 홍길동`, `선생님 김철수` (built by the Edge Function)
+  display_name text not null,                      -- `3415 홍길동`, `김철수 선생님` (built by the Edge Function)
   object_type  text not null,                      -- STUDENT | TEACHER
   grade        int,
   sleigh       text not null default 'red',

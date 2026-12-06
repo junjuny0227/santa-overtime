@@ -40,7 +40,7 @@ pyftsubset Galmuri11-full.woff2 --text-file=chars.txt --flavor=woff2 --output-fi
 
 ## 로그인과 랭킹 (DataGSM · Supabase)
 
-광주소프트웨어마이스터고 학생·선생님만 플레이할 수 있어요. 처음 화면에서 "DataGSM으로 로그인"(OAuth PKCE)을 거쳐야 시작할 수 있고, 랭킹과 대전에는 실명과 학년(`2학년 홍길동`, `선생님 김철수`)이 나와요. 점수, 업적, 석탄 수, 꾸미기는 학교 계정에 저장돼요.
+광주소프트웨어마이스터고 학생·선생님만 플레이할 수 있어요. 처음 화면에서 "DataGSM으로 로그인"(OAuth PKCE)을 거쳐야 시작할 수 있고, 랭킹과 대전에는 학번과 실명(`3415 홍길동`, 선생님은 `김철수 선생님`)이 나와요. 점수, 업적, 석탄 수, 꾸미기는 학교 계정에 저장돼요.
 
 1. Supabase 프로젝트의 SQL Editor에서 `supabase/school.sql`을 실행해요.
 2. Edge Function `supabase/functions/datagsm-login`을 배포하고, `DATAGSM_CLIENT_SECRET`을 함수 비밀값으로 등록해요. 브라우저는 publishable 키만 갖고 있어요.
