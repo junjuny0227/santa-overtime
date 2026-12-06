@@ -9,7 +9,7 @@ import { STAGES } from "../src/game/stages.js";
 import { buildCourse } from "../src/game/spawn.js";
 
 test("the leaderboard cap covers the best possible run", () => {
-  const sql = readFileSync(new URL("../supabase/leaderboard.sql", import.meta.url), "utf8");
+  const sql = readFileSync(new URL("../supabase/school.sql", import.meta.url), "utf8");
   const cap = Number(/score_cap constant int := (\d+)/.exec(sql)[1]);
   const bound = maxScoreBound(COURSE_SEED);
   assert.ok(cap >= bound, `cap ${cap} < bound ${bound}`);
@@ -23,7 +23,7 @@ test("the bound counts the drink's extra combo step on top of a perfect x5 run",
 });
 
 test("the versus peer score cap equals the SQL score_cap", () => {
-  const sql = readFileSync(new URL("../supabase/leaderboard.sql", import.meta.url), "utf8");
+  const sql = readFileSync(new URL("../supabase/school.sql", import.meta.url), "utf8");
   assert.equal(SCORE_CAP, Number(/score_cap constant int := (\d+)/.exec(sql)[1]));
 });
 
