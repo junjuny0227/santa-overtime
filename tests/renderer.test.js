@@ -138,6 +138,38 @@ test("while the red nose is on, every house is drawn lit, the way it scores", ()
   assert.ok(changed > 20, `the house looks lit: ${changed} px changed`);
 });
 
+test("a house that took a wrong gift gets no present by its door, and no bubble", () => {
+  for (const kind of [0, 1, 2]) {
+    const draw = (delivered, wrong) => {
+      const game = createGame(1225);
+      const house = { x: 100, kind, lit: false, order: "bear" };
+      game.world = createWorld(STAGES[0], { houses: [house], crows: [], gusts: [], cocoas: [] }, newScore());
+      game.world.sleigh.y = 20;
+      if (delivered) game.world.delivered.add(house);
+      if (wrong) game.world.wrong.add(house);
+      game.mode = "play";
+      const out = new Uint8ClampedArray(VIEW_W * VIEW_H * 4);
+      createView().render(game, createFxManager(), 0, out);
+      return out;
+    };
+    const right = draw(true, false), wrong = draw(true, true), open = draw(false, false);
+    const near = (a, b) => {
+      let n = 0;
+      for (let y = 150; y < 160; y++) for (let x = 100; x < 148; x++) if (rgb(a, x, y).join() !== rgb(b, x, y).join()) n++;
+      return n;
+    };
+    assert.ok(near(right, open) >= 10, `kind ${kind}: a right delivery leaves a present`);
+    assert.equal(near(wrong, open), 0, `kind ${kind}: no present for a wrong gift`);
+    // the bubble is gone all the same
+    const sky = (a, b) => {
+      let n = 0;
+      for (let y = 0; y < 150; y++) for (let x = 100; x < 148; x++) if (rgb(a, x, y).join() !== rgb(b, x, y).join()) n++;
+      return n;
+    };
+    assert.equal(sky(wrong, right), 0, `kind ${kind}: same as a delivered house above the ground`);
+  }
+});
+
 // ---- items: the HUD slot, the effect bars and the pickups
 function itemFrame(setup) {
   const game = createGame(1225);
@@ -246,7 +278,8 @@ test("the held gift is drawn by the sleigh and changes with Q", () => {
   for (const [a, b] of [[bear, train], [train, coal], [bear, coal]]) {
     const d = changed(a, b);
     assert.ok(d.length >= 8, `${d.length} px differ`);
-    for (const [x, y] of d) assert.ok(x >= x0 && x < x0 + 6 && y >= y0 && y < y0 + 6, `changed ${x},${y}`);
+    // the 6 x 6 icon and its 1 px rim
+    for (const [x, y] of d) assert.ok(x >= x0 - 1 && x <= x0 + 6 && y >= y0 - 1 && y <= y0 + 6, `changed ${x},${y}`);
   }
 });
 
@@ -258,5 +291,22 @@ test("a falling gift is drawn by its kind", () => {
     const d = changed(a, b);
     assert.ok(d.length >= 8, `${d.length} px differ`);
     for (const [x, y] of d) assert.ok(x >= 150 && x < 156 && y >= 80 && y < 86, `changed ${x},${y}`);
+  }
+});
+
+test("the held gift has a light 1 px rim, so even coal reads on the darkest (aurora) sky", () => {
+  const game = createGame(1225);
+  game.world = createWorld(STAGES[2], { houses: [], crows: [], gusts: [], cocoas: [] }, newScore());
+  game.world.sleigh.y = 60;
+  game.stageIndex = 2;
+  game.mode = "play";
+  game.score.held = "coal";
+  const out = new Uint8ClampedArray(VIEW_W * VIEW_H * 4);
+  createView().render(game, createFxManager(), 0, out);
+  const x0 = SLEIGH.x + 2, y0 = 60 - 6;
+  // coal's art: row 2 starts at column 0, row 0 at column 1; the cells just outside them are rim
+  for (const [x, y] of [[x0 - 1, y0 + 2], [x0 + 1, y0 - 1], [x0 + 6, y0 + 3]]) {
+    const c = rgb(out, x, y);
+    assert.ok(Math.min(...c) >= 140, `rim ${x},${y}: ${c}`);
   }
 });

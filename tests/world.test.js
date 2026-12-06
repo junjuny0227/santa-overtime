@@ -931,3 +931,12 @@ test("a perfect delivery's points include the x1.2", () => {
   const plain = perfectDrop(3, { lit: true }).of("deliver")[0];
   assert.equal(plain.points, Math.round(100 * 1.5 * 1 * 1.5));
 });
+
+test("a wrong gift puts the house in w.wrong (still delivered); a right one does not", () => {
+  const bad = orderedDrop({ order: "train", held: "bear" });
+  assert.ok(bad.w.wrong.has(bad.house));
+  assert.ok(bad.w.delivered.has(bad.house));
+  const good = orderedDrop({ order: "coal", held: "coal" });
+  assert.equal(good.w.wrong.has(good.house), false);
+  assert.ok(good.w.delivered.has(good.house));
+});

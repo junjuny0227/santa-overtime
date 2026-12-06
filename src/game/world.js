@@ -63,6 +63,7 @@ export function createWorld(stage, course, score) {
     items: [], // pickups on screen: { x, y, kind }
     effects: { nose: 0, scarf: 0, magnet: 0, drink: 0 }, // seconds left of each used item, 0 = off
     delivered: new Set(), // houses that took a gift: only a house's first gift scores
+    wrong: new Set(), // the delivered houses whose gift was the wrong one: no present by their door
     gust: null,
     gustWarn: null,
     crowWarn: [],
@@ -196,6 +197,7 @@ export function stepWorld(w, dt, actions) {
         }
         w.delivered.add(house);
         if (g.kind !== house.order) {
+          w.wrong.add(house);
           // the wrong gift scores nothing and closes the house; like a miss it costs a combo step (the drink keeps it)
           if (!(w.effects.drink > 0)) onMiss(score);
           events.push({ type: "wrong", ...center(chimney), want: house.order, got: g.kind });

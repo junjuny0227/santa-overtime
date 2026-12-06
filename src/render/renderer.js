@@ -367,8 +367,10 @@ export function drawScene(frame, game, fxm, state, ghost = null) {
         for (const [wx, wy] of art.windows) p.glow(sx + wx, top + wy, 13, WARM, 0.32);
         p.glow(sx + kind.w / 2, GROUND_Y + 3, 22, WARM, 0.16);
       }
-      // delivered: a present on the snow just right of the door
-      if (w.delivered.has(house)) p.sprite(PRESENT, PALS.present, sx + art.doorRight + 1, GROUND_Y - PRESENT.length - 1);
+      // delivered: a present on the snow just right of the door (none for a wrong gift: that is no success)
+      if (w.delivered.has(house)) {
+        if (!w.wrong.has(house)) p.sprite(PRESENT, PALS.present, sx + art.doorRight + 1, GROUND_Y - PRESENT.length - 1);
+      }
       // not yet: its order in a bubble just above the chimney, its tail pointing at the opening
       else if (house.order) drawBubble(p, house.order, sx + kind.cx, top - BUBBLE.length - 2);
     }
@@ -443,8 +445,13 @@ function drawSleigh(p, v, state, held) {
     p.glow(x + 31.5, ny + 0.5, 9, RED[4], 0.55 * a);
     p.rect(x + 31, ny, 1, 1, RED[5]);
   }
-  // the gift in hand (Q swaps it), on top of the sack at the back of the sleigh
-  if (held) p.sprite(GIFT_ART[held].art, GIFT_ART[held].pal, SLEIGH.x + 2, Math.round(y) - 6);
+  // the gift in hand (Q swaps it), on top of the sack at the back of the sleigh, in a pale rim so dark coal reads on
+  // every sky
+  if (held) {
+    const gx = SLEIGH.x + 2, gy = Math.round(y) - 6;
+    drawOutline(p, GIFT_ART[held].art, gx, gy, SNOW[4], 0.8);
+    p.sprite(GIFT_ART[held].art, GIFT_ART[held].pal, gx, gy);
+  }
 }
 
 // a 1 px halo around a sprite's shape: the empty cells that touch a filled one

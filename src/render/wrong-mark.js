@@ -1,5 +1,6 @@
-// A wrong gift: a red X over the chimney for 0.6 s, where the order bubble was. Outlined in dark red so it reads on
-// every night sky; it blinks out over the last third. A pixelfx effect module, origin at the chimney centre.
+// A wrong gift: a red X over the chimney for 0.6 s (the house is closed: its bubble is gone and it gets no present).
+// Outlined in dark red so it reads on every night sky; it blinks out over the last third. A pixelfx effect module,
+// origin at the chimney centre.
 import { hex } from "../../vendor/pixelfx/core/index.js";
 import { XMAS } from "./palette.js";
 
