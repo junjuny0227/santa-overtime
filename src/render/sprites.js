@@ -1,6 +1,7 @@
 // Sprite data: rows of characters, one palette per sprite (PALS). Drawn with Painter.sprite.
 import { HOUSE_KINDS } from "../game/houses.js";
 import { XMAS } from "./palette.js";
+import { HATS, DEFAULT_LOOK } from "../game/cosmetics.js";
 
 const [R0, R1, R2, R3, R4, R5] = XMAS.red;
 const [, G1, G2, G3, G4, G5] = XMAS.green;
@@ -9,24 +10,60 @@ const [, , S2, S3, S4, S5] = XMAS.snow;
 
 // ---- the sleigh: Santa in red with his sack, a reindeer out front. 32 x 18; frames tilt the reindeer.
 // The sleigh half (cols 0-18) stays put; the reindeer (cols 19-31) rides 2 px up or down and the reins follow.
+// Rows 0-3 are left for the hat (HAT_ART); the hull is drawn in its own letters h/H/j (not the coat's r/R/d), so a
+// sleigh color (SLEIGH_HULLS) repaints the hull and leaves Santa's coat red.
 const SLEIGH_BODY = [
   "...................",
-  "....wW.drRRd.......",
-  "....WwdrrRRRd......",
-  ".....w.wwwwwww.....",
+  "...................",
+  "...................",
+  "...................",
   "...gg..wssksS......",
   "..xXXx.cwwwwwwr....",
   ".xXXXXxrcwwwwwrrr..",
   "GxXXXXxrrrcwwrrrrk.",
-  "dxxxxxxdrrrrwrrrd.G",
-  "dGGGGGGGGGGGGGGGGGg",
-  "drRRRRRRRRRRRRRRRrG",
-  "drrrrgrrrrrgrrrrrG.",
-  ".dddddddddddddddG..",
+  "jxxxxxxdrrrrwrrrd.G",
+  "jGGGGGGGGGGGGGGGGGg",
+  "jhHHHHHHHHHHHHHHHhG",
+  "jhhhhghhhhhghhhhhG.",
+  ".jjjjjjjjjjjjjjjG..",
   "...o.......o.....g.",
   ".gggggggggggggggg..",
   "...................",
 ];
+
+// Hats over Santa's head: 11 x 5, drawn at HAT_AT in the 32 x 18 frame (body rows -1..3, cols 4-14). The top row
+// stays clear left of col 8, where the held gift sits.
+const HAT_AT = [4, 1];
+export const HAT_ART = {
+  santa: [
+    "...........",
+    "...........",
+    "wW.drRRd...",
+    "WwdrrRRRd..",
+    ".w.wwwwwww.",
+  ],
+  antler: [
+    "...........",
+    "...B.B.B.B.",
+    "...bbb.bbb.",
+    "....b...b..",
+    "...rRRRRRr.",
+  ],
+  soot: [
+    "...........",
+    "...........",
+    "aA.zqQQz...",
+    "AazqqQqQz..",
+    ".a.aAaaaAa.",
+  ],
+  crown: [
+    "...........",
+    "....g.G.g..",
+    "....GgvgG..",
+    "....GGGGG..",
+    "...wgggggw.",
+  ],
+};
 const DEER_RUN = [
   "........e.e.e",
   ".........eee.",
@@ -67,7 +104,23 @@ function sleighFrame(deer, dy) {
   return grid.map((r) => r.join(""));
 }
 
-export const SLEIGH_FRAMES = [sleighFrame(DEER_RUN, 0), sleighFrame(DEER_TUCK, -2), sleighFrame(DEER_RUN, 2)];
+const withHat = (frame, hat) =>
+  frame.map((row, r) => {
+    const art = HAT_ART[hat][r - HAT_AT[1]];
+    if (!art) return row;
+    return [...row].map((ch, c) => (art[c - HAT_AT[0]] ?? ".") !== "." ? art[c - HAT_AT[0]] : ch).join("");
+  });
+const BARE_FRAMES = [sleighFrame(DEER_RUN, 0), sleighFrame(DEER_TUCK, -2), sleighFrame(DEER_RUN, 2)];
+/** The three frames (level, up, down) for each hat. */
+export const SLEIGH_LOOKS = Object.fromEntries(HATS.map((hat) => [hat, BARE_FRAMES.map((f) => withHat(f, hat))]));
+export const SLEIGH_FRAMES = SLEIGH_LOOKS[DEFAULT_LOOK.hat];
+// hull colors per sleigh color: j edge, h body, H highlight
+export const SLEIGH_HULLS = {
+  red: { j: R2, h: R3, H: R4 },
+  green: { j: G2, h: G3, H: G4 },
+  blue: { j: "#2a4a9a", h: "#3e6ad0", H: "#7aa0f0" },
+  gold: { j: Y1, h: Y2, H: Y5 },
+};
 export const SLEIGH_OFFSET = [0, -2]; // draw the frame here relative to the sleigh's (x, y)
 
 // ---- houses: built from the HOUSE_KINDS boxes so the chimney sits exactly on the game's chimney rect.
@@ -298,6 +351,9 @@ export const PALS = {
   sleigh: {
     r: R3, R: R4, d: R2, w: S4, W: S5, c: S3, s: "#f2c09a", S: "#d8906c", k: "#1a1020",
     g: Y3, G: Y4, o: Y1, x: G2, X: G3, b: "#8a5634", B: "#c08a58", n: "#4e2e1c", e: "#ecd6a0", l: "#5a3a26",
+    // the red hull (SLEIGH_HULLS.red), then the soot hat's greys and the crown's jewel
+    j: R2, h: R3, H: R4,
+    z: "#141018", q: "#2e2a36", Q: "#4a4656", a: "#7a7484", A: "#a8a2b0", v: R4,
   },
   houses: [
     { a: "#6e4630", A: "#8e6040", z: "#432819" },

@@ -6,7 +6,6 @@ const ERROR_TEXT = {
   full: "방이 꽉 찼어요",
   notfound: "방을 찾을 수 없어요",
   unreachable: "연결할 수 없어요",
-  nick: "닉네임은 한글·영문·숫자 1–10자",
   lost: "상대와 연결이 끊겼어요",
 };
 
@@ -19,13 +18,13 @@ export function roomLink(gameUrl, code) {
 }
 
 /** The result screen's two score lines and the verdict (null while the peer still plays). */
-export function resultLines(myScore, peerRun, lost, peerNick) {
+export function resultLines(myScore, peerRun, lost, peerName) {
   const verdict = outcome(myScore, peerRun, lost);
   const status = peerStatus(peerRun, lost);
   const note = lost ? "(연결 끊김)" : verdict === null ? "상대 진행 중..." : status;
   return {
     me: { label: "나", score: formatScore(myScore) },
-    peer: { label: peerNick, score: formatScore(peerRun?.score ?? 0), note },
+    peer: { label: peerName, score: formatScore(peerRun?.score ?? 0), note },
     verdict,
   };
 }
@@ -72,7 +71,7 @@ function who(color, name, extra = "") {
 
 /**
  * `ui` is the overlay (createOverlay): the panel is adopted as one of its screens, and the result lines go in its
- * result slot. Handlers: onCreate(nick), onJoin(nick, code), onCopyLink(btn), onStart(), onLeave(), onRematch().
+ * result slot. Handlers: onCreate(), onJoin(code), onCopyLink(btn), onStart(), onLeave(), onRematch().
  */
 export function createVersusUi(root, ui, handlers) {
   const { onCreate, onJoin, onCopyLink, onStart, onLeave, onRematch } = handlers;
@@ -82,20 +81,17 @@ export function createVersusUi(root, ui, handlers) {
   const heading = el("h2", "", "친구와 대결");
 
   const entry = el("div", "vs-entry");
-  const nick = textInput("nick-input", 10, "닉네임");
-  const createBtn = button("방 만들기", () => onCreate(nick.value), "primary");
+  const createBtn = button("방 만들기", () => onCreate(), "primary");
   const code = textInput("nick-input code-input", 4, "방 코드");
-  const joinBtn = button("참가", () => onJoin(nick.value, code.value));
+  const joinBtn = button("참가", () => onJoin(code.value));
   code.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.isComposing || e.repeat) return;
     e.preventDefault();
-    if (!joinBtn.disabled) onJoin(nick.value, code.value);
+    if (!joinBtn.disabled) onJoin(code.value);
   });
-  const nickRow = el("div", "vs-row");
-  nickRow.append(el("span", "vs-label", "닉네임"), nick);
   const joinRow = el("div", "vs-row");
   joinRow.append(code, joinBtn);
-  entry.append(nickRow, createBtn, el("p", "vs-or", "또는 친구의 방 코드로 참가"), joinRow);
+  entry.append(createBtn, el("p", "vs-or", "또는 친구의 방 코드로 참가"), joinRow);
 
   const waiting = el("div", "vs-waiting");
   const codeBig = el("p", "vs-code");
@@ -139,10 +135,9 @@ export function createVersusUi(root, ui, handlers) {
   slot.append(lines, verdict, rematchNote, resultButtons);
 
   return {
-    /** Nickname, room code and the two ways in. `busy`: connecting, buttons off. */
-    showEntry({ nickname, roomCode = "", error = null, busy = false }) {
+    /** The room code and the two ways in. `busy`: connecting, buttons off. */
+    showEntry({ roomCode = "", error = null, busy = false }) {
       show(entry);
-      nick.value = nickname;
       code.value = roomCode;
       createBtn.disabled = joinBtn.disabled = busy;
       status.textContent = busy ? "연결 중..." : versusErrorText(error);
@@ -156,10 +151,10 @@ export function createVersusUi(root, ui, handlers) {
       status.classList.remove("error");
       copyBtn.focus();
     },
-    /** me/peer: { nick, color }; only the host can start. */
+    /** me/peer: { name, color }; only the host can start. */
     showLobby({ me, peer, host }) {
       show(lobby);
-      lobbyList.replaceChildren(who(me.color, `${me.nick} (나)`), who(peer.color, peer.nick));
+      lobbyList.replaceChildren(who(me.color, `${me.name} (나)`), who(peer.color, peer.name));
       startBtn.hidden = !host;
       status.textContent = host ? "" : "방장이 시작하기를 기다리는 중";
       status.hidden = host;
@@ -201,8 +196,8 @@ export function createVersusUi(root, ui, handlers) {
     },
 
     /** The result screen's race part. `rematch`: { me, peer } asked; `gone`: the peer left (or the result is settled). */
-    setResult({ myScore, peerRun, lost, peerNick, colors, rematch, gone }) {
-      const r = resultLines(myScore, peerRun, lost, peerNick);
+    setResult({ myScore, peerRun, lost, peerName, colors, rematch, gone }) {
+      const r = resultLines(myScore, peerRun, lost, peerName);
       const mine = who(colors.me, r.me.label);
       mine.append(el("span", "vs-score", r.me.score));
       const theirs = who(colors.peer, r.peer.label);

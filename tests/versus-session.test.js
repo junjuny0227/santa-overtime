@@ -38,15 +38,15 @@ test("a host and a guest meet over the socket, start, and the guest leaves", asy
   const seen = { host: [], guest: [] };
   const make = (role, me) =>
     createSession({ ranking, WebSocket, timers, now: () => t, role, code: "ABCD", me, sample: () => null, onChange: (room, events) => seen[role].push(...events.map((e) => e.type)) });
-  const host = make("host", { id: "h", nick: "산타" });
+  const host = make("host", { id: "h", name: "산타", sleigh: "red", hat: "santa" });
   await flush();
   assert.equal(host.room.phase, "waiting");
-  const guest = make("guest", { id: "g", nick: "루돌프" });
+  const guest = make("guest", { id: "g", name: "루돌프", sleigh: "gold", hat: "crown" });
   await flush();
   assert.equal(guest.room.phase, "lobby");
   assert.equal(host.room.phase, "lobby");
-  assert.equal(host.room.peer.nick, "루돌프");
-  assert.equal(guest.room.peer.nick, "산타");
+  assert.equal(host.room.peer.name, "루돌프");
+  assert.equal(guest.room.peer.name, "산타");
 
   t = 1;
   host.dispatch({ type: "start" });
@@ -62,7 +62,7 @@ test("a host and a guest meet over the socket, start, and the guest leaves", asy
 
 test("a socket that cannot connect is unreachable", async () => {
   const states = [];
-  const s = createSession({ ranking, WebSocket: function () { throw new Error("blocked"); }, timers, now: () => 0, role: "host", code: "ABCD", me: { id: "h", nick: "a" }, sample: () => null, onChange: (room) => states.push(room.phase) });
+  const s = createSession({ ranking, WebSocket: function () { throw new Error("blocked"); }, timers, now: () => 0, role: "host", code: "ABCD", me: { id: "h", name: "a", sleigh: "red", hat: "santa" }, sample: () => null, onChange: (room) => states.push(room.phase) });
   assert.equal(s.room.phase, "error");
   assert.equal(s.room.error, "unreachable");
 });

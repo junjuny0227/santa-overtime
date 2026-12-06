@@ -5,11 +5,12 @@
 // Broadcast is at-most-once, so no one-shot message is trusted alone. Every state and hb carries the race `round`
 // (one per start), and every hb also carries where I am (`phase`), my final run once I am in the result, and whether
 // I asked for a rematch. They repeat every 2 s at most, and the receiver applies them idempotently: a lost start, final
-// state or rematch is made good by the next hb or state. Everything a peer sends is cleaned first (cleanRun, peerNick).
+// state or rematch is made good by the next hb or state. Everything a peer sends is cleaned first (cleanRun, peerCard).
 import { VIEW_H } from "../config.js";
 import { MAX_HEARTS } from "../game/score.js";
 import { STAGES } from "../game/stages.js";
-import { cleanNickname, nicknameOk, SCORE_CAP } from "../ranking/validate.js";
+import { SCORE_CAP } from "../ranking/validate.js";
+import { cleanLook } from "../game/cosmetics.js";
 
 /** Room code letters: no 0/O, 1/I/L. */
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -56,10 +57,15 @@ export function cleanRun(p) {
   };
 }
 
-/** A peer's nickname under the ranking rules, or "친구" when it breaks them. */
-export function peerNick(raw) {
-  const nick = cleanNickname(typeof raw === "string" ? raw : "");
-  return nicknameOk(nick) ? nick : "친구";
+const NAME_MAX = 40;
+
+/**
+ * What a peer says about itself in a hello or welcome, cleaned: the name trimmed and cut to 40 characters ("친구" when
+ * empty or not text; it is shown with textContent only), and a known look.
+ */
+export function peerCard(p) {
+  const name = typeof p?.name === "string" ? p.name.trim().slice(0, NAME_MAX) : "";
+  return { name: name || "친구", look: cleanLook(p) };
 }
 
 const idOk = (id) => typeof id === "string" && id.length > 0 && id.length <= 64;
@@ -112,7 +118,7 @@ export function reduce(room, action) {
       else {
         r.phase = "joining";
         r.at.hello = now;
-        out("hello", { nick: r.me.nick });
+        out("hello", card());
       }
       break;
 
@@ -164,6 +170,11 @@ export function reduce(room, action) {
   }
   return { room: r, send, events };
 
+  // who I am, for a hello or welcome
+  function card() {
+    return { name: r.me.name, sleigh: r.me.sleigh, hat: r.me.hat };
+  }
+
   function sendState(mine) {
     r.mine = mine;
     r.at.state = now;
@@ -203,7 +214,7 @@ export function reduce(room, action) {
       if (now - r.at.joined >= JOIN_WAIT) return fail("notfound");
       if (now - r.at.hello >= HELLO_EVERY) {
         r.at.hello = now;
-        out("hello", { nick: r.me.nick });
+        out("hello", card());
       }
       return;
     }
@@ -243,10 +254,10 @@ export function reduce(room, action) {
       if (r.peer && r.peer.id !== sender) return out("full", { to: sender });
       if (r.peer && r.gone) return;
       const first = !r.peer;
-      r.peer = { id: sender, nick: peerNick(p.nick) };
+      r.peer = { id: sender, ...peerCard(p) };
       r.at.heard = now;
       r.lost = false;
-      out("welcome", { nick: r.me.nick, to: sender });
+      out("welcome", { ...card(), to: sender });
       if (first) {
         r.phase = "lobby";
         r.at.hb = now;
@@ -257,7 +268,7 @@ export function reduce(room, action) {
     if (r.role === "guest" && r.phase === "joining") {
       if (p.to !== r.me.id) return;
       if (event === "welcome") {
-        r.peer = { id: sender, nick: peerNick(p.nick) };
+        r.peer = { id: sender, ...peerCard(p) };
         r.phase = "lobby";
         r.at.heard = r.at.hb = now;
         events.push({ type: "peer" });

@@ -2,7 +2,7 @@ import { howtoSections } from "./howto.js";
 import { isTextEntry } from "../input.js";
 import { rankFor } from "../game/rank.js";
 
-export const TITLE_KEYS = "↑↓ / W S 이동 · Space 선물 투하 · Q 선물 바꾸기 · Shift 아이템 · P/Esc 일시정지 · M 음소거 · F 전체화면 · H 게임 방법";
+export const TITLE_KEYS = "↑↓ / W S 이동 · Space 선물 투하 · Q 선물 바꾸기 · Shift 아이템 · P/Esc 일시정지 · M 음소거 · F 전체화면 · H 게임 방법 · C 꾸미기";
 
 /** How-to sections per column, balanced by rendered line count (rows of a 2-column grid would pair tall with short). */
 export const HOWTO_COLUMNS = [
@@ -74,6 +74,13 @@ export function opensHowto(e, mode) {
   return mode === "title" && !e.repeat && !e.ctrlKey && !e.metaKey && !isTextEntry(e.target) && e.code === "KeyH";
 }
 
+/** C on the title opens the 꾸미기·업적 panel. */
+export function opensWardrobe(e, mode) {
+  return mode === "title" && !e.repeat && !e.ctrlKey && !e.metaKey && !isTextEntry(e.target) && e.code === "KeyC";
+}
+
+const TOAST_MS = 2000;
+
 const STATUS_TEXT = {
   submitting: "등록 중...",
   taken: "이미 사용 중인 닉네임이에요",
@@ -140,7 +147,7 @@ function button(label, onClick, className = "") {
 export function createOverlay(root, handlers) {
   const { onStart, onHowto, onHowtoClose, onRetry, onSaveCard, onCopy, onMute, onFullscreen } = handlers;
   const { ranking: rankingOn, onRanking, onRankingClose, onSubmitRanking } = handlers;
-  const { versus: versusOn, onVersus } = handlers;
+  const { versus: versusOn, onVersus, onWardrobe } = handlers;
 
   // title
   const title = el("section", "screen panel title");
@@ -154,6 +161,8 @@ export function createOverlay(root, handlers) {
   const versusBtn = button("친구와 대결", () => onVersus());
   versusBtn.hidden = !versusOn;
   titleButtons.append(versusBtn);
+  const wardrobeBtn = button("꾸미기·업적", () => onWardrobe());
+  titleButtons.append(wardrobeBtn);
   const bestLine = el("p", "best");
   title.append(
     el("h1", "", "산타의 야근"),
@@ -195,6 +204,7 @@ export function createOverlay(root, handlers) {
   const resultBest = el("p", "best");
   const rank = el("p", "rank");
   const newBest = el("p", "newbest", "신기록!");
+  const resultAch = el("p", "result-ach");
   const buttons = el("div", "buttons");
   const retryBtn = button("다시 출근하기", onRetry, "primary");
   buttons.append(button("카드 저장", onSaveCard), button("공유 문구 복사", onCopy), retryBtn);
@@ -222,6 +232,7 @@ export function createOverlay(root, handlers) {
     resultBest,
     rank,
     newBest,
+    resultAch,
     entry,
     entryStatus,
     buttons,
@@ -253,6 +264,13 @@ export function createOverlay(root, handlers) {
   const full = button("", () => onFullscreen?.(), "mute full");
   full.hidden = !handlers.fullscreen;
   root.append(full);
+
+  // a 2 s note over every screen (an achievement); a new one replaces it and restarts the clock
+  const toast = el("div", "toast");
+  toast.setAttribute("role", "status");
+  toast.hidden = true;
+  root.append(toast);
+  let toastTimer = null;
 
   function hideAll() {
     for (const s of screens) s.hidden = true;
@@ -304,8 +322,17 @@ export function createOverlay(root, handlers) {
       full.innerHTML = on ? FULL_OFF : FULL_ON;
       full.setAttribute("aria-label", on ? "전체화면 끝내기" : "전체화면");
     },
-    /** `nickname` prefills the ranking entry, which starts fresh for every run. `versus`: a race's result. */
-    showResult(summary, nickname = "", versus = false) {
+    toast(text) {
+      toast.textContent = text;
+      toast.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => (toast.hidden = true), TOAST_MS);
+    },
+    /**
+     * `nickname` prefills the ranking entry, which starts fresh for every run. `versus`: a race's result.
+     * `achievements`: the names of the ones this run earned.
+     */
+    showResult(summary, nickname = "", versus = false, achievements = []) {
       hideAll();
       retryBtn.hidden = versus;
       versusSlot.hidden = !versus;
@@ -318,6 +345,8 @@ export function createOverlay(root, handlers) {
       resultBest.textContent = `최고 기록 ${summary.best}점`;
       rank.textContent = summary.rank;
       newBest.hidden = !summary.isNewBest;
+      resultAch.textContent = `업적 달성: ${achievements.join(", ")}`;
+      resultAch.hidden = achievements.length === 0;
       result.hidden = false;
     },
     /** Back on the result screen as it was left (nickname, status line). */
@@ -329,6 +358,9 @@ export function createOverlay(root, handlers) {
     setRankEntry(state, locked) {
       entryStatus.textContent = rankStatusText(state);
       submitBtn.disabled = locked;
+    },
+    focusWardrobeButton() {
+      wardrobeBtn.focus();
     },
     focusVersusButton() {
       versusBtn.focus();

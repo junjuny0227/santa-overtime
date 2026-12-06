@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { versusErrorText, resultLines, roomLink, rematchView } from "../src/ui/versus.js";
+import { versusErrorText, resultLines, roomLink, rematchView, createVersusUi } from "../src/ui/versus.js";
+import { fakeDom, fakeUi } from "./fake-dom.js";
 
 const run = (score, state) => ({ t: 1, y: 60, score, hearts: 3, stage: 0, state });
 
@@ -8,7 +9,6 @@ test("each room error has its message", () => {
   assert.equal(versusErrorText("full"), "방이 꽉 찼어요");
   assert.equal(versusErrorText("notfound"), "방을 찾을 수 없어요");
   assert.equal(versusErrorText("unreachable"), "연결할 수 없어요");
-  assert.equal(versusErrorText("nick"), "닉네임은 한글·영문·숫자 1–10자");
   assert.equal(versusErrorText("lost"), "상대와 연결이 끊겼어요");
   assert.equal(versusErrorText(null), "");
 });
@@ -41,4 +41,30 @@ test("the rematch button and note: waiting, the friend asking, or the friend gon
   assert.deepEqual(rematchView({ me: true, peer: false }, false), { label: "상대 기다리는 중...", disabled: true, note: "" });
   assert.deepEqual(rematchView({ me: false, peer: true }, true), { label: "상대가 나갔어요", disabled: true, note: "" });
   assert.deepEqual(rematchView({ me: true, peer: false }, true), { label: "상대가 나갔어요", disabled: true, note: "" });
+});
+
+test("the entry has no nickname field; create and join work without one", () => {
+  const root = fakeDom(), ui = fakeUi(root);
+  const calls = [];
+  const vs = createVersusUi(root, ui, {
+    onCreate: (...a) => calls.push(["create", ...a]),
+    onJoin: (...a) => calls.push(["join", ...a]),
+    onCopyLink() {},
+    onStart() {},
+    onLeave() {},
+    onRematch() {},
+  });
+  vs.showEntry({ roomCode: "AB2C" });
+  const panel = ui.screens[0];
+  const inputs = panel.findAll((n) => n.tagName === "INPUT");
+  assert.equal(inputs.length, 1, "only the room code");
+  assert.equal(inputs[0].getAttribute("aria-label"), "방 코드");
+  assert.equal(inputs[0].value, "AB2C");
+  assert.ok(!panel.textContent.includes("닉네임"));
+  const btn = (label) => panel.findAll((n) => n.tagName === "BUTTON" && n.textContent === label)[0];
+  btn("방 만들기").click();
+  inputs[0].value = "zz9q";
+  btn("참가").click();
+  inputs[0].dispatch("keydown", { key: "Enter", isComposing: false, repeat: false });
+  assert.deepEqual(calls, [["create"], ["join", "zz9q"], ["join", "zz9q"]]);
 });

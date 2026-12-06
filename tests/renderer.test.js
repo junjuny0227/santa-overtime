@@ -310,3 +310,36 @@ test("the held gift has a light 1 px rim, so even coal reads on the darkest (aur
     assert.ok(Math.min(...c) >= 140, `rim ${x},${y}: ${c}`);
   }
 });
+
+// ---- the look: sleigh color and hat (game.look; none means the default)
+function lookFrame(look) {
+  return giftFrame((g) => {
+    g.score.held = null;
+    if (look) g.look = look;
+  });
+}
+// the sleigh at y = 60 is drawn from top = 58: the hull is frame rows 10-14 (its back curl at row 10, col 0), the
+// hat area frame rows 1-5 over the head
+const SX = SLEIGH.x, STOP = 60 - 2;
+
+test("the sleigh color changes the hull, not Santa's coat", () => {
+  const plain = lookFrame(null), red = lookFrame({ sleigh: "red", hat: "santa" });
+  assert.equal(changed(plain, red).length, 0, "no look draws the default");
+  const colors = ["green", "blue", "gold"].map((sleigh) => lookFrame({ sleigh, hat: "santa" }));
+  for (const other of colors) {
+    const d = changed(red, other);
+    assert.ok(d.length >= 48, `${d.length} hull px change`);
+    for (const [x, y] of d) assert.ok(x >= SX && x < SX + 19 && y >= STOP + 10 && y <= STOP + 14, `changed ${x},${y} outside the hull`);
+  }
+  for (const [a, b] of [[0, 1], [1, 2], [0, 2]]) assert.ok(changed(colors[a], colors[b]).length >= 48, `colors ${a} and ${b} differ`);
+});
+
+test("each hat draws differently", () => {
+  const hats = ["santa", "antler", "soot", "crown"].map((hat) => lookFrame({ sleigh: "red", hat }));
+  for (let i = 0; i < hats.length; i++)
+    for (let j = i + 1; j < hats.length; j++) {
+      const d = changed(hats[i], hats[j]);
+      assert.ok(d.length >= 8, `hats ${i} and ${j}: ${d.length} px differ`);
+      for (const [x, y] of d) assert.ok(x >= SX && x < SX + 19 && y >= STOP && y <= STOP + 5, `changed ${x},${y} outside the hat area`);
+    }
+});

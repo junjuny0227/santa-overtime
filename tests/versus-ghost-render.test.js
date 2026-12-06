@@ -78,3 +78,25 @@ test("my sleigh is drawn over the ghost", () => {
     }
   assert.ok(same / total > 0.9, `${same}/${total}`);
 });
+
+test("the ghost wears the peer's look", () => {
+  const plain = frame({ y: 100, color: VERSUS.host });
+  const dflt = frame({ y: 100, color: VERSUS.host, look: { sleigh: "red", hat: "santa" } });
+  const dressed = frame({ y: 100, color: VERSUS.host, look: { sleigh: "blue", hat: "crown" } });
+  const junk = frame({ y: 100, color: VERSUS.host, look: { sleigh: "plaid", hat: 7 } });
+  const diff = (a, b, y0, y1) => {
+    let n = 0;
+    for (let y = y0; y <= y1; y++) for (let x = SLEIGH.x; x < SLEIGH.x + 19; x++) if (rgb(a, x, y).join() !== rgb(b, x, y).join()) n++;
+    return n;
+  };
+  assert.equal(diff(plain, dflt, 0, VIEW_H - 1), 0, "no look is the default look");
+  assert.equal(diff(plain, junk, 0, VIEW_H - 1), 0, "an unknown look is drawn as the default");
+  // top = 98: the hull at frame rows 10-14, the hat at rows 1-5
+  assert.ok(diff(plain, dressed, 108, 112) >= 40, "blue hull");
+  assert.ok(diff(plain, dressed, 99, 103) >= 8, "crown");
+  // still half see-through: the hull is half the blue hull color, half the scene
+  const none = frame(null);
+  const [x, y] = [SLEIGH.x + 6, 98 + 12];
+  const src = rgb(dressed, x, y).map((v, i) => 2 * v - rgb(none, x, y)[i]);
+  assert.ok(src[2] > src[0] + 60, `a blue source color: ${src}`);
+});

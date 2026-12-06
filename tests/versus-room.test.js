@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createRoom, reduce, makeCode, cleanCode, codeOk, cleanRun, peerNick, CODE_ALPHABET } from "../src/versus/room.js";
+import { createRoom, reduce, makeCode, cleanCode, codeOk, cleanRun, peerCard, CODE_ALPHABET } from "../src/versus/room.js";
 
-const HOST = { id: "h1", nick: "산타" };
-const GUEST = { id: "g1", nick: "루돌프" };
+const HOST = { id: "h1", name: "산타", sleigh: "red", hat: "santa" };
+const GUEST = { id: "g1", name: "루돌프", sleigh: "blue", hat: "antler" };
+// what each says about itself in a hello or welcome
+const card = ({ name, sleigh, hat }) => ({ name, sleigh, hat });
 
 // Runs actions through the reducer, keeping what was sent and what happened.
 function run(room, ...actions) {
@@ -29,8 +31,8 @@ const sample = (extra = {}) => ({ t: 1, y: 60, score: 100, hearts: 3, stage: 0, 
 
 // a host and a guest in the lobby at t = 1
 function lobbyPair() {
-  const host = run(createRoom({ role: "host", code: "ABCD", me: HOST }), { type: "joined", now: 0 }, from(GUEST, "hello", { nick: GUEST.nick }, 1)).room;
-  const guest = run(createRoom({ role: "guest", code: "ABCD", me: GUEST }), { type: "joined", now: 0 }, from(HOST, "welcome", { nick: HOST.nick, to: GUEST.id }, 1)).room;
+  const host = run(createRoom({ role: "host", code: "ABCD", me: HOST }), { type: "joined", now: 0 }, from(GUEST, "hello", card(GUEST), 1)).room;
+  const guest = run(createRoom({ role: "guest", code: "ABCD", me: GUEST }), { type: "joined", now: 0 }, from(HOST, "welcome", { ...card(HOST), to: GUEST.id }, 1)).room;
   return { host, guest };
 }
 function playing() {
@@ -60,36 +62,36 @@ test("a host waits after joining; a guest says hello and repeats it every second
   const g = run(createRoom({ role: "guest", code: "ABCD", me: GUEST }), { type: "joined", now: 0 }, { type: "tick", now: 0.5 }, { type: "tick", now: 1 });
   assert.equal(g.room.phase, "joining");
   assert.deepEqual(g.sent, [
-    { event: "hello", payload: { from: "g1", nick: "루돌프" } },
-    { event: "hello", payload: { from: "g1", nick: "루돌프" } },
+    { event: "hello", payload: { from: "g1", name: "루돌프", sleigh: "blue", hat: "antler" } },
+    { event: "hello", payload: { from: "g1", name: "루돌프", sleigh: "blue", hat: "antler" } },
   ]);
 });
 
 test("the host welcomes the first guest, and the guest enters the lobby on a welcome addressed to it", () => {
-  const h = run(createRoom({ role: "host", code: "ABCD", me: HOST }), { type: "joined", now: 0 }, from(GUEST, "hello", { nick: "루돌프" }, 1));
+  const h = run(createRoom({ role: "host", code: "ABCD", me: HOST }), { type: "joined", now: 0 }, from(GUEST, "hello", card(GUEST), 1));
   assert.equal(h.room.phase, "lobby");
-  assert.deepEqual(h.room.peer, { id: "g1", nick: "루돌프" });
-  assert.deepEqual(h.sent, [{ event: "welcome", payload: { from: "h1", nick: "산타", to: "g1" } }]);
+  assert.deepEqual(h.room.peer, { id: "g1", name: "루돌프", look: { sleigh: "blue", hat: "antler" } });
+  assert.deepEqual(h.sent, [{ event: "welcome", payload: { from: "h1", name: "산타", sleigh: "red", hat: "santa", to: "g1" } }]);
   assert.deepEqual(names(h.events), ["peer"]);
 
   const g0 = run(createRoom({ role: "guest", code: "ABCD", me: GUEST }), { type: "joined", now: 0 });
-  const other = run(g0.room, from(HOST, "welcome", { nick: "산타", to: "someone-else" }, 1));
+  const other = run(g0.room, from(HOST, "welcome", { ...card(HOST), to: "someone-else" }, 1));
   assert.equal(other.room.phase, "joining", "a welcome for another guest is not mine");
-  const g = run(g0.room, from(HOST, "welcome", { nick: "산타", to: "g1" }, 1));
+  const g = run(g0.room, from(HOST, "welcome", { ...card(HOST), to: "g1" }, 1));
   assert.equal(g.room.phase, "lobby");
-  assert.deepEqual(g.room.peer, { id: "h1", nick: "산타" });
+  assert.deepEqual(g.room.peer, { id: "h1", name: "산타", look: { sleigh: "red", hat: "santa" } });
   assert.deepEqual(names(g.events), ["peer"]);
 });
 
 test("a repeated hello from the same guest is welcomed again; a different guest is told the room is full", () => {
   const { host } = lobbyPair();
-  const again = run(host, from(GUEST, "hello", { nick: "루돌프" }, 2));
+  const again = run(host, from(GUEST, "hello", card(GUEST), 2));
   assert.deepEqual(names(again.sent), ["welcome"]);
   assert.equal(again.room.phase, "lobby");
-  const third = { id: "x9", nick: "셋째" };
-  const full = run(host, from(third, "hello", { nick: "셋째" }, 2));
+  const third = { id: "x9", name: "셋째", sleigh: "red", hat: "santa" };
+  const full = run(host, from(third, "hello", card(third), 2));
   assert.deepEqual(full.sent, [{ event: "full", payload: { from: "h1", to: "x9" } }]);
-  assert.deepEqual(full.room.peer, { id: "g1", nick: "루돌프" });
+  assert.deepEqual(full.room.peer, { id: "g1", name: "루돌프", look: { sleigh: "blue", hat: "antler" } });
 
   const g = run(createRoom({ role: "guest", code: "ABCD", me: third }), { type: "joined", now: 0 }, from(HOST, "full", { to: "x9" }, 1));
   assert.equal(g.room.phase, "error");
@@ -412,17 +414,27 @@ test("a peer's run is cleaned: finite numbers in range, a known state, else drop
   assert.equal(cleanRun(sample({ score: 12.7 })).score, 12);
 });
 
-test("a peer's nickname must pass the ranking rules, else it is 친구", () => {
-  assert.equal(peerNick(" 루돌프 "), "루돌프");
-  assert.equal(peerNick("가".repeat(500)), "친구");
-  assert.equal(peerNick("<img src=x onerror=alert(1)>"), "친구");
-  assert.equal(peerNick("<b>x</b>"), "친구");
-  assert.equal(peerNick(42), "친구");
-  assert.equal(peerNick(undefined), "친구");
-  const h = run(run(createRoom({ role: "host", code: "ABCD", me: HOST }), { type: "joined", now: 0 }).room, from(GUEST, "hello", { nick: "<script>" }, 1));
-  assert.equal(h.room.peer.nick, "친구");
-  const g = run(run(createRoom({ role: "guest", code: "ABCD", me: GUEST }), { type: "joined", now: 0 }).room, from(HOST, "welcome", { nick: "x".repeat(500), to: "g1" }, 1));
-  assert.equal(g.room.peer.nick, "친구");
+test("hello and welcome carry name and look", () => {
+  const h = run(createRoom({ role: "host", code: "ABCD", me: HOST }), { type: "joined", now: 0 }, from(GUEST, "hello", card(GUEST), 1));
+  const welcome = h.sent.find((m) => m.event === "welcome").payload;
+  assert.deepEqual(welcome, { from: "h1", name: "산타", sleigh: "red", hat: "santa", to: "g1" });
+  assert.ok(!("nick" in welcome));
+  const g = run(createRoom({ role: "guest", code: "ABCD", me: GUEST }), { type: "joined", now: 0 });
+  assert.deepEqual(g.sent[0].payload, { from: "g1", name: "루돌프", sleigh: "blue", hat: "antler" });
+  assert.deepEqual(h.room.peer.look, { sleigh: "blue", hat: "antler" });
+});
+
+test("a peer card with a 200-char name or an unknown hat is cleaned (40 chars, default hat)", () => {
+  assert.deepEqual(peerCard({ name: "가".repeat(200), sleigh: "gold", hat: "tophat" }), { name: "가".repeat(40), look: { sleigh: "gold", hat: "santa" } });
+  assert.deepEqual(peerCard({ name: "  김산타  ", sleigh: "green", hat: "crown" }), { name: "김산타", look: { sleigh: "green", hat: "crown" } });
+  for (const name of ["", "   ", 42, undefined, null, ["x"]]) assert.equal(peerCard({ name }).name, "친구", JSON.stringify(name));
+  assert.deepEqual(peerCard(undefined), { name: "친구", look: { sleigh: "red", hat: "santa" } });
+  // player text is kept as text (the DOM shows it with textContent only)
+  assert.equal(peerCard({ name: "<b>x</b>" }).name, "<b>x</b>");
+  const h = run(run(createRoom({ role: "host", code: "ABCD", me: HOST }), { type: "joined", now: 0 }).room, from(GUEST, "hello", { name: "x".repeat(200), sleigh: 5, hat: "crown" }, 1));
+  assert.deepEqual(h.room.peer, { id: "g1", name: "x".repeat(40), look: { sleigh: "red", hat: "crown" } });
+  const g = run(run(createRoom({ role: "guest", code: "ABCD", me: GUEST }), { type: "joined", now: 0 }).room, from(HOST, "welcome", { nick: "산타", to: "g1" }, 1));
+  assert.deepEqual(g.room.peer, { id: "h1", name: "친구", look: { sleigh: "red", hat: "santa" } });
 });
 
 test("hostile race messages are dropped and never reach the game", () => {

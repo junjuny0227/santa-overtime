@@ -6,7 +6,7 @@ import { createInput } from "./input.js";
 import { createGame, startGame, setPaused, endRun, stepGame, toTitle } from "./game/state.js";
 import { createFxManager } from "./render/fx.js";
 import { createRenderer, viewOf } from "./render/renderer.js";
-import { createOverlay, bannerVisible, startsRun, howtoKey, opensHowto, pauseAllowed, versusExitAllowed, leavesVersus, nameplateVisible } from "./ui/overlay.js";
+import { createOverlay, bannerVisible, startsRun, howtoKey, opensHowto, opensWardrobe, pauseAllowed, versusExitAllowed, leavesVersus, nameplateVisible } from "./ui/overlay.js";
 import { createHowtoSeen } from "./ui/howto.js";
 import { STAGES } from "./game/stages.js";
 import { rankFor } from "./game/rank.js";
@@ -25,6 +25,9 @@ import { createGhostTrack } from "./versus/ghost.js";
 import { scoreboard } from "./versus/outcome.js";
 import { VERSUS } from "./render/palette.js";
 import { SLEIGH } from "./game/world.js";
+import { ACHIEVEMENTS, newRunStats, trackEvents, unlockedNow } from "./game/achievements.js";
+import { createLocalProgress } from "./game/progress.js";
+import { createWardrobe } from "./ui/wardrobe.js";
 
 import { isPhone } from "./ui/mobile.js";
 
@@ -91,6 +94,11 @@ function startGameApp() {
   let lastSummary = null;
   const howtoSeen = createHowtoSeen(storage);
   let howtoOpen = null; // null, or "start" (first visit: continues into the run) or "title"
+  // achievements, coal and the chosen look; runStats/runAchievements follow the run in progress (null after its result)
+  const progress = createLocalProgress(storage);
+  game.look = progress.look;
+  let runStats = null;
+  let runAchievements = [];
 
   // global ranking (Supabase); with no config every ranking control stays hidden
   const rankingOn = rankingEnabled(RANKING);
@@ -165,16 +173,46 @@ function startGameApp() {
       blip();
       openVersus();
     },
+    onWardrobe() {
+      blip();
+      openWardrobe();
+    },
   });
   ui.showTitle(best);
   ui.setMuted(audio.muted);
   ui.setFullscreen(false);
   document.addEventListener("fullscreenchange", () => ui.setFullscreen(Boolean(document.fullscreenElement)));
 
+  // ---- 꾸미기·업적: picks are saved and worn at once
+  let wardrobeOpen = false;
+  const wardrobe = createWardrobe(ui, {
+    onPick(slot, id) {
+      blip();
+      progress.setLook({ ...progress.look, [slot]: id });
+      game.look = progress.look;
+      wardrobe.show(progress);
+    },
+    onClose() {
+      blip();
+      closeWardrobe();
+    },
+  });
+
+  function openWardrobe() {
+    wardrobeOpen = true;
+    wardrobe.show(progress);
+  }
+
+  function closeWardrobe() {
+    wardrobeOpen = false;
+    input.reset(); // Esc is also "pause"; nothing typed here may leak into the game
+    ui.showTitle(best);
+    ui.focusWardrobeButton();
+  }
+
   // ---- versus: a 2-player race over Supabase Realtime Broadcast (see src/versus/)
   let vs = null; // the room session, from 방 만들기 / 참가 until 나가기
   let vsPanel = false; // the room panel (entry, waiting, lobby) is up
-  let vsNick = identity.nickname(); // this page load's versus nickname (the ranking keeps its own)
   const ghost = createGhostTrack();
   const clock = () => performance.now() / 1000;
   const RACING = new Set(["countdown", "play", "transition", "finale"]);
@@ -182,13 +220,13 @@ function startGameApp() {
   const randomId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
   const vsUi = createVersusUi(overlay, ui, {
-    onCreate(raw) {
+    onCreate() {
       blip();
-      joinRoom("host", raw, makeCode((b) => crypto.getRandomValues(b)));
+      joinRoom("host", makeCode((b) => crypto.getRandomValues(b)));
     },
-    onJoin(raw, rawCode) {
+    onJoin(rawCode) {
       blip();
-      joinRoom("guest", raw, cleanCode(rawCode));
+      joinRoom("guest", cleanCode(rawCode));
     },
     async onCopyLink(btn) {
       if (!vs) return;
@@ -214,16 +252,13 @@ function startGameApp() {
 
   function openVersus(roomCode = "") {
     vsPanel = true;
-    vsUi.showEntry({ nickname: vsNick, roomCode });
+    vsUi.showEntry({ roomCode });
   }
 
-  function joinRoom(role, rawNick, code) {
-    const nick = cleanNickname(rawNick);
-    vsNick = nick;
-    if (!nicknameOk(nick)) return vsUi.showEntry({ nickname: nick, roomCode: role === "guest" ? code : "", error: "nick" });
-    if (role === "guest" && !codeOk(code)) return vsUi.showEntry({ nickname: nick, roomCode: code, error: "notfound" });
+  function joinRoom(role, code) {
+    if (role === "guest" && !codeOk(code)) return vsUi.showEntry({ roomCode: code, error: "notfound" });
     vs?.close();
-    vsUi.showEntry({ nickname: nick, roomCode: role === "guest" ? code : "", busy: true });
+    vsUi.showEntry({ roomCode: role === "guest" ? code : "", busy: true });
     vs = createSession({
       ranking: RANKING,
       WebSocket: window.WebSocket,
@@ -231,7 +266,8 @@ function startGameApp() {
       now: clock,
       role,
       code,
-      me: { id: randomId(), nick },
+      // the name is a placeholder until the school login names the player
+      me: { id: randomId(), name: "산타", sleigh: progress.look.sleigh, hat: progress.look.hat },
       sample: raceSample,
       onChange: onRoom,
     });
@@ -282,14 +318,14 @@ function startGameApp() {
     }
     if (room.phase === "error") {
       vs = null;
-      if (vsPanel) vsUi.showEntry({ nickname: vsNick, roomCode: room.role === "guest" ? room.code : "", error: room.error });
+      if (vsPanel) vsUi.showEntry({ roomCode: room.role === "guest" ? room.code : "", error: room.error });
       return;
     }
     if (vsPanel) {
       if (room.phase === "waiting") vsUi.showWaiting(room.code);
       else if (room.phase === "lobby") {
         const c = colorsOf(room);
-        vsUi.showLobby({ me: { nick: room.me.nick, color: c.me }, peer: { nick: room.peer.nick, color: c.peer }, host: room.role === "host" });
+        vsUi.showLobby({ me: { name: room.me.name, color: c.me }, peer: { name: room.peer.name, color: c.peer }, host: room.role === "host" });
       }
     }
     if (room.phase === "result" && game.mode === "result") showVersusResult(room);
@@ -300,7 +336,7 @@ function startGameApp() {
       myScore: game.score.score,
       peerRun: room.peerRun,
       lost: room.lost,
-      peerNick: room.peer?.nick ?? "",
+      peerName: room.peer?.name ?? "",
       colors: colorsOf(room),
       rematch: room.rematch,
       gone: room.gone,
@@ -313,7 +349,7 @@ function startGameApp() {
     if (!room || room.phase !== "play" || !RACING.has(game.mode) || !room.peer || room.lost) return null;
     const run = room.peerRun;
     if (run ? run.stage !== game.stageIndex || run.state === "out" || run.state === "done" : game.stageIndex !== 0) return null;
-    return { y: ghost.yAt(clock()) ?? 60, color: colorsOf(room).peer };
+    return { y: ghost.yAt(clock()) ?? 60, color: colorsOf(room).peer, look: room.peer.look };
   }
 
   // the race strip and the nameplate follow the game every frame; versus.js touches the DOM only on change
@@ -321,8 +357,8 @@ function startGameApp() {
     const room = vs?.room;
     const racing = room && room.peer && (room.phase === "play" || room.phase === "result") && RACING.has(game.mode);
     const canExit = racing && room.phase === "play" && versusExitAllowed(game.mode, true, room.lost);
-    vsUi.setStrip(racing ? scoreboard(game.score.score, room.peerRun, room.lost, room.peer.nick, canExit) : null, racing ? colorsOf(room) : null);
-    vsUi.setTag(racing && gv && nameplateVisible(game) ? { text: room.peer.nick, color: gv.color, x: SLEIGH.x + 16, y: gv.y - 7 } : null);
+    vsUi.setStrip(racing ? scoreboard(game.score.score, room.peerRun, room.lost, room.peer.name, canExit) : null, racing ? colorsOf(room) : null);
+    vsUi.setTag(racing && gv && nameplateVisible(game) ? { text: room.peer.name, color: gv.color, x: SLEIGH.x + 16, y: gv.y - 7 } : null);
   }
 
   // 출근하기 shows the how-to once on the first visit; the close button then starts the run
@@ -394,11 +430,26 @@ function startGameApp() {
   function begin() {
     if (game.mode !== "title" && game.mode !== "result") return;
     const prev = { mode: game.mode, timer: game.timer };
+    runStats = newRunStats();
+    runAchievements = [];
     onEvents(startGame(game), prev);
+  }
+
+  // achievements: judged on every frame's events; a new one is saved at once and announced
+  function trackAchievements(events) {
+    if (!runStats) return;
+    trackEvents(runStats, events, game);
+    const ids = unlockedNow(runStats, progress);
+    if (ids.length === 0) return;
+    progress.unlock(ids);
+    const names = ids.map((id) => ACHIEVEMENTS.find((a) => a.id === id).name);
+    runAchievements.push(...names);
+    ui.toast(`업적 달성! ${names.join(", ")}`);
   }
 
   function onEvents(events, prev) {
     let summary = null;
+    trackAchievements(events);
     const shake = fxm.handle(events, game);
     if (shake) renderer.shake(shake);
     for (const e of events) {
@@ -414,7 +465,10 @@ function startGameApp() {
         lastSummary = summary = { cleared: game.cleared, score, delivered, maxStreak, rank: rankFor(score), ...saved };
         resultRun++;
         entryLocked = false;
-        ui.showResult(lastSummary, identity.nickname(), Boolean(vs));
+        // the run's coal counts once, after this frame's achievements were judged on the old total
+        if (runStats) progress.addCoal(runStats.coal);
+        runStats = null;
+        ui.showResult(lastSummary, identity.nickname(), Boolean(vs), runAchievements);
         if (vs) {
           vs.dispatch({ type: "finish", mine: { t: game.world.t, y: game.world.sleigh.y, score, hearts: game.score.hearts, stage: game.stageIndex, state: game.cleared ? "done" : "out" } });
           showVersusResult(vs.room);
@@ -510,7 +564,8 @@ function startGameApp() {
   }
 
   // Space or Enter starts a run from the title screen; Enter retries from the result screen.
-  // While the how-to or the ranking board is open only Enter and Esc act (they close it), and Space starts nothing.
+  // While the how-to, the ranking board or the wardrobe is open only Enter and Esc act (they close it), and Space starts
+  // nothing.
   // Keys typed into the nickname field are text: startsRun, opensHowto and the input actions all skip text fields.
   // The room panel takes only Esc (leave); its buttons and fields handle the rest.
   window.addEventListener("keydown", (e) => {
@@ -540,10 +595,23 @@ function startGameApp() {
       closeHowto();
       return;
     }
+    if (wardrobeOpen) {
+      if (!howtoKey(e)) return;
+      e.preventDefault();
+      blip();
+      closeWardrobe();
+      return;
+    }
     if (opensHowto(e, game.mode)) {
       e.preventDefault();
       blip();
       openHowto("title");
+      return;
+    }
+    if (opensWardrobe(e, game.mode)) {
+      e.preventDefault();
+      blip();
+      openWardrobe();
       return;
     }
     if (!startsRun(e, game.mode, Boolean(vs))) return;

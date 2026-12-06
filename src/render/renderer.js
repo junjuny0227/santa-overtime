@@ -7,8 +7,9 @@ import { HOUSE_KINDS } from "../game/houses.js";
 import { multiplier, MAX_HEARTS } from "../game/score.js";
 import { TRANSITION } from "../game/state.js";
 import { XMAS, SKIES } from "./palette.js";
-import { SLEIGH_FRAMES, SLEIGH_OFFSET, HOUSES, HOUSE_CHIMNEY_H, GIFT_ART, BUBBLE, BUBBLE_PAL, PRESENT, COCOA, CROW_FRAMES, TREE, HEART, PALS, ITEM_SPRITES, ITEM_ICONS, ITEM_TINT } from "./sprites.js";
+import { SLEIGH_FRAMES, SLEIGH_LOOKS, SLEIGH_HULLS, SLEIGH_OFFSET, HOUSES, HOUSE_CHIMNEY_H, GIFT_ART, BUBBLE, BUBBLE_PAL, PRESENT, COCOA, CROW_FRAMES, TREE, HEART, PALS, ITEM_SPRITES, ITEM_ICONS, ITEM_TINT } from "./sprites.js";
 import { ITEM_KINDS, ITEM_DUR } from "../game/items.js";
+import { cleanLook } from "../game/cosmetics.js";
 
 const H = (list) => list.map(hex);
 const RED = H(XMAS.red), GREEN = H(XMAS.green), GOLD = H(XMAS.gold), SNOW = H(XMAS.snow);
@@ -403,7 +404,7 @@ export function drawScene(frame, game, fxm, state, ghost = null) {
 
   // the opponent's sleigh (versus): behind mine, only over the current stage's own scenery
   if (ghost && w && (game.mode === "countdown" || game.mode === "play")) drawGhost(p, ghost);
-  if (v.sleighY !== null) drawSleigh(p, v, state, w ? game.score.held : null);
+  if (v.sleighY !== null) drawSleigh(p, v, state, w ? game.score.held : null, cleanLook(game.look));
   fxm.draw(frame, "front");
 
   frame.ox = frame.oy = 0;
@@ -422,14 +423,14 @@ function drawBubble(p, order, x, y) {
   p.sprite(GIFT_ART[order].art, GIFT_ART[order].pal, x + 1, y + 1);
 }
 
-function drawSleigh(p, v, state, held) {
+function drawSleigh(p, v, state, held, look) {
   const y = v.sleighY, vy = state.prevY === null ? 0 : y - state.prevY;
   state.prevY = y;
   if (v.world && v.world.invuln > 0 && Math.floor(v.world.invuln * 12) % 2) return;
   const gust = v.world?.gust;
   const frame = gust ? (gust.dir < 0 ? 1 : 2) : vy < -0.05 ? 1 : vy > 0.05 ? 2 : 0;
   const x = SLEIGH.x + SLEIGH_OFFSET[0], top = Math.round(y) + SLEIGH_OFFSET[1];
-  const fx = v.world?.effects, art = SLEIGH_FRAMES[frame];
+  const fx = v.world?.effects, art = SLEIGH_LOOKS[look.hat][frame];
   // a trail of gold dust off the runners, twice as long and thick with the drink
   const dust = fx?.drink > 0 ? 14 : 8, reach = fx?.drink > 0 ? 60 : 30;
   for (let k = 0; k < dust; k++) {
@@ -438,7 +439,7 @@ function drawSleigh(p, v, state, held) {
   }
   p.glow(x + 9, top + 15, 10, GOLD[4], 0.18);
   if (fx?.scarf > 0) drawOutline(p, art, x, top, GREEN[5], 0.45 + 0.15 * Math.sin(state.clock * 8));
-  p.sprite(art, PALS.sleigh, x, top);
+  p.sprite(art, sleighPal(look.sleigh), x, top);
   // the reindeer's nose lights up (its row follows the reindeer's tilt)
   if (fx?.nose > 0) {
     const ny = top + 6 + [0, -2, 2][frame], a = 0.75 + 0.25 * Math.sin(state.clock * 10);
@@ -462,15 +463,20 @@ function drawOutline(p, art, x, y, c, a) {
       if (!solid(r, q) && (solid(r - 1, q) || solid(r + 1, q) || solid(r, q - 1) || solid(r, q + 1))) p.blend(x + q, y + r, c, a);
 }
 
-// half see-through (alpha-blended, not dithered), no dust or glow, and a little flag on a pole off the sack in the
-// opponent's color
+// the sleigh's palette with the hull in the chosen color
+const sleighPals = {};
+const sleighPal = (color) => (sleighPals[color] ??= { ...PALS.sleigh, ...SLEIGH_HULLS[color] });
+
+// half see-through (alpha-blended, not dithered), no dust or glow, in the opponent's sleigh color and hat (unknown
+// ones as the default), and a little flag on a pole off the sack in the opponent's color
 const GHOST_A = 0.5;
 function drawGhost(p, ghost) {
   const x = SLEIGH.x + SLEIGH_OFFSET[0], top = Math.round(ghost.y) + SLEIGH_OFFSET[1], c = hex(ghost.color);
-  SLEIGH_FRAMES[0].forEach((row, r) => {
+  const look = cleanLook(ghost.look), pal = sleighPal(look.sleigh);
+  SLEIGH_LOOKS[look.hat][0].forEach((row, r) => {
     for (let q = 0; q < row.length; q++) {
       const ch = row[q];
-      if (ch !== "." && ch !== " " && PALS.sleigh[ch] !== undefined) p.blend(x + q, top + r, hex(PALS.sleigh[ch]), GHOST_A);
+      if (ch !== "." && ch !== " " && pal[ch] !== undefined) p.blend(x + q, top + r, hex(pal[ch]), GHOST_A);
     }
   });
   p.rect(x + 1, top - 4, 1, 9, INK);
@@ -524,7 +530,7 @@ export function createView() {
   const state = { dx: 0, dy: 0, prevY: null, clock: 0 };
   let shakeLeft = 0;
   return {
-    /** `ghost`: the opponent's sleigh ({ y, color }) in a versus race, or null. */
+    /** `ghost`: the opponent's sleigh ({ y, color, look }) in a versus race, or null. `game.look` dresses mine. */
     render(game, fxm, dt, out, ghost = null) {
       if (!game.paused) state.clock += dt;
       shakeLeft = Math.max(0, shakeLeft - dt);
