@@ -2,6 +2,7 @@ import { Rng } from "../../vendor/pixelfx/core/index.js";
 import { HOUSE_KINDS } from "./houses.js";
 import { CROW, CROW_WARN, SLEIGH } from "./world.js";
 import { VIEW_W } from "../config.js";
+import { buildItems } from "./items.js";
 
 // Event times: mean interval `every`, each step jittered by +-40%, and never before notBefore(the last event).
 function timeline(rng, every, duration, make, notBefore = () => 0) {
@@ -60,5 +61,5 @@ export function buildCourse(stage, seed) {
   const gusts = timeline(rng, stage.gustEvery, stage.duration, (t) => ({ t, dir: rng.sign(), dur: 1.5 }));
   const cocoas = timeline(rng, stage.cocoaEvery, stage.duration, (t) => ({ t, y: rng.range(30, 100) }));
 
-  return { houses, crows, gusts, cocoas };
+  return { houses, crows, gusts, cocoas, items: buildItems(stage, seed) };
 }

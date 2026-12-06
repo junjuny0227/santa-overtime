@@ -2,6 +2,7 @@ import { GROUND_Y, VIEW_W } from "../config.js";
 import { onDeliver, onMiss, onHit, onCocoa, multiplier, heightTier } from "./score.js";
 import { bodyRect, chimneyRect } from "./houses.js";
 import { overlaps } from "./collide.js";
+import { ITEM_DUR, DRINK_SPEED, DRINK_COOLDOWN, ITEM_SIZE } from "./items.js";
 
 export const SLEIGH = { x: 56, minY: 16, maxY: 112, speed: 90, hit: { dx: 4, dy: 3, w: 24, h: 10 } };
 export const GIFT_COOLDOWN = 0.35;
@@ -58,6 +59,8 @@ export function createWorld(stage, course, score) {
     gifts: [],
     crows: [],
     cocoas: [],
+    items: [], // pickups on screen: { x, y, kind }
+    effects: { nose: 0, scarf: 0, magnet: 0, drink: 0 }, // seconds left of each used item, 0 = off
     delivered: new Set(), // houses that took a gift: only a house's first gift scores
     gust: null,
     gustWarn: null,
@@ -66,7 +69,7 @@ export function createWorld(stage, course, score) {
     invuln: 0,
     cooldown: 0,
     done: false,
-    next: { crow: 0, crowWarn: 0, crowWarnEnd: 0, gust: 0, cocoa: 0 },
+    next: { crow: 0, crowWarn: 0, crowWarnEnd: 0, gust: 0, cocoa: 0, item: 0 },
   };
 }
 
@@ -86,9 +89,23 @@ export function stepWorld(w, dt, actions) {
   w.cooldown = Math.max(0, w.cooldown - dt);
   w.invuln = Math.max(0, w.invuln - dt);
 
+  // item effects run down; using the held item starts (or restarts) its effect and empties the slot
+  for (const kind of Object.keys(w.effects)) {
+    if (w.effects[kind] <= 0) continue;
+    w.effects[kind] = Math.max(0, w.effects[kind] - dt);
+    if (w.effects[kind] === 0) events.push({ type: "item-end", kind });
+  }
+  if (actions.use && score.item) {
+    const kind = score.item;
+    w.effects[kind] = ITEM_DUR[kind];
+    score.item = null;
+    events.push({ type: "item-use", kind });
+  }
+
   // sleigh movement
-  if (actions.up) w.sleigh.y -= SLEIGH.speed * dt;
-  if (actions.down) w.sleigh.y += SLEIGH.speed * dt;
+  const speed = w.effects.drink > 0 ? DRINK_SPEED : SLEIGH.speed;
+  if (actions.up) w.sleigh.y -= speed * dt;
+  if (actions.down) w.sleigh.y += speed * dt;
 
   // gusts
   while (w.next.gust < course.gusts.length && w.t >= course.gusts[w.next.gust].t) {
@@ -113,7 +130,7 @@ export function stepWorld(w, dt, actions) {
   // drop
   if (actions.drop && w.cooldown <= 0) {
     w.gifts.push({ x: SLEIGH.x + 12, y: w.sleigh.y + 12, vy: 0, y0: w.sleigh.y + 12 }); // y0: where it was dropped
-    w.cooldown = GIFT_COOLDOWN;
+    w.cooldown = w.effects.drink > 0 ? DRINK_COOLDOWN : GIFT_COOLDOWN;
     events.push({ type: "drop" });
   }
 
@@ -136,6 +153,11 @@ export function stepWorld(w, dt, actions) {
   while (w.next.cocoa < course.cocoas.length && w.t >= course.cocoas[w.next.cocoa].t) {
     w.cocoas.push({ x: COCOA_SPAWN_X, y: course.cocoas[w.next.cocoa++].y });
   }
+  const items = course.items ?? [];
+  while (w.next.item < items.length && w.t >= items[w.next.item].t) {
+    const { y, kind } = items[w.next.item++];
+    w.items.push({ x: COCOA_SPAWN_X, y, kind });
+  }
 
   // gifts
   w.gifts = w.gifts.filter((g) => {
@@ -155,8 +177,8 @@ export function stepWorld(w, dt, actions) {
         const mult = multiplier(score.streak);
         // the fall: from the gift's bottom where it was dropped to the chimney opening it entered
         const height = heightTier(chimney.y - (g.y0 + GIFT_SIZE));
-        const points = onDeliver(score, { lit: house.lit, height });
-        events.push({ type: "deliver", ...center(chimney), lit: house.lit, points, mult, height });
+        const points = onDeliver(score, { lit: house.lit || w.effects.nose > 0, height });
+        events.push({ type: "deliver", ...center(chimney), lit: house.lit || w.effects.nose > 0, points, mult, height });
         return false;
       }
     }
@@ -177,9 +199,15 @@ export function stepWorld(w, dt, actions) {
     c.y = c.lane + c.amp * Math.sin(CROW.wave * w.t + c.ph);
     const rect = { x: c.x - CROW.hit.w / 2, y: c.y - CROW.hit.h / 2, w: CROW.hit.w, h: CROW.hit.h };
     if (w.invuln <= 0 && overlaps(rect, sleighBox)) {
-      onHit(score);
       w.invuln = INVULN;
-      events.push({ type: "crow-hit", x: c.x, y: c.y });
+      if (w.effects.scarf > 0) {
+        // the scarf takes this hit and is spent
+        w.effects.scarf = 0;
+        events.push({ type: "scarf-block", x: c.x, y: c.y });
+      } else {
+        onHit(score);
+        events.push({ type: "crow-hit", x: c.x, y: c.y });
+      }
       return false;
     }
     return c.x >= -CROW.w;
@@ -195,6 +223,18 @@ export function stepWorld(w, dt, actions) {
       return false;
     }
     return c.x >= -COCOA_SIZE;
+  });
+
+  // items: only an empty slot takes one, otherwise it flies on past
+  w.items = w.items.filter((it) => {
+    it.x -= stage.scroll * dt;
+    const rect = { x: it.x, y: it.y, w: ITEM_SIZE, h: ITEM_SIZE };
+    if (!score.item && overlaps(rect, sleighBox)) {
+      score.item = it.kind;
+      events.push({ type: "item-pick", kind: it.kind, ...center(rect) });
+      return false;
+    }
+    return it.x >= -ITEM_SIZE;
   });
 
   if (w.t >= stage.duration) w.done = true;

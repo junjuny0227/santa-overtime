@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { STAGES } from "../src/game/stages.js";
 import { buildCourse } from "../src/game/spawn.js";
@@ -136,4 +137,18 @@ test("event fields stay in range", () => {
   for (const f of c.crows) assert.ok(f.t < s3.duration);
   for (const g of c.gusts) assert.ok((g.dir === 1 || g.dir === -1) && g.dur === 1.5);
   for (const k of c.cocoas) assert.ok(k.y >= 30 && k.y <= 100);
+});
+
+test("the course is unchanged by items", () => {
+  // hashes of the course taken before items existed: adding items must not move a house, crow, gust or cocoa
+  const pinned = [
+    "d648e3ce35cc21629e48226c50a40a9b246259f022199be6a8810624a19b9f97",
+    "8e40c45ae15fa8276438824f79b7178a4b2af2980c360365346884f3843d53df",
+    "769f674df1a5cafa8a8738724ee22175f95f4b09ef94901ca48a9a355fde812f",
+  ];
+  STAGES.forEach((s, i) => {
+    const { houses, crows, gusts, cocoas } = buildCourse(s, 1225);
+    const hash = createHash("sha256").update(JSON.stringify({ houses, crows, gusts, cocoas })).digest("hex");
+    assert.equal(hash, pinned[i]);
+  });
 });
