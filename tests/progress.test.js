@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createLocalProgress, createServerProgress } from "../src/game/progress.js";
+import { DEFAULT_KEYS, cleanKeys } from "../src/keymap.js";
 
 const memStorage = () => {
   const m = new Map();
@@ -52,7 +53,7 @@ function fakeApi() {
     calls.push([name, ...args]);
     return { status: "ok" };
   };
-  return { calls, saveProgress: answer("saveProgress"), setCosmetics: answer("setCosmetics") };
+  return { calls, saveProgress: answer("saveProgress"), setCosmetics: answer("setCosmetics"), setKeys: answer("setKeys") };
 }
 const PLAYER = { display_name: "2학년 홍길동", sleigh: "gold", hat: "party", achievements: ["first", "perfect10"], coal_total: 5, best: 900 };
 
@@ -106,4 +107,36 @@ test("setLook saves the look on the server at once", () => {
   p.setLook({ sleigh: "blue", hat: "crown" });
   assert.deepEqual(p.look, { sleigh: "blue", hat: "crown" });
   assert.deepEqual(api.calls, [["setCosmetics", "s1", "blue", "crown"]]);
+});
+
+test("server keys: null from me() is the defaults, a saved map is cleaned", () => {
+  const api = fakeApi();
+  assert.deepEqual(createServerProgress({ api, session: "s1", player: { ...PLAYER, keys: null } }).keys, DEFAULT_KEYS);
+  assert.deepEqual(createServerProgress({ api, session: "s1", player: PLAYER }).keys, DEFAULT_KEYS);
+  const p = createServerProgress({ api, session: "s1", player: { ...PLAYER, keys: { bear: ["KeyA"] } } });
+  assert.deepEqual(p.keys.bear, ["KeyA"]);
+  assert.deepEqual(p.keys, cleanKeys({ bear: ["KeyA"] }));
+});
+
+test("server setKeys cleans the map and saves it with api.setKeys", async () => {
+  const api = fakeApi();
+  const p = createServerProgress({ api, session: "s1", player: PLAYER });
+  const raw = { bear: ["KeyQ", "KeyQ", "Enter"], up: ["KeyW"] };
+  assert.deepEqual(await p.setKeys(raw), { status: "ok" });
+  assert.deepEqual(p.keys, cleanKeys(raw));
+  assert.deepEqual(api.calls, [["setKeys", "s1", cleanKeys(raw)]]);
+});
+
+test("local setKeys persists across createLocalProgress calls on the same storage", () => {
+  const st = memStorage();
+  const p = createLocalProgress(st);
+  assert.deepEqual(p.keys, DEFAULT_KEYS);
+  assert.equal(p.setKeys({ bear: ["KeyQ"] }), undefined);
+  assert.deepEqual(p.keys, cleanKeys({ bear: ["KeyQ"] }));
+  assert.deepEqual(createLocalProgress(st).keys, cleanKeys({ bear: ["KeyQ"] }));
+});
+
+test("stored keys that are junk load as the defaults", () => {
+  const st = { getItem: () => JSON.stringify({ keys: "junk" }), setItem() {} };
+  assert.deepEqual(createLocalProgress(st).keys, DEFAULT_KEYS);
 });

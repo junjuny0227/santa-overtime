@@ -5,6 +5,7 @@ import { maxScoreBound } from "../src/game/bound.js";
 import { COURSE_SEED } from "../src/config.js";
 import { SCORE_CAP } from "../src/ranking/validate.js";
 import { ACHIEVEMENTS, COAL_MAX_PER_RUN } from "../src/game/achievements.js";
+import { ACTIONS } from "../src/keymap.js";
 
 const sql = readFileSync(new URL("../supabase/school.sql", import.meta.url), "utf8");
 const constant = (name) => Number(new RegExp(`${name} constant int := (\\d+)`).exec(sql)[1]);
@@ -15,6 +16,7 @@ const PLAYER_RPCS = [
   "top_scores(text)",
   "save_progress(text, text[], int)",
   "set_cosmetics(text, text, text)",
+  "set_keys(text, jsonb)",
   "revoke_session(text)",
 ];
 
@@ -40,7 +42,7 @@ test("save_progress knows exactly the ten achievement ids", () => {
   assert.deepEqual(ids, ACHIEVEMENTS.map((a) => a.id).sort());
 });
 
-test("anon gets exactly the six player RPCs and not login_player", () => {
+test("anon gets exactly the seven player RPCs and not login_player", () => {
   const grantedTo = (role) =>
     [...sql.matchAll(new RegExp(`grant execute on function public\\.(\\w+\\([^)]*\\)) to ${role};`, "g"))].map((m) => m[1]).sort();
   assert.deepEqual(grantedTo("anon"), [...PLAYER_RPCS].sort());
@@ -85,4 +87,26 @@ test("top_scores needs a live session: no anon grant without one, auth status fo
   assert.match(fn, /'status', 'auth'/);
   assert.match(fn, /'rows'/);
   assert.match(fn, /limit 20/);
+});
+
+test("players has a nullable keys jsonb column, added so a re-run stays safe", () => {
+  assert.match(sql, /alter table public\.players add column if not exists keys jsonb;/);
+  assert.ok(sql.indexOf("add column if not exists keys jsonb") > sql.indexOf("create table if not exists public.players"));
+});
+
+test("me returns the player's keys", () => {
+  const fn = /create or replace function public\.me\(p_session text\)[\s\S]*?\$\$;/.exec(sql)?.[0];
+  assert.ok(fn, "me(p_session text)");
+  assert.match(fn, /'keys', v_row\.keys/);
+});
+
+test("set_keys knows exactly the ACTIONS and checks each key code's shape", () => {
+  const fn = /create or replace function public\.set_keys\(p_session text, p_keys jsonb\)[\s\S]*?\$\$;/.exec(sql)?.[0];
+  assert.ok(fn, "set_keys(p_session text, p_keys jsonb)");
+  const list = /known_actions constant text\[\] := array\[([^\]]*)\]/.exec(fn)[1];
+  assert.deepEqual([...list.matchAll(/'(\w+)'/g)].map((m) => m[1]), ACTIONS);
+  assert.ok(fn.includes("'^[A-Za-z0-9]{1,24}$'"));
+  assert.match(fn, /pg_catalog\.length\(p_keys::text\) > 1024/);
+  assert.match(fn, /'status', 'invalid'/);
+  assert.match(fn, /'status', 'auth'/);
 });

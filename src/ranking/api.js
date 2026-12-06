@@ -37,7 +37,7 @@ export function createRankingApi({ url, anonKey, fetch, loginUrl = `${url}/funct
   }
 
   return {
-    /** `{ status: "ok", player }` ({ display_name, sleigh, hat, achievements, coal_total, best }), or auth / error. */
+    /** `{ status: "ok", player }` ({ display_name, sleigh, hat, achievements, coal_total, best, keys }), or auth / error. */
     async me(session) {
       const r = await rpc("me", { p_session: session });
       if (r?.status === "ok") return typeof r.player?.display_name === "string" ? { status: "ok", player: r.player } : ERROR;
@@ -62,6 +62,10 @@ export function createRankingApi({ url, anonKey, fetch, loginUrl = `${url}/funct
     /** ok / auth / locked / error. */
     async setCosmetics(session, sleigh, hat) {
       return answer(await rpc("set_cosmetics", { p_session: session, p_sleigh: sleigh, p_hat: hat }), ["ok", "auth", "locked"]);
+    },
+    /** ok / auth / invalid / error. */
+    async setKeys(session, keys) {
+      return answer(await rpc("set_keys", { p_session: session, p_keys: keys }), ["ok", "auth", "invalid"]);
     },
     /** ok / error (revoke_session returns nothing). */
     async revoke(session) {

@@ -2,7 +2,7 @@
 -- Players and sessions behind DataGSM login, applied in the Supabase SQL editor. After that first run, a re-run deletes
 -- no data: it only recreates the functions (players and sessions are kept).
 -- anon never touches the tables directly: RLS is on with no policies, and the only way in is the SECURITY DEFINER
--- functions below. login_player is for the datagsm-login Edge Function (service_role) only; the browser calls the six
+-- functions below. login_player is for the datagsm-login Edge Function (service_role) only; the browser calls the seven
 -- player RPCs with its game session token, which the server keeps only as a sha256 hex.
 
 -- ============================================================================================================
@@ -31,6 +31,9 @@ create table if not exists public.players (
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now()
 );
+
+-- Added after the first release: the player's key settings (null = the game's defaults).
+alter table public.players add column if not exists keys jsonb;
 
 create index if not exists players_board_idx on public.players (best desc, best_at asc) where best is not null;
 
@@ -113,7 +116,8 @@ begin
     'hat', v_row.hat,
     'achievements', v_row.achievements,
     'coal_total', v_row.coal_total,
-    'best', v_row.best
+    'best', v_row.best,
+    'keys', v_row.keys
   ));
 end;
 $$;
@@ -279,6 +283,57 @@ begin
 end;
 $$;
 
+-- Saves the key settings. Only the shape is checked (known actions, at most two key codes each, code-like strings);
+-- the game cleans what it loads (src/keymap.js cleanKeys), so a bad map can't lock a player out.
+create or replace function public.set_keys(p_session text, p_keys jsonb)
+returns json
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  -- ACTIONS in src/keymap.js
+  known_actions constant text[] := array['up', 'down', 'bear', 'train', 'coal', 'use', 'pause', 'mute'];
+  v_id bigint := public.session_player(p_session);
+  v_action text;
+  v_codes jsonb;
+begin
+  if v_id is null then
+    return pg_catalog.json_build_object('status', 'auth');
+  end if;
+
+  if p_keys is null or pg_catalog.jsonb_typeof(p_keys) <> 'object' or pg_catalog.length(p_keys::text) > 1024 then
+    return pg_catalog.json_build_object('status', 'invalid');
+  end if;
+
+  for v_action, v_codes in select e.key, e.value from pg_catalog.jsonb_each(p_keys) e loop
+    if not (v_action = any (known_actions)) or pg_catalog.jsonb_typeof(v_codes) <> 'array' then
+      return pg_catalog.json_build_object('status', 'invalid');
+    end if;
+    if pg_catalog.jsonb_array_length(v_codes) > 2
+       or exists (select 1 from pg_catalog.jsonb_array_elements(v_codes) c(code)
+                   where pg_catalog.jsonb_typeof(c.code) <> 'string')
+    then
+      return pg_catalog.json_build_object('status', 'invalid');
+    end if;
+    if exists (select 1 from pg_catalog.jsonb_array_elements_text(v_codes) t(code)
+                where t.code !~ '^[A-Za-z0-9]{1,24}$')
+    then
+      return pg_catalog.json_build_object('status', 'invalid');
+    end if;
+  end loop;
+
+  update public.players p
+     set keys = p_keys, updated_at = pg_catalog.now()
+   where p.id = v_id;
+  if not found then
+    return pg_catalog.json_build_object('status', 'auth');
+  end if;
+
+  return pg_catalog.json_build_object('status', 'ok');
+end;
+$$;
+
 create or replace function public.revoke_session(p_session text)
 returns void
 language sql
@@ -298,10 +353,12 @@ revoke execute on function public.submit_score(text, int) from public, authentic
 revoke execute on function public.top_scores(text) from public, authenticated;
 revoke execute on function public.save_progress(text, text[], int) from public, authenticated;
 revoke execute on function public.set_cosmetics(text, text, text) from public, authenticated;
+revoke execute on function public.set_keys(text, jsonb) from public, authenticated;
 revoke execute on function public.revoke_session(text) from public, authenticated;
 grant execute on function public.me(text) to anon;
 grant execute on function public.submit_score(text, int) to anon;
 grant execute on function public.top_scores(text) to anon;
 grant execute on function public.save_progress(text, text[], int) to anon;
 grant execute on function public.set_cosmetics(text, text, text) to anon;
+grant execute on function public.set_keys(text, jsonb) to anon;
 grant execute on function public.revoke_session(text) to anon;
