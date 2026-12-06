@@ -1,5 +1,6 @@
 import { TITLE, GAME_URL, VIEW_W, VIEW_H, COURSE_SEED } from "./config.js";
 import { fitScale } from "./scale.js";
+import { canFullscreen, toggleFullscreen, fullscreenKey } from "./ui/fullscreen.js";
 import { createLoop } from "./loop.js";
 import { createInput } from "./input.js";
 import { createGame, startGame, setPaused, endRun, stepGame, toTitle } from "./game/state.js";
@@ -147,6 +148,8 @@ function startGameApp() {
       setTimeout(() => (btn.textContent = label), 1500);
     },
     onMute: toggleMute,
+    fullscreen: canFullscreen(document),
+    onFullscreen: () => toggleFullscreen(document),
     ranking: rankingOn,
     onRanking() {
       blip();
@@ -165,6 +168,8 @@ function startGameApp() {
   });
   ui.showTitle(best);
   ui.setMuted(audio.muted);
+  ui.setFullscreen(false);
+  document.addEventListener("fullscreenchange", () => ui.setFullscreen(Boolean(document.fullscreenElement)));
 
   // ---- versus: a 2-player race over Supabase Realtime Broadcast (see src/versus/)
   let vs = null; // the room session, from 방 만들기 / 참가 until 나가기
@@ -508,6 +513,11 @@ function startGameApp() {
   // Keys typed into the nickname field are text: startsRun, opensHowto and the input actions all skip text fields.
   // The room panel takes only Esc (leave); its buttons and fields handle the rest.
   window.addEventListener("keydown", (e) => {
+    if (fullscreenKey(e)) {
+      e.preventDefault();
+      toggleFullscreen(document);
+      return;
+    }
     if (vsPanel) {
       if (!leavesVersus(e)) return;
       e.preventDefault();

@@ -163,6 +163,7 @@ body {
   cursor: pointer;
   pointer-events: auto;
 }
+#overlay .full { right: calc(var(--s) * 17px); }
 #overlay .mute svg { display: block; width: 100%; height: 100%; }
 #overlay .mute[aria-pressed="true"] { color: #a8bedc; border-color: #a8bedc; }
 #overlay .mute:hover { filter: brightness(1.2); }

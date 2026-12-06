@@ -2,7 +2,7 @@ import { howtoSections } from "./howto.js";
 import { isTextEntry } from "../input.js";
 import { rankFor } from "../game/rank.js";
 
-export const TITLE_KEYS = "↑↓ / W S 이동 · Space 선물 투하 · Shift 아이템 · P/Esc 일시정지 · M 음소거 · H 게임 방법";
+export const TITLE_KEYS = "↑↓ / W S 이동 · Space 선물 투하 · Shift 아이템 · P/Esc 일시정지 · M 음소거 · F 전체화면 · H 게임 방법";
 
 /** How-to sections per column, balanced by rendered line count (rows of a 2-column grid would pair tall with short). */
 export const HOWTO_COLUMNS = [
@@ -110,6 +110,10 @@ const SPEAKER = "M1 3h2v3H1zM3 2h1v5H3zM4 1h1v7H4z";
 const svg = (extra) =>
   `<svg viewBox="0 0 10 9" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="${SPEAKER}${extra}"/></svg>`;
 const SPEAKER_ON = svg("M6 3h1v3H6zM8 1h1v7H8z");
+// full screen: four corners pointing out; out of full screen: pointing in
+const corners = (d) => `<svg viewBox="0 0 10 9" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`;
+const FULL_ON = corners("M1 1h3v1H2v2H1zM6 1h3v3H8V2H6zM1 5h1v2h2v1H1zM8 5h1v3H6V7h2z");
+const FULL_OFF = corners("M3 1h1v3H1V3h2zM6 1h1v2h2v1H6zM1 5h3v3H3V6H1zM6 5h3v1H7v2H6z");
 const SPEAKER_OFF = svg("M6 3h1v1H6zM8 3h1v1H8zM7 4h1v1H7zM6 5h1v1H6zM8 5h1v1H8z");
 
 function el(tag, className, text) {
@@ -134,7 +138,7 @@ function button(label, onClick, className = "") {
  * `root` is the overlay div laid over the canvas.
  */
 export function createOverlay(root, handlers) {
-  const { onStart, onHowto, onHowtoClose, onRetry, onSaveCard, onCopy, onMute } = handlers;
+  const { onStart, onHowto, onHowtoClose, onRetry, onSaveCard, onCopy, onMute, onFullscreen } = handlers;
   const { ranking: rankingOn, onRanking, onRankingClose, onSubmitRanking } = handlers;
   const { versus: versusOn, onVersus } = handlers;
 
@@ -245,6 +249,10 @@ export function createOverlay(root, handlers) {
   const screens = [title, howto, banner, pause, result, board];
   for (const s of screens) s.hidden = true;
   root.append(...screens, mute);
+  // full screen, left of the speaker; none where the browser has no full screen (iPhone Safari)
+  const full = button("", () => onFullscreen?.(), "mute full");
+  full.hidden = !handlers.fullscreen;
+  root.append(full);
 
   function hideAll() {
     for (const s of screens) s.hidden = true;
@@ -291,6 +299,10 @@ export function createOverlay(root, handlers) {
       mute.innerHTML = muted ? SPEAKER_OFF : SPEAKER_ON;
       mute.setAttribute("aria-label", muted ? "소리 켜기" : "음소거");
       mute.setAttribute("aria-pressed", String(muted));
+    },
+    setFullscreen(on) {
+      full.innerHTML = on ? FULL_OFF : FULL_ON;
+      full.setAttribute("aria-label", on ? "전체화면 끝내기" : "전체화면");
     },
     /** `nickname` prefills the ranking entry, which starts fresh for every run. `versus`: a race's result. */
     showResult(summary, nickname = "", versus = false) {

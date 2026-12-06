@@ -46,7 +46,7 @@ export function howtoSections() {
     {
       id: "controls",
       title: "조작",
-      items: ["↑↓ / W S 이동 · Space 선물 투하", "P/Esc 일시정지 · M 음소거 · Shift 아이템"],
+      items: ["↑↓ / W S 이동 · Space 선물 투하", "P/Esc 일시정지 · M 음소거 · Shift 아이템 · F 전체화면"],
     },
     {
       id: "score",

@@ -122,7 +122,7 @@ test("the items section follows score and its numbers come from the constants", 
 
 test("the Shift key is hinted in the controls and on the title screen", () => {
   const controls = howtoSections().find((s) => s.id === "controls").items;
-  assert.equal(controls[1], "P/Esc 일시정지 · M 음소거 · Shift 아이템");
+  assert.equal(controls[1], "P/Esc 일시정지 · M 음소거 · Shift 아이템 · F 전체화면");
   assert.ok(TITLE_KEYS.includes("Shift 아이템"));
   assert.ok(TITLE_KEYS.endsWith(" · H 게임 방법"));
 });
