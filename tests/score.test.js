@@ -70,6 +70,9 @@ test("a miss drops the combo one step (to the start of the step below) and keeps
   s.streak = 6; // x3, at the step's start
   onMiss(s);
   assert.equal(multiplier(s.streak), 2);
+  s.streak = 20; // past the x5 cap: still one step down, to x4
+  onMiss(s);
+  assert.equal(s.streak, 9);
   s.streak = 2; // x1 stays x1
   onMiss(s);
   assert.equal(s.streak, 0);

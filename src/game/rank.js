@@ -1,5 +1,5 @@
-// Tuned in Task 11 with headless bots: random/idle play stays 인턴 요정, a careful run
-// lands in 정규직 루돌프, and 산타 본부장 needs a near-perfect combo run.
+// Tuned with headless bots; the current thresholds are from the last note below. Task 11 first set them so random/idle
+// play stays 인턴 요정, a careful run lands in 정규직 루돌프, and 산타 본부장 needs a near-perfect combo run.
 // Task 14 (harder crows): 팀장 눈사람 35000 -> 30000, so a strong run that falls late in stage 3 keeps its tier.
 // Task 20 (height bonus up to x1.5; only a house's first gift scores): 팀장 눈사람 30000 -> 40000, 산타 본부장
 // 70000 -> 110000. On seed 1225, one gift into each of the 149 reachable houses with no combo break scores 82250 all
