@@ -128,6 +128,11 @@ test("the Shift key is hinted in the controls and on the title screen", () => {
   assert.ok(titleKeysText(DEFAULT_KEYS).endsWith(" · H 게임 방법 · C 꾸미기"));
 });
 
+test("the items line follows the use key", () => {
+  const items = howtoSections(assignKey(DEFAULT_KEYS, "use", 0, "KeyE")).find((s) => s.id === "items").items;
+  assert.equal(items[0], "E/오른Shift로 사용 · 한 번에 하나만 보관");
+});
+
 test("every how-to section is assigned to exactly one column", () => {
   const ids = howtoSections().map((s) => s.id).sort();
   assert.deepEqual(HOWTO_COLUMNS.flat().sort(), ids);

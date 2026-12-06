@@ -1,12 +1,17 @@
 import { howtoSections } from "./howto.js";
 import { isTextEntry } from "../input.js";
 import { rankFor } from "../game/rank.js";
-import { DEFAULT_KEYS, keysText } from "../keymap.js";
+import { DEFAULT_KEYS, keysText, keyLabel } from "../keymap.js";
 
 /** The keys line under the title, from the current action→keys map. */
 export function titleKeysText(keys) {
   const k = (action) => keysText(keys, action);
   return `${k("up")} 위 · ${k("down")} 아래 · ${k("bear")} 곰인형 · ${k("train")} 기차 · ${k("coal")} 석탄 · ${k("use")} 아이템 · ${k("pause")} 일시정지 · ${k("mute")} 음소거 · F 전체화면 · H 게임 방법 · C 꾸미기`;
+}
+
+/** The pause panel's line: how to get back, with the current pause keys. */
+export function pauseKeysText(keys) {
+  return keys.pause.length ? `${keys.pause.map(keyLabel).join(" 또는 ")}로 복귀` : "일시정지 키 없음";
 }
 
 /** How-to sections per column, balanced by rendered line count (rows of a 2-column grid would pair tall with short). */
@@ -157,7 +162,7 @@ function button(label, onClick, className = "") {
 export function createOverlay(root, handlers) {
   const { onStart, onHowto, onHowtoClose, onRetry, onSaveCard, onCopy, onMute, onFullscreen } = handlers;
   const { ranking: rankingOn, onRanking, onRankingClose, onLogin, onLogout } = handlers;
-  const { versus: versusOn, onVersus, onWardrobe } = handlers;
+  const { versus: versusOn, onVersus, onWardrobe, onKeys } = handlers;
 
   // login: the only way in (except ?dev on localhost)
   const login = el("section", "screen panel login");
@@ -193,6 +198,8 @@ export function createOverlay(root, handlers) {
   titleButtons.append(versusBtn);
   const wardrobeBtn = button("꾸미기·업적", () => onWardrobe());
   titleButtons.append(wardrobeBtn);
+  const keysBtn = button("키 설정", () => onKeys());
+  titleButtons.append(keysBtn);
   const bestLine = el("p", "best");
   const titleKeys = el("p", "keys");
   // who is playing (player text: textContent only) and 로그아웃
@@ -214,9 +221,15 @@ export function createOverlay(root, handlers) {
   const howtoBody = el("div", "howto-body");
   const columns = HOWTO_COLUMNS.map(() => el("div", "howto-col"));
   howtoBody.append(...columns);
-  // the title's keys line and the how-to text name the current keys; redrawn by setKeys
+  // pause
+  const pause = el("section", "screen panel pause");
+  const pauseKeys = el("p", "keys");
+  pause.append(el("h2", "", "잠깐 커피 타임 ☕"), pauseKeys);
+
+  // the title's keys line, the how-to text and the pause line name the current keys; redrawn by setKeys
   function drawKeys(keys) {
     titleKeys.textContent = titleKeysText(keys);
+    pauseKeys.textContent = pauseKeysText(keys);
     for (const col of columns) col.replaceChildren();
     for (const sec of howtoSections(keys)) {
       const box = el("div", `howto-sec ${sec.id}`);
@@ -236,9 +249,6 @@ export function createOverlay(root, handlers) {
   // stage banner
   const banner = el("div", "screen banner");
 
-  // pause
-  const pause = el("section", "screen panel pause");
-  pause.append(el("h2", "", "잠깐 커피 타임 ☕"), el("p", "keys", "P 또는 Esc로 복귀"));
 
   // result
   const result = el("section", "screen panel result");
@@ -399,6 +409,9 @@ export function createOverlay(root, handlers) {
       entryStatus.textContent = rankStatusText(state);
       entryStatus.hidden = entryStatus.textContent === "";
       reloginBtn.hidden = state?.status !== "auth";
+    },
+    focusKeysButton() {
+      keysBtn.focus();
     },
     focusWardrobeButton() {
       wardrobeBtn.focus();

@@ -75,7 +75,7 @@ export function howtoSections(keys = DEFAULT_KEYS) {
       id: "items",
       title: "아이템",
       items: [
-        "Shift로 사용 · 한 번에 하나만 보관",
+        `${k("use")}로 사용 · 한 번에 하나만 보관`,
         `빨간 코: ${ITEM_DUR.nose}초 동안 모든 집이 불 켜진 집 (x${LIT_BONUS})`,
         `목도리: ${ITEM_DUR.scarf}초 동안 까마귀 한 번 막기`,
         `선물 자석: ${ITEM_DUR.magnet}초 동안 선물이 주문한 집 굴뚝으로`,

@@ -339,6 +339,25 @@ body {
 #overlay .ach-count { color: #8cd270; }
 #overlay .ach-reward { color: #8cd270; }
 #overlay .ach-reward::before { content: "→ "; }
+#overlay .keyset { width: calc(var(--s) * 200px); max-height: calc(var(--s) * 172px); gap: calc(var(--s) * 2px); }
+#overlay .key-list { display: flex; flex-direction: column; gap: calc(var(--s) * 1px); width: 100%; }
+#overlay .key-row {
+  display: grid;
+  grid-template-columns: 1fr auto calc(var(--s) * 40px) calc(var(--s) * 40px);
+  align-items: center;
+  gap: calc(var(--s) * 2px);
+  font-size: calc(var(--s) * 4.5px);
+  text-align: left;
+}
+#overlay .key-none { color: #ff6a5a; }
+/* fixed columns: a hidden 없음 must not pull the slots left */
+#overlay .key-name { grid-column: 1; }
+#overlay .key-none { grid-column: 2; }
+#overlay .key-slot[data-slot="0"] { grid-column: 3; }
+#overlay .key-slot[data-slot="1"] { grid-column: 4; }
+#overlay .key-slot { font-size: calc(var(--s) * 4.5px); padding: calc(var(--s) * 1px) calc(var(--s) * 2px); }
+#overlay .key-slot.capturing { background: #6a3e0c; border-color: #ffd85a; color: #ffd85a; }
+#overlay .key-hint { font-size: calc(var(--s) * 4px); color: #a8bedc; }
 #overlay .result-ach { font-size: calc(var(--s) * 4.5px); color: #8cd270; }
 
 /* an achievement note just under the HUD band, over every screen; it never takes clicks */

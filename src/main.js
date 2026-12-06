@@ -3,7 +3,7 @@ import { fitScale } from "./scale.js";
 import { canFullscreen, toggleFullscreen, fullscreenKey } from "./ui/fullscreen.js";
 import { createLoop } from "./loop.js";
 import { createInput } from "./input.js";
-import { DEFAULT_KEYS } from "./keymap.js";
+import { DEFAULT_KEYS, keysFor } from "./keymap.js";
 import { createGame, startGame, setPaused, endRun, stepGame, toTitle } from "./game/state.js";
 import { createFxManager } from "./render/fx.js";
 import { createRenderer, viewOf } from "./render/renderer.js";
@@ -31,6 +31,7 @@ import { SLEIGH } from "./game/world.js";
 import { ACHIEVEMENTS, newRunStats, trackEvents, unlockedNow } from "./game/achievements.js";
 import { createLocalProgress, createServerProgress } from "./game/progress.js";
 import { createWardrobe } from "./ui/wardrobe.js";
+import { createKeysPanel } from "./ui/keys-panel.js";
 
 import { isPhone } from "./ui/mobile.js";
 
@@ -81,7 +82,17 @@ function startGameApp() {
   resize();
 
   const game = createGame(COURSE_SEED);
-  const input = createInput(window, () => DEFAULT_KEYS);
+  // the 키 설정 panel takes every keydown while it is open, before the game input and the title see it
+  let keysPanel = null;
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (!keysPanel?.handleKey(e)) return;
+      e.stopImmediatePropagation(); // the panel cancels the browser's default itself (not for Tab or a button's Enter)
+    },
+    true,
+  );
+  const input = createInput(window, () => keysFor(progress));
   const fxm = createFxManager();
   const renderer = createRenderer(canvas);
 
@@ -202,6 +213,10 @@ function startGameApp() {
       blip();
       openWardrobe();
     },
+    onKeys() {
+      blip();
+      keysPanel.show();
+    },
   });
   ui.setMuted(audio.muted);
   ui.setFullscreen(false);
@@ -233,6 +248,23 @@ function startGameApp() {
     showTitle();
     ui.focusWardrobeButton();
   }
+
+  // ---- 키 설정: saved at once (the server's answer is not waited for; the screen keeps the new keys)
+  keysPanel = createKeysPanel(ui, {
+    getKeys: () => keysFor(progress),
+    onChange(keys) {
+      blip();
+      progress.setKeys(keys);
+      ui.setKeys(keysFor(progress));
+    },
+    onClose() {
+      blip();
+      keysPanel.hide();
+      input.reset();
+      showTitle();
+      ui.focusKeysButton();
+    },
+  });
 
   // ---- versus: a 2-player race over Supabase Realtime Broadcast (see src/versus/)
   let vs = null; // the room session, from 방 만들기 / 참가 until 나가기
@@ -421,6 +453,7 @@ function startGameApp() {
   function showLoginScreen(error = null) {
     player = session = null;
     best = 0;
+    ui.setKeys(DEFAULT_KEYS);
     showLogin({ error });
   }
 
@@ -459,6 +492,7 @@ function startGameApp() {
     progress = prog;
     best = devMode ? loadBest(storage) : serverBest(who);
     game.look = progress.look;
+    ui.setKeys(keysFor(progress));
     showTitle();
     const room = store.pendingRoom.get();
     if (room !== null && rankingOn) {

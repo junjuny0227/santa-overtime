@@ -86,7 +86,7 @@ test("the title keys hint each gift's own key and C", () => {
 const noop = () => {};
 const handlers = (extra = {}) => ({
   onStart: noop, onHowto: noop, onHowtoClose: noop, onRetry: noop, onSaveCard: noop, onCopy: noop, onMute: noop,
-  onRanking: noop, onRankingClose: noop, onVersus: noop, onWardrobe: noop, onLogin: noop, onLogout: noop, ...extra,
+  onRanking: noop, onRankingClose: noop, onVersus: noop, onWardrobe: noop, onKeys: noop, onLogin: noop, onLogout: noop, ...extra,
 });
 const buttonsIn = (root, label) => root.findAll((n) => n.tagName === "BUTTON" && n.textContent === label);
 
@@ -117,6 +117,28 @@ test("setKeys redraws the title keys line with the current keys", () => {
   ui.setKeys(assignKey(DEFAULT_KEYS, "bear", 0, "KeyJ"));
   assert.ok(line().includes("J 곰인형"));
   assert.equal(line().includes("A 곰인형"), false);
+});
+
+test("the pause panel names the current pause keys", () => {
+  const root = fakeDom();
+  const ui = createOverlay(root, handlers());
+  ui.showPause(true);
+  const line = () => root.byClass("pause")[0].byClass("keys")[0].textContent;
+  assert.equal(line(), "Esc 또는 P로 복귀");
+  ui.setKeys(assignKey(DEFAULT_KEYS, "pause", 1, "KeyQ"));
+  assert.equal(line(), "Esc 또는 Q로 복귀");
+  ui.setKeys({ ...DEFAULT_KEYS, pause: [] });
+  assert.equal(line(), "일시정지 키 없음");
+});
+
+test("the title's 키 설정 button calls onKeys", () => {
+  const root = fakeDom();
+  let opened = 0;
+  createOverlay(root, handlers({ onKeys: () => opened++ })).showTitle(0);
+  const [btn] = buttonsIn(root, "키 설정");
+  assert.ok(btn.shown);
+  btn.click();
+  assert.equal(opened, 1);
 });
 
 test("toast shows and hides after 2 s", (t) => {
