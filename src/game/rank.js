@@ -15,6 +15,9 @@
 // Then set by the user: 신입 엘프 10000, 정규직 루돌프 25000, 팀장 눈사람 40000, 산타 본부장 70000. Careful bots: the
 // two that fall in stage 3 (16950, 23360) are 신입, finishers 29460 정규직 and 40920 / 60790 팀장; 본부장 needs a run
 // with only a few misses (flawless 102770 / 113945). Random play (at most 1450) stays 인턴.
+// Orders and the perfect bonus (task 4 bots, seed 1225, items, medians of 10): good ~81k (~88k when it aims half its drops),
+// careful ~30k, sloppy ~19k, random 120. 산타 본부장 70000 -> 85000 (set by the user): good bots reach it 3/10 unaimed,
+// 7/10 aiming half; careful and sloppy bots never do.
 // Items: the nose makes any house lit and the magnet reaches more chimneys, so the leaderboard cap (supabase/
 // school.sql) now bounds every house on seed 1225 delivered once, all lit, all high and all perfect, no break, plus the energy drink's extra combo step: 211680 (cap 215000).
 export const RANKS = [
@@ -22,7 +25,7 @@ export const RANKS = [
   { min: 10000, title: "신입 엘프" },
   { min: 25000, title: "정규직 루돌프" },
   { min: 40000, title: "팀장 눈사람" },
-  { min: 70000, title: "산타 본부장" },
+  { min: 85000, title: "산타 본부장" },
 ];
 
 /** Title of the highest RANKS entry whose min <= score. */
