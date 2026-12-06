@@ -19,7 +19,7 @@ import { createRankingApi } from "./ranking/api.js";
 import { rankingEnabled } from "./ranking/validate.js";
 import { beginLogin, readCallback } from "./auth/pkce.js";
 import { createSessionStore } from "./auth/session.js";
-import { bootStep, loginErrorFor, mergePending, submitPending } from "./auth/boot.js";
+import { bootStep, loginErrorFor, submitPending, settleRun, forgetPlayer } from "./auth/boot.js";
 import { createVersusUi, roomLink } from "./ui/versus.js";
 import { createSession } from "./versus/session.js";
 import { makeCode, cleanCode, codeOk } from "./versus/room.js";
@@ -433,11 +433,15 @@ function startGameApp() {
     await checkSession(store.token());
   }
 
-  // a run kept while the session was gone goes up first, so me() already counts it
+  // me() says whose session this is; a run kept for that same player then goes up (another player's is dropped),
+  // and me() is asked again so the title counts it
   async function checkSession(token) {
     ui.showLogin({ busy: true });
-    await submitPending(rankingApi, store, token);
-    const r = await rankingApi.me(token);
+    let r = await rankingApi.me(token);
+    if (r.status === "ok" && (await submitPending(rankingApi, store, token, r.player.display_name)) === "sent") {
+      const again = await rankingApi.me(token);
+      if (again.status === "ok") r = again;
+    }
     if (r.status === "auth") store.clear();
     if (r.status !== "ok") return showLoginScreen(r.status === "auth" ? null : "failed");
     enter(r.player, token, createServerProgress({ api: rankingApi, session: token, player: r.player }));
@@ -469,7 +473,9 @@ function startGameApp() {
     const token = session;
     ui.showLogin({ busy: true });
     if (token) await rankingApi.revoke(token);
-    store.clear();
+    forgetPlayer(store, storage);
+    best = 0;
+    myRank = null;
     progress = null;
     showLoginScreen();
   }
@@ -488,19 +494,20 @@ function startGameApp() {
     if (!session) return;
     const run = resultRun;
     const token = session;
+    const owner = player.display_name;
+    const prog = progress;
     ui.setRankLine({ status: "submitting" });
     // both requests leave now, on the result screen: never once the next run has started
-    let [r, saved] = await Promise.all([rankingApi.submit(token, score), progress.flush()]);
-    if (r.status === "ok") myRank = { rank: r.rank, best: r.best };
-    if (r.status === "auth" || saved.status === "auth") {
-      store.pendingResult.set(mergePending(store.pendingResult.get(), { score, ...progress.unsent() }));
-      if (session === token) {
-        store.clear();
-        player = session = null;
-      }
-      r = { status: "auth" };
+    const [r, saved] = await Promise.all([rankingApi.submit(token, score), prog.flush()]);
+    // an answer that arrives after logout (or someone else's login) is dropped whole
+    const line = settleRun({ store, sentWith: token, current: session, owner, score, unsent: () => prog.unsent(), r, saved });
+    if (!line) return;
+    if (line.status === "ok") myRank = { rank: line.rank, best: line.best };
+    if (line.status === "auth") {
+      store.clear();
+      player = session = null;
     }
-    if (run === resultRun) ui.setRankLine(r);
+    if (run === resultRun) ui.setRankLine(line);
   }
 
   async function openRanking(from) {

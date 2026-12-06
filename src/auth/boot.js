@@ -1,3 +1,5 @@
+import { BEST_KEY } from "../game/best.js";
+
 // What the page does first (the login gate), and a finished run that waits for a login.
 
 const DEV_HOSTS = ["localhost", "127.0.0.1"];
@@ -21,10 +23,14 @@ export function loginErrorFor(callback) {
 
 const okRun = (r) => r && typeof r === "object" && Number.isFinite(r.score) && Array.isArray(r.unlocked) && Number.isFinite(r.coal);
 
-/** A run that could not be sent, folded into one already waiting: the best score, all ids, the coal summed. */
+/**
+ * A run that could not be sent, folded into one already waiting for the same player (`owner`, the display name me()
+ * gave): the best score, all ids, the coal summed. Another player's waiting run is replaced, never merged.
+ */
 export function mergePending(old, run) {
-  if (!okRun(old)) return { score: run.score, unlocked: [...run.unlocked], coal: run.coal };
+  if (!okRun(old) || old.owner !== run.owner) return { owner: run.owner, score: run.score, unlocked: [...run.unlocked], coal: run.coal };
   return {
+    owner: run.owner,
     score: Math.max(old.score, run.score),
     unlocked: [...new Set([...old.unlocked, ...run.unlocked])],
     coal: old.coal + run.coal,
@@ -34,14 +40,19 @@ export function mergePending(old, run) {
 const RETRY = new Set(["auth", "error"]);
 
 /**
- * Sends the run kept in `store.pendingResult` (once, after a new login). "kept": the server said auth or could not be
- * reached, so it stays for the next time; "sent": it got an answer and is cleared; "none": nothing was waiting.
+ * Sends the run kept in `store.pendingResult` (once, after me() confirmed who `session` belongs to: `owner`).
+ * "discarded": it was another player's (a shared PC), so it is dropped unsent; "kept": the server said auth or could
+ * not be reached, so it stays for the next time; "sent": it got an answer and is cleared; "none": nothing was waiting.
  */
-export async function submitPending(api, store, session) {
+export async function submitPending(api, store, session, owner) {
   const run = store.pendingResult.get();
   if (!okRun(run)) {
     if (run !== null) store.pendingResult.clear();
     return "none";
+  }
+  if (typeof run.owner !== "string" || run.owner !== owner) {
+    store.pendingResult.clear();
+    return "discarded";
   }
   const r = await api.submit(session, run.score);
   if (RETRY.has(r.status)) return "kept";
@@ -51,4 +62,27 @@ export async function submitPending(api, store, session) {
   }
   store.pendingResult.clear();
   return "sent";
+}
+
+/**
+ * The result screen's submit came back. `sentWith` is the session it went out with, `current` the session now: if
+ * they differ (logged out, someone else in) the answer is stale and nothing happens (null). Otherwise an auth answer
+ * keeps the run for `owner` and reads `{ status: "auth" }`; any other answer is the submit's own.
+ */
+export function settleRun({ store, sentWith, current, owner, score, unsent, r, saved }) {
+  if (current !== sentWith) return null;
+  if (r.status !== "auth" && saved.status !== "auth") return r;
+  store.pendingResult.set(mergePending(store.pendingResult.get(), { owner, score, ...unsent() }));
+  return { status: "auth" };
+}
+
+/** Logout: the session, a run kept for its player and this browser's best score all go (a shared school PC). */
+export function forgetPlayer(store, local) {
+  store.clear();
+  store.pendingResult.clear();
+  try {
+    local?.removeItem(BEST_KEY);
+  } catch {
+    // blocked storage: nothing was kept there
+  }
 }

@@ -1,9 +1,9 @@
-const KEY = "santa-overtime:best";
+export const BEST_KEY = "santa-overtime:best";
 
 /** Stored best score; 0 when storage is missing, blocked or holds junk. */
 export function loadBest(storage) {
   try {
-    const n = Number(storage?.getItem(KEY));
+    const n = Number(storage?.getItem(BEST_KEY));
     return Number.isFinite(n) && n > 0 ? n : 0;
   } catch {
     return 0;
@@ -19,7 +19,7 @@ export function saveBest(storage, score, known = 0) {
   const isNewBest = score > prev;
   if (isNewBest) {
     try {
-      storage.setItem(KEY, String(score));
+      storage.setItem(BEST_KEY, String(score));
     } catch {
       // private mode or blocked storage: play on without saving
     }
