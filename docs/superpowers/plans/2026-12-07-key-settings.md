@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Q 바꾸기 + Space 투하를 선물별 던지기 키(곰인형 J, 기차 K, 석탄 L)로 바꾸고, 모든 게임 키를 플레이어가 바꿔 학교 계정에 저장할 수 있게 한다.
+**Goal:** Q 바꾸기 + Space 투하를 선물별 던지기 키(곰인형 A, 기차 S, 석탄 D)로 바꾸고, 모든 게임 키를 플레이어가 바꿔 학교 계정에 저장할 수 있게 한다.
 
 **Architecture:** `src/keymap.js`가 동작→키 목록 맵(`keys`)과 그 규칙(정리, 할당, 표시)을 맡는다. `input.js`는 현재 맵으로 keydown을 동작으로 바꾼다. 맵은 progress(서버 `players.keys` / dev는 localStorage)에 저장되고, 타이틀의 "키 설정" 패널이 맵을 바꾼다.
 
@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - 동작 id와 순서: `up, down, bear, train, coal, use, pause, mute`. 이름: 위, 아래, 곰인형 던지기, 기차 던지기, 석탄 던지기, 아이템, 일시정지, 음소거.
-- 기본 키: up `ArrowUp, KeyW` · down `ArrowDown, KeyS` · bear `KeyJ` · train `KeyK` · coal `KeyL` · use `ShiftLeft, ShiftRight` · pause `Escape, KeyP` · mute `KeyM`.
+- 기본 키: up `ArrowUp` · down `ArrowDown` · bear `KeyA` · train `KeyS` · coal `KeyD` · use `ShiftLeft, ShiftRight` · pause `Escape, KeyP` · mute `KeyM`.
 - 한 동작에 키 최대 2개. 한 키는 한 동작에만.
 - 설정할 수 없는 키: `Enter, NumpadEnter, Tab, KeyF, KeyH, KeyC, Backspace, Delete, ControlLeft, ControlRight, MetaLeft, MetaRight` (Backspace·Delete는 키 설정 중 "지우기"용).
 - 점수·퍼펙트·자석·업적·석탄 규칙은 바꾸지 않는다. 대전은 영향 없음.
@@ -24,7 +24,7 @@
 
 ## Review Focus
 
-1. 키를 누른 채 그 키를 다른 동작으로 바꾸면(예: W를 누른 채 W를 곰인형으로) keyup 때 원래 동작(up)이 풀려야 한다 — 안 그러면 썰매가 계속 올라간다. → Task 1 테스트.
+1. 키를 누른 채 그 키를 다른 동작으로 바꾸면(예: ↑를 누른 채 ↑를 곰인형으로) keyup 때 원래 동작(up)이 풀려야 한다 — 안 그러면 썰매가 계속 올라간다. → Task 1 테스트.
 2. 서버/저장소에서 온 이상한 keys(null, 문자열, 모르는 동작, 중복 키, 3개 이상, 설정 불가 키) → 항상 플레이 가능한 맵, 예외 없음. → Task 1 테스트(`cleanKeys`), Task 3 테스트(서버 거절).
 3. 키 설정 중 누른 키(M, H, C, Esc, Space)가 음소거·게임 방법·꾸미기·패널 닫기·출근 같은 다른 단축키로 새지 않아야 한다. Esc는 "취소"만. → Task 4 테스트.
 4. 타이틀에서 Space/Enter로 출근할 때, 그 키가 던지기 키로 설정돼 있어도 첫 프레임에 선물이 떨어지면 안 된다. → Task 2 테스트(input 단위) + Task 4 브라우저 확인.
@@ -53,14 +53,14 @@
 
 - [ ] **Step 1: 실패 테스트** — `tests/keymap.test.js`:
   - `DEFAULT_KEYS`가 Global Constraints와 같고, `cleanKeys(undefined)`·`cleanKeys("x")`·`cleanKeys(null)`이 기본값과 deepEqual(DEFAULT_KEYS와 참조는 다름).
-  - `cleanKeys({ bear: ["KeyW"] })`: up이 앞서 KeyW를 가지므로 `.bear` = `[]`, `.up` = `["ArrowUp","KeyW"]`.
+  - `cleanKeys({ bear: ["ArrowUp"] })`: up이 앞서 ArrowUp을 가지므로 `.bear` = `[]`, `.up` = `["ArrowUp"]`.
   - `cleanKeys({ bear: ["KeyA","KeyB","KeyD"], train: ["Enter","KeyF"], coal: [], zzz: ["KeyZ"], mute: "KeyM" })` → bear `["KeyA","KeyB"]`, train `[]`, coal `[]`, mute `["KeyM"]`(배열 아님 → 기본), 결과에 `zzz` 없음.
-  - `assignKey(DEFAULT_KEYS, "bear", 0, "KeyW")` → bear `["KeyW"]`, up `["ArrowUp"]`, DEFAULT_KEYS 불변. `assignKey(DEFAULT_KEYS, "bear", 1, "Space").bear` = `["KeyJ","Space"]`. `clearKey(DEFAULT_KEYS, "up", 1).up` = `["ArrowUp"]`.
+  - `assignKey(DEFAULT_KEYS, "bear", 0, "KeyP")` → bear `["KeyP"]`, pause `["Escape"]`, DEFAULT_KEYS 불변. `assignKey(DEFAULT_KEYS, "bear", 1, "Space").bear` = `["KeyA","Space"]`. `clearKey(DEFAULT_KEYS, "pause", 1).pause` = `["Escape"]`.
   - `bindable("Enter") === false`, `bindable("KeyF") === false`, `bindable("Escape") === true`, `bindable("Key J") === false`.
-  - `keysText(DEFAULT_KEYS, "up") === "↑/W"`, `"use" → "Shift"`, `"pause" → "Esc/P"`, 빈 동작 → `"없음"`.
+  - `keysText(DEFAULT_KEYS, "up") === "↑"`, `"use" → "Shift"`, `"pause" → "Esc/P"`, 빈 동작 → `"없음"`.
 - [ ] **Step 2: `tests/input.test.js` 갱신** — 가짜 target으로 `createInput(t, () => keys)`:
-  - `KeyJ` keydown → `consumePressed("bear") === true`; `Space` keydown(기본 맵) → 아무 동작 없음.
-  - Review Focus 1, `"keyup releases the action recorded at keydown"`: `KeyW` down → `isDown("up")`; keys를 `assignKey(keys, "bear", 0, "KeyW")`로 바꾼 뒤 `KeyW` up → `isDown("up") === false`.
+  - `KeyA` keydown → `consumePressed("bear") === true`; `Space` keydown(기본 맵) → 아무 동작 없음.
+  - Review Focus 1, `"keyup releases the action recorded at keydown"`: `ArrowUp` down → `isDown("up")`; keys를 `assignKey(keys, "bear", 0, "ArrowUp")`로 바꾼 뒤 `ArrowUp` up → `isDown("up") === false`.
   - ctrl/meta, 텍스트 입력, repeat 규칙은 기존 테스트 유지.
 - [ ] **Step 3: 실패 확인** — `node --test tests/keymap.test.js tests/input.test.js` → FAIL.
 - [ ] **Step 4: 구현** — keydown 때 `actionFor(getKeys(), e.code)`로 동작을 정하고 `code→action`을 기억했다가 keyup은 그 기억으로 푼다. `reset()`은 기억도 지운다. main.js는 `createInput(window, () => DEFAULT_KEYS)`로 바꾸고, 기존 `drop`/`swap` 동작을 임시로 유지하지 않는다 — 이 Task에서 main의 actions는 `drop: input.consumePressed("bear") || input.consumePressed("train") || input.consumePressed("coal")`, `swap: false`로 두어 게임이 계속 돈다(Task 2가 제대로 바꾼다).
@@ -88,13 +88,13 @@
   - world: `actions.throw = "bear"` → `w.gifts.at(-1).kind === "bear"`, 이벤트에 `{type:"drop", kind:"bear"}`; `"train"`·`"coal"`도. 쿨다운 중 throw는 선물 없음(기존 쿨다운 테스트를 throw로).
   - score: `newScore()`에 `held` 없음. gifts: `nextGift` export 없음. audio-cues: `swap` 큐 없음.
   - renderer: 기존 "held gift above the sleigh" 테스트를 "no gift is drawn above the sleigh"로 바꾼다.
-  - overlay: `titleKeysText(DEFAULT_KEYS) === "↑/W 위 · ↓/S 아래 · J 곰인형 · K 기차 · L 석탄 · Shift 아이템 · Esc/P 일시정지 · M 음소거 · F 전체화면 · H 게임 방법 · C 꾸미기"`; `ui.setKeys(assignKey(DEFAULT_KEYS,"bear",0,"KeyA"))` 뒤 타이틀 keys 줄에 `A 곰인형` 포함.
-  - howto: 조작 줄에 Q·Space 문구 없음, `J 곰인형` 포함. "말풍선의 선물을 Q로 골라 넣기" 줄은 `말풍선의 선물을 그 선물 키로 던지기 (곰인형 · 기차 · 석탄)`.
+  - overlay: `titleKeysText(DEFAULT_KEYS) === "↑ 위 · ↓ 아래 · A 곰인형 · S 기차 · D 석탄 · Shift 아이템 · Esc/P 일시정지 · M 음소거 · F 전체화면 · H 게임 방법 · C 꾸미기"`; `ui.setKeys(assignKey(DEFAULT_KEYS,"bear",0,"KeyJ"))` 뒤 타이틀 keys 줄에 `J 곰인형` 포함.
+  - howto: 조작 줄에 Q·Space 문구 없음, `A 곰인형` 포함. "말풍선의 선물을 Q로 골라 넣기" 줄은 `말풍선의 선물을 그 선물 키로 던지기 (곰인형 · 기차 · 석탄)`.
   - input (Review Focus 4) `"reset forgets a press made before a run starts"`: Space를 bear로 할당, Space keydown, `reset()`, `consumePressed("bear") === false`. 그리고 main의 `begin()`이 이미 `input.reset()`을 부르는지 확인(부르지 않으면 넣는다).
 - [ ] **Step 2: 실패 확인** — 해당 파일들 `node --test …` FAIL.
 - [ ] **Step 3: 구현** — `overlay.js`의 Space 주석("drop key")은 "Space는 게임 키로 설정될 수 있다"로 고친다(blockSpace 동작 유지). README "플레이 방법"의 Space/Q 줄을 새 키와 "키 설정에서 바꿀 수 있어요"로.
 - [ ] **Step 4: 통과 확인** — `npm test` PASS.
-- [ ] **Step 5: Commit** — `feat: throw each gift with its own key (J/K/L); drop Q swap and Space drop`
+- [ ] **Step 5: Commit** — `feat: throw each gift with its own key (A/S/D); drop Q swap and Space drop`
 
 ### Task 3: 서버 저장 (SQL, api, progress)
 
@@ -133,8 +133,8 @@
   - `keysFor(progress) -> keys` (main.js 또는 keymap.js의 순수 helper): `progress?.keys ?? DEFAULT_KEYS`.
   - main: 타이틀 버튼 → 패널 열기. window keydown 처리 맨 앞(capture 단계 리스너)에서 `keysPanel.handleKey(e)`가 true면 `preventDefault` + `stopImmediatePropagation` 하고 끝 — input의 리스너보다 먼저 등록. 닫을 때 `input.reset()`. `onChange` → `progress.setKeys(keys)`(결과 무시, 화면 값 유지) → `ui.setKeys(keysFor(progress))` → 패널 다시 그림. input `getKeys` = `() => keysFor(progress)`. 로그인 화면으로 갈 때 `ui.setKeys(DEFAULT_KEYS)`, 로그인 직후 `ui.setKeys(keysFor(progress))`. how-to 열 때 `howtoSections(keysFor(progress))`.
 - [ ] **Step 1: 실패 테스트** (`tests/keys-panel.test.js`):
-  - 열면 8줄, 기본 라벨(`↑`,`W`,`J`,`K`,`L`,`왼Shift`,`오른Shift`,`Esc`,`P`,`M`).
-  - 곰인형 첫 칸 클릭 → `키 입력…`; `KeyA` → onChange(bear `["KeyA"]`).
+  - 열면 8줄, 기본 라벨(`↑`,`↓`,`A`,`S`,`D`,`왼Shift`,`오른Shift`,`Esc`,`P`,`M`).
+  - 곰인형 첫 칸 클릭 → `키 입력…`; `KeyJ` → onChange(bear `["KeyJ"]`).
   - Review Focus 3: capturing 중 `KeyM` → onChange(mute에서 빠지고 bear에 M), `KeyH` → onChange 안 불림·`쓸 수 없는 키예요`, `Escape` → onChange·onClose 안 불림·패널 열림, `Space` → bear에 할당. 모두 `handleKey` true.
   - capturing 아닐 때 `Escape` → onClose. `Backspace`(capturing) → clearKey로 onChange. `기본값으로` → onChange(DEFAULT_KEYS와 deepEqual).
   - 빈 동작에 `없음`.
@@ -145,7 +145,7 @@
 - [ ] **Step 3: 구현** — 스타일은 wardrobe 패널을 따른다.
 - [ ] **Step 4: 폰트** — `node tools/font-charset.mjs > $HOME/.cache/santa-overtime-tools/chars.txt`; `git show 5b5c425:assets/fonts/Galmuri11.woff2 > $HOME/.cache/santa-overtime-tools/full.woff2`; `$HOME/.cache/santa-overtime-tools/venv/bin/pyftsubset $HOME/.cache/santa-overtime-tools/full.woff2 --text-file=$HOME/.cache/santa-overtime-tools/chars.txt --flavor=woff2 --output-file=assets/fonts/Galmuri11.woff2`. 기존 KS X 1001 한글 포함 유지, 크기 기록.
 - [ ] **Step 5: 통과 확인** — `npm test` PASS.
-- [ ] **Step 6: 브라우저 확인** — `npm run serve`, `http://localhost:8080/?dev`: 키 설정 열기 → 곰인형을 Space로 → 타이틀 안내 줄 바뀜 → Space로 출근해도 첫 프레임에 선물 없음 → J/K/L로 던지기 → 새로고침 후 유지(dev=localStorage) → 키 설정 중 M/H/Esc가 새지 않음. 스크린샷 `$HOME/.cache/santa-overtime-tools/keys-*.png`. 서버 끄기.
+- [ ] **Step 6: 브라우저 확인** — `npm run serve`, `http://localhost:8080/?dev`: 키 설정 열기 → 곰인형을 Space로 → 타이틀 안내 줄 바뀜 → Space로 출근해도 첫 프레임에 선물 없음 → A/S/D로 던지기 → 새로고침 후 유지(dev=localStorage) → 키 설정 중 M/H/Esc가 새지 않음. 스크린샷 `$HOME/.cache/santa-overtime-tools/keys-*.png`. 서버 끄기.
 - [ ] **Step 7: Commit** — `feat(ui): key settings panel on the title screen`
 
 ### Task 5: 배포 (사용자 확인)
