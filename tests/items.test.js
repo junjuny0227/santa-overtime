@@ -213,16 +213,16 @@ test("during the drink a miss keeps the combo", () => {
 test("magnet ignores delivered houses and far ones", () => {
   const done = stillWorld(20, 6);
   done.w.delivered.add(done.house);
-  const gift = { x: SLEIGH.x + 12, y: 60, vy: 0, vx: 0, y0: 60 };
+  const gift = { x: SLEIGH.x + 12, y: 60, vy: 0, vx: 0, y0: 60, kind: "bear" };
   assert.equal(magnetTarget(done.w, gift), null);
   done.w.gifts.push(gift);
   stepWorld(done.w, DT, NONE);
   assert.equal(gift.vx, 0);
 
   const far = stillWorld(MAGNET.reach + 12, 6);
-  assert.equal(magnetTarget(far.w, { x: SLEIGH.x + 12, y: 60, vy: 0, vx: 0, y0: 60 }), null);
+  assert.equal(magnetTarget(far.w, { x: SLEIGH.x + 12, y: 60, vy: 0, vx: 0, y0: 60, kind: "bear" }), null);
   const near = stillWorld(20, 6);
-  assert.equal(magnetTarget(near.w, { x: SLEIGH.x + 12, y: 60, vy: 0, vx: 0, y0: 60 }), near.house);
+  assert.equal(magnetTarget(near.w, { x: SLEIGH.x + 12, y: 60, vy: 0, vx: 0, y0: 60, kind: "bear" }), near.house);
 });
 
 test("magnet steers a gift into a scrolling chimney at every real stage speed", () => {
@@ -279,7 +279,7 @@ test("magnet never sends a gift off screen and caps its steering speed", () => {
 
 test("after the magnet ends a gift keeps its sideways speed", () => {
   const { w } = stillWorld(30, 0.05);
-  const gift = { x: SLEIGH.x + 12, y: 20, vy: 0, vx: 0, y0: 20 };
+  const gift = { x: SLEIGH.x + 12, y: 20, vy: 0, vx: 0, y0: 20, kind: "bear" };
   w.gifts.push(gift);
   run(w, 0.1);
   assert.equal(w.effects.magnet, 0);
@@ -300,4 +300,29 @@ test("effects end with the stage, silently", () => {
   assert.equal(w.done, true);
   assert.deepEqual(w.effects, { nose: 0, scarf: 0, magnet: 0, drink: 0 });
   assert.equal(types(ev, "item-end").length, 0);
+});
+
+test("magnet only pulls toward a house that ordered the gift's kind", () => {
+  // coal-order house 10 px right of the drop, bear-order house 30 px right
+  const mk = (bearOff) => {
+    const near = stillWorld(10, 6).house;
+    near.order = "coal";
+    const far = stillWorld(bearOff, 6).house;
+    far.order = "bear";
+    const w = createWorld({ ...STAGE, scroll: 0 }, { ...emptyCourse(), houses: [near, far] }, newScore());
+    w.effects.magnet = 6;
+    return { w, near, far };
+  };
+  const gift = (kind) => ({ x: SLEIGH.x + 12, y: 60, vy: 0, vx: 0, y0: 60, kind });
+  const a = mk(30);
+  assert.equal(magnetTarget(a.w, gift("bear")), a.far);
+  assert.equal(magnetTarget(a.w, gift("coal")), a.near);
+  assert.equal(magnetTarget(a.w, gift("train")), null);
+  const b = mk(MAGNET.reach + 12); // the bear house is out of range: no pull at all
+  assert.equal(magnetTarget(b.w, gift("bear")), null);
+  const g = gift("bear");
+  b.w.gifts.push(g);
+  stepWorld(b.w, DT, NONE);
+  assert.equal(g.vx, 0);
+  assert.notEqual(g.steered, true);
 });

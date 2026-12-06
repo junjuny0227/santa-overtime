@@ -10,12 +10,13 @@ export const ITEM_SIZE = 8;
 // magnet: reach is how far sideways (px) a chimney can be and still pull; pull is 1/s of vx per px; maxVx caps it
 export const MAGNET = { reach: 48, pull: 6, maxVx: 60 };
 
-// The undelivered house whose chimney the gift should steer toward: nearest sideways, opening still below the gift.
+// The undelivered house that ordered this gift's kind (coal included) whose chimney the gift should steer toward: nearest
+// sideways, opening still below the gift. Houses that want something else never pull; with none in range, null.
 export function magnetTarget(w, gift) {
   const gx = gift.x + 3;
   let best = null, bestD = MAGNET.reach;
   for (const house of w.course.houses) {
-    if (w.delivered.has(house)) continue;
+    if (w.delivered.has(house) || house.order !== gift.kind) continue;
     const c = chimneyRect(house, house.x - w.stage.scroll * w.t);
     if (c.y < gift.y + 6) continue; // the opening is already above the gift's bottom
     const d = Math.abs(c.x + c.w / 2 - gx);
