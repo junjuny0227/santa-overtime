@@ -1,0 +1,4 @@
+# Supabase CLI settings for this repo. The browser sends only the publishable key (sb_publishable_...), which is not a
+# JWT, so the gateway must not demand one for the login function; it checks the DataGSM code itself.
+[functions.datagsm-login]
+verify_jwt = false

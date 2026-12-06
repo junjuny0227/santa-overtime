@@ -12,7 +12,7 @@ const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0"))
 /** Whether this DataGSM account may play: active students (not withdrawn) and teachers. */
 export function eligible(info) {
   if (info?.status !== "ACTIVE") return false;
-  if (info.objectType === "STUDENT") return info.student?.role !== "WITHDRAWN";
+  if (info.objectType === "STUDENT") return Boolean(info.student) && info.student.role !== "WITHDRAWN";
   return info.objectType === "TEACHER";
 }
 

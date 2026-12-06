@@ -12,7 +12,7 @@ const constant = (name) => Number(new RegExp(`${name} constant int := (\\d+)`).e
 const PLAYER_RPCS = [
   "me(text)",
   "submit_score(text, int)",
-  "top_scores()",
+  "top_scores(text)",
   "save_progress(text, text[], int)",
   "set_cosmetics(text, text, text)",
   "revoke_session(text)",
@@ -67,4 +67,22 @@ test("the old leaderboard is dropped only behind a 사용자 확인 note", () =>
   assert.match(head, /drop table if exists public\.scores;/);
   assert.match(head, /drop function if exists public\.submit_score\(text, text, int\);/);
   assert.match(head, /drop function if exists public\.top_scores\(\);/);
+  assert.match(head, /drop function if exists public\.top_scores\(text\);/);
+});
+
+test("the first line warns that applying the file deletes the old leaderboard and needs confirming", () => {
+  const first = sql.split("\n")[0];
+  assert.doesNotMatch(first, /safe to re-run/);
+  assert.match(first, /public\.scores/);
+  assert.match(first, /확인/);
+});
+
+test("top_scores needs a live session: no anon grant without one, auth status for an unknown session", () => {
+  assert.doesNotMatch(sql, /grant execute on function public\.top_scores\(\) to/);
+  const fn = /create or replace function public\.top_scores\(p_session text\)[\s\S]*?\$\$;/.exec(sql)?.[0];
+  assert.ok(fn, "top_scores(p_session text)");
+  assert.match(fn, /public\.session_player\(p_session\) is null/);
+  assert.match(fn, /'status', 'auth'/);
+  assert.match(fn, /'rows'/);
+  assert.match(fn, /limit 20/);
 });

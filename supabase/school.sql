@@ -1,13 +1,16 @@
--- 산타의 야근 (교내 배포): players and sessions behind DataGSM login. Apply in the Supabase SQL editor; safe to re-run.
+-- 산타의 야근 (교내 배포): 처음 적용하면 기존 닉네임 랭킹(public.scores)이 지워지고 되살릴 수 없다. 백업하고 사용자 확인을 받은 뒤 적용할 것.
+-- Players and sessions behind DataGSM login, applied in the Supabase SQL editor. After that first run, a re-run deletes
+-- no data: it only recreates the functions (players and sessions are kept).
 -- anon never touches the tables directly: RLS is on with no policies, and the only way in is the SECURITY DEFINER
 -- functions below. login_player is for the datagsm-login Edge Function (service_role) only; the browser calls the six
 -- player RPCs with its game session token, which the server keeps only as a sha256 hex.
 
 -- ============================================================================================================
 -- 사용자 확인 후 적용: 기존 닉네임 랭킹(public.scores)과 그 함수들을 지운다. 기록은 되살릴 수 없다.
--- (새 top_scores()는 반환 형태가 달라서 create or replace로 바꿀 수 없으므로 먼저 지워야 한다.)
+-- (옛 top_scores()는 세션 없이 이름을 내주므로 꼭 지운다. top_scores(text)는 다시 실행할 때 새로 만들려고 지운다.)
 drop function if exists public.submit_score(text, text, int);
 drop function if exists public.top_scores();
+drop function if exists public.top_scores(text);
 drop table if exists public.scores;
 -- ============================================================================================================
 
@@ -165,18 +168,29 @@ begin
 end;
 $$;
 
-create or replace function public.top_scores()
-returns table (display_name text, score int)
-language sql
+-- The board shows real names, so only a player with a live session may read it (the publishable key is public).
+create or replace function public.top_scores(p_session text)
+returns json
+language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
-  select p.display_name, p.best
-    from public.players p
-   where p.best is not null
-   order by p.best desc, p.best_at asc
-   limit 20;
+begin
+  if public.session_player(p_session) is null then
+    return pg_catalog.json_build_object('status', 'auth');
+  end if;
+
+  return pg_catalog.json_build_object('status', 'ok', 'rows', coalesce((
+    select pg_catalog.json_agg(pg_catalog.json_build_object('display_name', t.display_name, 'score', t.best)
+                               order by t.best desc, t.best_at asc)
+      from (select p.display_name, p.best, p.best_at
+              from public.players p
+             where p.best is not null
+             order by p.best desc, p.best_at asc
+             limit 20) t
+  ), '[]'::json));
+end;
 $$;
 
 -- Achievements are trusted from the client (cosmetic rewards only); unknown ids are ignored and the coal added per
@@ -281,13 +295,13 @@ grant execute on function public.login_player(bigint, text, text, int, text) to 
 
 revoke execute on function public.me(text) from public, authenticated;
 revoke execute on function public.submit_score(text, int) from public, authenticated;
-revoke execute on function public.top_scores() from public, authenticated;
+revoke execute on function public.top_scores(text) from public, authenticated;
 revoke execute on function public.save_progress(text, text[], int) from public, authenticated;
 revoke execute on function public.set_cosmetics(text, text, text) from public, authenticated;
 revoke execute on function public.revoke_session(text) from public, authenticated;
 grant execute on function public.me(text) to anon;
 grant execute on function public.submit_score(text, int) to anon;
-grant execute on function public.top_scores() to anon;
+grant execute on function public.top_scores(text) to anon;
 grant execute on function public.save_progress(text, text[], int) to anon;
 grant execute on function public.set_cosmetics(text, text, text) to anon;
 grant execute on function public.revoke_session(text) to anon;

@@ -150,3 +150,13 @@ test("displayName: 2학년 홍길동 / 홍길동 (grade null) / 졸업생 홍길
   assert.equal(displayName({ id: 7, status: "ACTIVE", objectType: "TEACHER", teacher: { name: "김철수" } }), "선생님 김철수");
   assert.equal(displayName(s({ name: "" , grade: null })), "이름 없음");
 });
+
+test("an ACTIVE STUDENT with no student object is not eligible (403, nothing stored)", async () => {
+  for (const info of [{ ...student, student: null }, { ...student, student: undefined }]) {
+    assert.equal(eligible(info), false);
+    const { fetch, calls } = fakeFetch(happyRoutes(info));
+    const res = await login({ body, env, fetch, randomBytes, sha256Hex });
+    assert.deepEqual(res, { status: 403, json: { error: "not_allowed" } });
+    assert.ok(!calls.some((c) => c.url === RPC_URL));
+  }
+});
