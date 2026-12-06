@@ -4,6 +4,7 @@ import { createView } from "../src/render/renderer.js";
 import { createFxManager } from "../src/render/fx.js";
 import { createGame, startGame, stepGame } from "../src/game/state.js";
 import { VERSUS } from "../src/render/palette.js";
+import { PALS } from "../src/render/sprites.js";
 import { SLEIGH } from "../src/game/world.js";
 import { VIEW_W, VIEW_H } from "../src/config.js";
 
@@ -48,12 +49,22 @@ test("the ghost sleigh is drawn at the sleigh's x and its own height, with a fla
     }
 });
 
-test("the ghost is see-through: the scene shows between its pixels", () => {
+test("the ghost is see-through: each of its pixels is half the sleigh's color, half the scene behind it", () => {
   const none = frame(null), withGhost = frame({ y: 100, color: VERSUS.host });
-  let same = 0;
+  const pal = Object.values(PALS.sleigh).map((c) => hexRgb(c));
+  let blended = 0, same = 0;
   // inside the sleigh body rows (below the flag)
-  for (let y = 104; y < 112; y++) for (let x = SLEIGH.x + 2; x < SLEIGH.x + 16; x++) if (rgb(none, x, y).join() === rgb(withGhost, x, y).join()) same++;
-  assert.ok(same > 20, `scene pixels through the ghost: ${same}`);
+  for (let y = 104; y < 112; y++)
+    for (let x = SLEIGH.x + 2; x < SLEIGH.x + 16; x++) {
+      const a = rgb(none, x, y), b = rgb(withGhost, x, y);
+      if (a.join() === b.join()) { same++; continue; }
+      // b = (sleigh + scene) / 2, so 2b - scene is one of the sleigh's own colors
+      const src = b.map((v, i) => 2 * v - a[i]);
+      assert.ok(pal.some((c) => c.every((v, i) => Math.abs(v - src[i]) <= 3)), `${x},${y}: ${b} over ${a}`);
+      blended++;
+    }
+  assert.ok(blended > 60, `blended pixels: ${blended}`);
+  assert.ok(same < blended / 4, `no checker pattern: ${same} untouched vs ${blended}`);
 });
 
 test("my sleigh is drawn over the ghost", () => {

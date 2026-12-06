@@ -406,10 +406,17 @@ function drawSleigh(p, v, state) {
   p.sprite(SLEIGH_FRAMES[frame], PALS.sleigh, x, top);
 }
 
-// half see-through (dithered), no dust or glow, and a little flag on a pole off the sack in the opponent's color
+// half see-through (alpha-blended, not dithered), no dust or glow, and a little flag on a pole off the sack in the
+// opponent's color
+const GHOST_A = 0.5;
 function drawGhost(p, ghost) {
   const x = SLEIGH.x + SLEIGH_OFFSET[0], top = Math.round(ghost.y) + SLEIGH_OFFSET[1], c = hex(ghost.color);
-  p.sprite(SLEIGH_FRAMES[0], PALS.sleigh, x, top, { a: 0.5 });
+  SLEIGH_FRAMES[0].forEach((row, r) => {
+    for (let q = 0; q < row.length; q++) {
+      const ch = row[q];
+      if (ch !== "." && ch !== " " && PALS.sleigh[ch] !== undefined) p.blend(x + q, top + r, hex(PALS.sleigh[ch]), GHOST_A);
+    }
+  });
   p.rect(x + 1, top - 4, 1, 9, INK);
   p.rect(x + 2, top - 4, 5, 3, c);
   p.rect(x + 2, top - 2, 5, 1, mix(c, INK, 0.45));
