@@ -7,10 +7,11 @@ import { HOUSE_KINDS } from "../game/houses.js";
 import { multiplier, MAX_HEARTS } from "../game/score.js";
 import { TRANSITION } from "../game/state.js";
 import { XMAS, SKIES } from "./palette.js";
-import { SLEIGH_FRAMES, SLEIGH_OFFSET, HOUSES, HOUSE_CHIMNEY_H, GIFTS, PRESENT, COCOA, CROW_FRAMES, TREE, HEART, PALS } from "./sprites.js";
+import { SLEIGH_FRAMES, SLEIGH_OFFSET, HOUSES, HOUSE_CHIMNEY_H, GIFTS, PRESENT, COCOA, CROW_FRAMES, TREE, HEART, PALS, ITEM_SPRITES, ITEM_TINT } from "./sprites.js";
+import { ITEM_KINDS, ITEM_DUR } from "../game/items.js";
 
 const H = (list) => list.map(hex);
-const RED = H(XMAS.red), GOLD = H(XMAS.gold), SNOW = H(XMAS.snow);
+const RED = H(XMAS.red), GREEN = H(XMAS.green), GOLD = H(XMAS.gold), SNOW = H(XMAS.snow);
 const INK = hex("#0b0a14");
 const WARM = hex("#ffb84a");
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -325,6 +326,9 @@ function drawCrow(p, c, t) {
 }
 
 // ---- what to show: during the second half of a transition the next stage's (empty) scenery is up
+// the HUD box for the held item, right of the hearts: ink edge included; the effect bars hang under it
+export const ITEM_SLOT = { x: 36, y: 3, w: 12, h: 12 };
+
 export function viewOf(game) {
   if (game.mode === "transition" && game.timer >= IRIS_SHUT && game.timer < TRANSITION && game.stageIndex + 1 < STAGES.length)
     return { stage: STAGES[game.stageIndex + 1], world: null, sleighY: 60, scroll: 0, t: 0 };
@@ -370,10 +374,22 @@ export function drawScene(frame, game, fxm, state, ghost = null) {
       let i = state.giftColor.get(g);
       if (i === undefined) state.giftColor.set(g, (i = state.nextGift++ % GIFTS.length));
       p.sprite(GIFTS[i], PALS.gifts[i], Math.round(g.x), Math.round(g.y));
+      // the magnet's pull: a twinkle riding the gift
+      if (w.effects.magnet > 0) {
+        const a = 0.5 + 0.5 * Math.sin(v.t * 14 + g.y * 0.3);
+        p.glow(g.x + 3, g.y + 3, 7, SNOW[5], 0.2 * a);
+        p.dot(g.x + 3 + 5 * Math.sin(v.t * 9), g.y + 3 + 5 * Math.cos(v.t * 9), SNOW[5], a);
+      }
     }
     for (const c of w.cocoas) {
       p.glow(c.x + 4, c.y + 4, 9, WARM, 0.25 + 0.1 * Math.sin(v.t * 6));
       p.sprite(COCOA, PALS.cocoa, Math.round(c.x), Math.round(c.y));
+    }
+    // a pickup is half see-through while the slot is full, so it reads as not collectable
+    for (const it of w.items) {
+      p.glow(it.x + 4, it.y + 4, 9, hex(ITEM_TINT[it.kind][4]), (game.score.item ? 0.12 : 0.25) + 0.1 * Math.sin(v.t * 6));
+      if (game.score.item) drawItemSprite(p, it.kind, Math.round(it.x), Math.round(it.y), 0.5);
+      else p.sprite(ITEM_SPRITES[it.kind], PALS.items[it.kind], Math.round(it.x), Math.round(it.y));
     }
     for (const c of w.crows) drawCrow(p, c, v.t);
     // over the crows, so the lead bird slides out from behind it
@@ -390,6 +406,12 @@ export function drawScene(frame, game, fxm, state, ghost = null) {
   if (w && game.mode !== "result") drawHud(p, game, w);
 }
 
+function drawItemSprite(p, kind, x, y, a) {
+  ITEM_SPRITES[kind].forEach((row, r) => {
+    for (let q = 0; q < row.length; q++) if (row[q] !== ".") p.blend(x + q, y + r, hex(PALS.items[kind][row[q]]), a);
+  });
+}
+
 function drawSleigh(p, v, state) {
   const y = v.sleighY, vy = state.prevY === null ? 0 : y - state.prevY;
   state.prevY = y;
@@ -397,13 +419,30 @@ function drawSleigh(p, v, state) {
   const gust = v.world?.gust;
   const frame = gust ? (gust.dir < 0 ? 1 : 2) : vy < -0.05 ? 1 : vy > 0.05 ? 2 : 0;
   const x = SLEIGH.x + SLEIGH_OFFSET[0], top = Math.round(y) + SLEIGH_OFFSET[1];
-  // a trail of gold dust off the runners
-  for (let k = 0; k < 8; k++) {
-    const age = (state.clock * 3 + k / 8) % 1, sx = x + 2 - age * 30 - (k % 3) * 2, sy = top + 15 + age * 6 + Math.sin(k * 7 + state.clock * 5);
+  const fx = v.world?.effects, art = SLEIGH_FRAMES[frame];
+  // a trail of gold dust off the runners, twice as long and thick with the drink
+  const dust = fx?.drink > 0 ? 14 : 8, reach = fx?.drink > 0 ? 60 : 30;
+  for (let k = 0; k < dust; k++) {
+    const age = (state.clock * 3 + k / dust) % 1, sx = x + 2 - age * reach - (k % 3) * 2, sy = top + 15 + age * 6 + Math.sin(k * 7 + state.clock * 5);
     p.dot(sx, sy, age < 0.4 ? GOLD[5] : GOLD[3], 1 - age);
   }
   p.glow(x + 9, top + 15, 10, GOLD[4], 0.18);
-  p.sprite(SLEIGH_FRAMES[frame], PALS.sleigh, x, top);
+  if (fx?.scarf > 0) drawOutline(p, art, x, top, GREEN[5], 0.45 + 0.15 * Math.sin(state.clock * 8));
+  p.sprite(art, PALS.sleigh, x, top);
+  // the reindeer's nose lights up (its row follows the reindeer's tilt)
+  if (fx?.nose > 0) {
+    const ny = top + 6 + [0, -2, 2][frame], a = 0.75 + 0.25 * Math.sin(state.clock * 10);
+    p.glow(x + 31.5, ny + 0.5, 9, RED[4], 0.55 * a);
+    p.rect(x + 31, ny, 1, 1, RED[5]);
+  }
+}
+
+// a 1 px halo around a sprite's shape: the empty cells that touch a filled one
+function drawOutline(p, art, x, y, c, a) {
+  const solid = (r, q) => art[r]?.[q] !== undefined && art[r][q] !== ".";
+  for (let r = -1; r <= art.length; r++)
+    for (let q = -1; q <= art[0].length; q++)
+      if (!solid(r, q) && (solid(r - 1, q) || solid(r + 1, q) || solid(r, q - 1) || solid(r, q + 1))) p.blend(x + q, y + r, c, a);
 }
 
 // half see-through (alpha-blended, not dithered), no dust or glow, and a little flag on a pole off the sack in the
@@ -422,10 +461,25 @@ function drawGhost(p, ghost) {
   p.rect(x + 2, top - 2, 5, 1, mix(c, INK, 0.45));
 }
 
+function drawItemSlot(p, held, effects) {
+  const { x, y, w, h } = ITEM_SLOT;
+  p.rect(x, y, w, h, INK);
+  p.rect(x + 1, y + 1, w - 2, h - 2, hex("#1c2440"));
+  if (held) p.sprite(ITEM_SPRITES[held], PALS.items[held], x + 2, y + 2);
+  // one bar per running effect, shrinking as it runs out
+  let row = 0;
+  for (const kind of ITEM_KINDS) {
+    if (!(effects[kind] > 0)) continue;
+    p.rect(x, y + h + 2 + row * 2, Math.round(w * Math.min(1, effects[kind] / ITEM_DUR[kind])), 1, hex(ITEM_TINT[kind][4]));
+    row++;
+  }
+}
+
 function drawHud(p, game, w) {
   const s = game.score;
   for (let i = 0; i < MAX_HEARTS; i++) p.sprite(HEART, i < s.hearts ? PALS.heart : PALS.heartEmpty, 5 + i * 9, 5);
   p.text(String(s.score), VIEW_W - 5, 4, GOLD[4], { font: "big", align: "right", outline: INK });
+  drawItemSlot(p, s.item, w.effects);
   const m = multiplier(s.streak);
   if (m > 1) p.text(`x${m}`, VIEW_W - 5, 14, RED[4], { font: "big", align: "right", outline: INK });
   // stage progress: a track with a gold fill and a bright head

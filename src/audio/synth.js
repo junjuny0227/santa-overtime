@@ -118,6 +118,27 @@ export const SFX = {
 
   cocoa: { dur: 0.36, play: (c, k, o, t) => run(c, k, o, t, [72, 76, 79, 84], 0.06, { wave: "p12", dur: 0.18, vol: 0.24 }) },
 
+  // pick up: a quick bright climb; use: a short rising whoosh; end: a soft falling pair; scarf block: a thud and a chime
+  itemPick: { dur: 0.2, play: (c, k, o, t) => run(c, k, o, t, [79, 84, 88], 0.05, { wave: "p12", dur: 0.12, vol: 0.22 }) },
+
+  itemUse: {
+    dur: 0.3,
+    play(c, k, o, t) {
+      tone(c, k, o, { wave: "p25", f0: 330, f1: 990, t, dur: 0.18, vol: 0.22 });
+      run(c, k, o, t + 0.12, [88, 95], 0.07, { wave: "triangle", dur: 0.12, vol: 0.2 });
+    },
+  },
+
+  itemEnd: { dur: 0.2, play: (c, k, o, t) => run(c, k, o, t, [79, 72], 0.08, { wave: "triangle", dur: 0.12, vol: 0.18 }) },
+
+  scarfBlock: {
+    dur: 0.3,
+    play(c, k, o, t) {
+      tone(c, k, o, { wave: "triangle", f0: 220, f1: 90, t, dur: 0.14, vol: 0.35 });
+      run(c, k, o, t + 0.06, [88, 95], 0.06, { wave: "p12", dur: 0.14, vol: 0.18 });
+    },
+  },
+
   gustWarn: {
     dur: 0.95,
     play: (c, k, o, t) => hiss(c, k, o, { t, dur: 0.95, vol: 0.55, f0: 300, f1: 2600, q: 2.5, attack: 0.75 }),

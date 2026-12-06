@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { cuesFor, comboNote, deliverNote, createLimiter, COUNT_TICKS, GO_AT } from "../src/audio/cues.js";
 import { createGame, startGame, stepGame } from "../src/game/state.js";
 import { STAGE_SONGS } from "../src/audio/songs.js";
+import { SFX } from "../src/audio/synth.js";
 import { MAX_MULT } from "../src/game/score.js";
 
 const DT = 1 / 120;
@@ -55,7 +56,12 @@ test("each world event has its own sound; the two warnings differ", () => {
     "gust-warn": "gustWarn",
     gust: "gust",
     "crow-warn": "caw",
+    "item-pick": "itemPick",
+    "item-use": "itemUse",
+    "item-end": "itemEnd",
+    "scarf-block": "scarfBlock",
   };
+  for (const name of ["itemPick", "itemUse", "itemEnd", "scarfBlock"]) assert.ok(SFX[name], `${name} in the sfx table`);
   for (const [type, name] of Object.entries(map)) assert.deepEqual(sfx(cuesFor([{ type }], inPlay, play)), [name], type);
   assert.notEqual(map["gust-warn"], map["crow-warn"]);
 });

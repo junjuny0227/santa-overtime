@@ -29,7 +29,8 @@ export function comboNote(mult) {
   return deliverNote(mult, 0);
 }
 
-const SIMPLE = { drop: "drop", miss: "miss", "crow-hit": "hit", cocoa: "cocoa", "gust-warn": "gustWarn", gust: "gust", "crow-warn": "caw" };
+const SIMPLE = { drop: "drop", miss: "miss", "crow-hit": "hit", cocoa: "cocoa", "gust-warn": "gustWarn", gust: "gust", "crow-warn": "caw",
+  "item-pick": "itemPick", "item-use": "itemUse", "item-end": "itemEnd", "scarf-block": "scarfBlock" };
 
 function modeCues(e, game, summary, out) {
   switch (e.mode) {

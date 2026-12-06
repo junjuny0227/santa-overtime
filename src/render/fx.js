@@ -12,6 +12,7 @@ import * as fireworkBurst from "../../vendor/pixelfx/fx/explosions/firework-burs
 import * as fireworkRocket from "../../vendor/pixelfx/fx/explosions/firework-rocket.js";
 import { GROUND_Y, COURSE_SEED } from "../config.js";
 import { XMAS } from "./palette.js";
+import { ITEM_TINT } from "./sprites.js";
 import * as feathers from "./feathers.js";
 import * as bonusPop from "./bonus-pop.js";
 import * as bonusLabel from "./bonus-label.js";
@@ -110,6 +111,12 @@ export function createFxManager() {
             break;
           case "cocoa":
             add(collectBurst, { x: e.x, y: e.y + COLLECT_CY, palette: XMAS.red });
+            break;
+          case "item-pick":
+            add(collectBurst, { x: e.x, y: e.y + COLLECT_CY, palette: ITEM_TINT[e.kind] });
+            break;
+          case "scarf-block":
+            add(collectBurst, { x: e.x, y: e.y + COLLECT_CY, palette: XMAS.green });
             break;
           case "mode":
             onMode(e);

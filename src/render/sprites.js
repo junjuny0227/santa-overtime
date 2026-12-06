@@ -191,6 +191,16 @@ export const COCOA = [
   "..dddd..",
 ];
 
+// the four pickups, 8 x 8: a glowing red nose, a red and green scarf, a red magnet, a gold can
+export const ITEM_SPRITES = {
+  nose: ["..oooo..", ".orRRro.", "orRWRRro", "orRRRRro", "orRRRrro", "orrRRrro", ".orrrro.", "..oooo.."],
+  scarf: [".oooooo.", "orRgRgro", "ogRgRgRo", ".oooooo.", "..orgo..", "..ogRo..", "..orgo..", "...oo..."],
+  magnet: ["WW....WW", "WW....WW", "rR....Rr", "rR....Rr", "rR....Rr", "rRr..rRr", ".rRrrRr.", "..rRRr.."],
+  drink: ["..wwww..", ".wWWWWw.", ".rRRRRr.", ".rWWRRr.", ".rWRRRr.", ".rRRRRr.", ".rRRRRr.", "..wwww.."],
+};
+// the colors of an item's bar and pickup burst
+export const ITEM_TINT = { nose: XMAS.red, scarf: XMAS.green, magnet: XMAS.snow, drink: XMAS.gold };
+
 // ---- a crow flying left, 14 x 12, centered on its (x, y): wings up (a wide V), half up, swept down and back.
 // Near-black would vanish on the night skies: the body is a step lighter, a pale moonlit rim runs along its back
 // and the wings' leading edges, a light edge outlines its belly, with a bright eye and a gold beak.
@@ -282,6 +292,12 @@ export const PALS = {
   ],
   present: { W: S5, R: R4, r: R3, d: R2 },
   cocoa: { s: S3, M: R4, m: R3, d: R1, o: "#6a3a22", W: S5, h: R2 },
+  items: {
+    nose: { o: R1, r: R3, R: R4, W: R5 },
+    scarf: { o: R1, r: R3, R: R4, g: G4 },
+    magnet: { W: S5, r: R3, R: R4 },
+    drink: { w: S3, W: S5, r: Y3, R: Y4 },
+  },
   crow: { k: "#2a2640", u: "#8090c4", r: "#a8b8e0", e: "#fff3b8", y: Y4, Y: Y2 },
   tree: { W: S5, w: S4, s: S3, g: G3, G: G1, t: "#4a2c1c", T: "#2e1a10" },
   heart: { r: R3, R: R4, W: R5 },

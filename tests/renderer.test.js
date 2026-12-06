@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createView } from "../src/render/renderer.js";
+import { createView, ITEM_SLOT } from "../src/render/renderer.js";
+import { ITEM_TINT } from "../src/render/sprites.js";
+import { ITEM_DUR } from "../src/game/items.js";
 import { createFxManager } from "../src/render/fx.js";
-import { createGame } from "../src/game/state.js";
+import { createGame, startGame, stepGame } from "../src/game/state.js";
 import { STAGES } from "../src/game/stages.js";
 import { newScore } from "../src/game/score.js";
 import { createWorld, stepWorld } from "../src/game/world.js";
@@ -26,6 +28,7 @@ function drawWarning(houses, y = 105) {
 // The marker for a flock on lane 105: a 23x23 ring at (VIEW_W - 25, 94), and inside it the 7x13 "!" at (+8, +5): its
 // fill in columns 2-4, rows 1-6 (stem) and 10-11 (dot).
 const RX = VIEW_W - 25, RY = 94, BX = RX + 8, BY = RY + 5;
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const rgb = (out, x, y) => [...out.slice((y * VIEW_W + x) * 4, (y * VIEW_W + x) * 4 + 3)];
 // the "!" is the palest, hottest red (RED[5]), the ring a bright coral (RED[4]), the edges dark red (RED[0])
 const pale = ([r, g, b]) => r >= 240 && g >= 130 && g <= 210 && b < g && r - g >= 40;
@@ -108,4 +111,57 @@ test("a delivered house gets a small red present by its door, inside its own foo
     assert.ok(cols.some(([r, g, bl]) => r > 180 && g < 110 && bl < 110), `kind ${kind}: red box`);
     assert.ok(cols.some(([r, g, bl]) => Math.min(r, g, bl) > 220), `kind ${kind}: white ribbon`);
   }
+});
+
+// ---- items: the HUD slot, the effect bars and the pickups
+function itemFrame(setup) {
+  const game = createGame(1225);
+  startGame(game);
+  stepGame(game, 3.2);
+  game.world.sleigh.y = 60;
+  game.world.items = [];
+  setup(game);
+  const out = new Uint8ClampedArray(VIEW_W * VIEW_H * 4);
+  createView().render(game, createFxManager(), 0, out);
+  return out;
+}
+const diffs = (a, b, x0 = 0, y0 = 0, x1 = VIEW_W, y1 = VIEW_H) => {
+  let n = 0;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (rgb(a, x, y).join() !== rgb(b, x, y).join()) n++;
+  return n;
+};
+const inSlot = (x, y) => x >= ITEM_SLOT.x && x < ITEM_SLOT.x + ITEM_SLOT.w && y >= ITEM_SLOT.y && y < ITEM_SLOT.y + ITEM_SLOT.h;
+
+test("the held item shows in the HUD slot, right of the hearts, and nowhere else", () => {
+  const none = itemFrame(() => {}), held = itemFrame((g) => (g.score.item = "nose"));
+  assert.ok(ITEM_SLOT.x >= 5 + 3 * 9, "clear of the hearts");
+  let inside = 0, outside = 0;
+  for (let y = 0; y < VIEW_H; y++)
+    for (let x = 0; x < VIEW_W; x++) if (rgb(none, x, y).join() !== rgb(held, x, y).join()) inSlot(x, y) ? inside++ : outside++;
+  assert.ok(inside > 10, `slot changed ${inside}`);
+  assert.equal(outside, 0);
+});
+
+test("a pickup on screen is drawn at its position, and half see-through while the slot is full", () => {
+  const spot = (g) => g.world.items.push({ x: 150, y: 60, kind: "magnet" });
+  const none = itemFrame(() => {}), free = itemFrame(spot), full = itemFrame((g) => (spot(g), (g.score.item = "scarf")));
+  const slotOnly = itemFrame((g) => (g.score.item = "scarf"));
+  assert.ok(diffs(none, free, 150, 60, 158, 68) > 20, "drawn");
+  assert.ok(diffs(free, full, 150, 60, 158, 68) > 5, "see-through when full");
+  assert.ok(diffs(slotOnly, full, 150, 60, 158, 68) > 20, "still drawn when full");
+});
+
+test("an active effect draws a bar under the slot, filled in proportion to the time left", () => {
+  const barY = ITEM_SLOT.y + ITEM_SLOT.h + 2, color = hexRgb(ITEM_TINT.drink[4]);
+  // the frame's light pass shifts a channel a little, so match by closeness
+  const near = (c) => c.every((v, i) => Math.abs(v - color[i]) < 32);
+  const width = (left) => {
+    const out = itemFrame((g) => (g.world.effects.drink = left));
+    let n = 0;
+    for (let x = ITEM_SLOT.x; x < ITEM_SLOT.x + ITEM_SLOT.w; x++) if (near(rgb(out, x, barY))) n++;
+    return n;
+  };
+  assert.equal(width(0), 0);
+  assert.equal(width(ITEM_DUR.drink), ITEM_SLOT.w);
+  assert.equal(width(ITEM_DUR.drink / 2), ITEM_SLOT.w / 2);
 });
