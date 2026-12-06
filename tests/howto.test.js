@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHowtoSeen, howtoSections, STAGE_TRAITS } from "../src/ui/howto.js";
-import { howtoKey, opensHowto, startsRun } from "../src/ui/overlay.js";
+import { howtoKey, opensHowto, startsRun, TITLE_KEYS } from "../src/ui/overlay.js";
+import { ITEM_DUR } from "../src/game/items.js";
 import { BASE_POINTS, LIT_BONUS, MAX_MULT, MAX_HEARTS, COMBO_STEP, HEIGHT_BONUS, multiplier } from "../src/game/score.js";
 import { RANKS } from "../src/game/rank.js";
 import { STAGES } from "../src/game/stages.js";
@@ -103,4 +104,25 @@ test("Enter on a focused title button leaves the click to the button", () => {
 test("the score section says only one gift per house scores", () => {
   const score = howtoSections().find((s) => s.id === "score").items;
   assert.ok(score.includes("한 집에는 선물 하나만 점수"));
+});
+
+test("the items section follows score and its numbers come from the constants", () => {
+  const secs = howtoSections();
+  const i = secs.findIndex((s) => s.id === "items");
+  assert.equal(i, secs.findIndex((s) => s.id === "score") + 1);
+  assert.equal(secs[i].title, "아이템");
+  assert.deepEqual(secs[i].items, [
+    "Shift로 사용 · 한 번에 하나만 보관",
+    `빨간 코: ${ITEM_DUR.nose}초 동안 모든 집이 불 켜진 집 (x${LIT_BONUS})`,
+    `목도리: ${ITEM_DUR.scarf}초 동안 까마귀 한 번 막기`,
+    `선물 자석: ${ITEM_DUR.magnet}초 동안 선물이 가까운 굴뚝으로`,
+    `에너지 드링크: ${ITEM_DUR.drink}초 동안 빠른 이동과 투하`,
+  ]);
+});
+
+test("the Shift key is hinted in the controls and on the title screen", () => {
+  const controls = howtoSections().find((s) => s.id === "controls").items;
+  assert.equal(controls[1], "P/Esc 일시정지 · M 음소거 · Shift 아이템");
+  assert.ok(TITLE_KEYS.includes("Shift 아이템"));
+  assert.ok(TITLE_KEYS.endsWith(" · H 게임 방법"));
 });

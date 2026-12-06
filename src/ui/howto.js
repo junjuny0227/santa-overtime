@@ -1,4 +1,5 @@
 import { MAX_HEARTS, BASE_POINTS, LIT_BONUS, MAX_MULT, COMBO_STEP, HEIGHT_BONUS } from "../game/score.js";
+import { ITEM_DUR } from "../game/items.js";
 import { RANKS } from "../game/rank.js";
 import { STAGES, FINALE_DURATION } from "../game/stages.js";
 
@@ -45,7 +46,7 @@ export function howtoSections() {
     {
       id: "controls",
       title: "조작",
-      items: ["↑↓ / W S 이동 · Space 선물 투하", "P/Esc 일시정지 · M 음소거"],
+      items: ["↑↓ / W S 이동 · Space 선물 투하", "P/Esc 일시정지 · M 음소거 · Shift 아이템"],
     },
     {
       id: "score",
@@ -57,6 +58,17 @@ export function howtoSections() {
         `높은 곳에서 던질수록 보너스 (↑x${HEIGHT_BONUS[1]}, 최대 ↑x${HEIGHT_BONUS[2]})`,
         "한 집에는 선물 하나만 점수",
         "놓치면 콤보 배수 -1, 맞으면 콤보 초기화",
+      ],
+    },
+    {
+      id: "items",
+      title: "아이템",
+      items: [
+        "Shift로 사용 · 한 번에 하나만 보관",
+        `빨간 코: ${ITEM_DUR.nose}초 동안 모든 집이 불 켜진 집 (x${LIT_BONUS})`,
+        `목도리: ${ITEM_DUR.scarf}초 동안 까마귀 한 번 막기`,
+        `선물 자석: ${ITEM_DUR.magnet}초 동안 선물이 가까운 굴뚝으로`,
+        `에너지 드링크: ${ITEM_DUR.drink}초 동안 빠른 이동과 투하`,
       ],
     },
     {
