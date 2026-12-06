@@ -96,6 +96,13 @@ body {
 #overlay .btn:hover { filter: brightness(1.2); }
 #overlay .btn:active { transform: translateY(calc(var(--s) * 1px)); box-shadow: none; }
 #overlay .btn:focus-visible { outline: calc(var(--s) * 1px) solid #fff; outline-offset: calc(var(--s) * 1px); }
+#overlay .btn.small { font-size: calc(var(--s) * 4px); padding: calc(var(--s) * 1px) calc(var(--s) * 3px); }
+
+/* login gate and who is playing */
+#overlay .login .sub { font-size: calc(var(--s) * 4.5px); color: #a8bedc; }
+#overlay .login-error { font-size: calc(var(--s) * 4.5px); color: #ff9a7e; }
+#overlay .player { display: flex; gap: calc(var(--s) * 3px); align-items: center; font-size: calc(var(--s) * 4.5px); color: #a8bedc; }
+#overlay .player-name { font-family: "Galmuri11", system-ui, sans-serif; color: var(--ink); max-width: calc(var(--s) * 80px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 #overlay .banner {
   top: calc(var(--s) * 28px);
@@ -192,8 +199,7 @@ body {
 #overlay .howto .gold { color: #ffd85a; }
 #overlay .howto .ice { color: #7ad8ff; } /* the in-game height label's ICE */
 
-/* ranking: nicknames are player text the font subset cannot cover, so they fall back cleanly */
-#overlay .rank-entry { display: flex; gap: calc(var(--s) * 3px); align-items: stretch; }
+/* text fields (the room code) */
 #overlay .nick-input {
   box-sizing: border-box;
   width: calc(var(--s) * 60px);
@@ -232,7 +238,8 @@ body {
 #overlay .board li:nth-child(odd) { background: rgba(255, 243, 184, 0.05); }
 #overlay .board li.me { background: rgba(232, 168, 40, 0.3); color: #ffd85a; }
 #overlay .board .no { text-align: right; color: #a8bedc; }
-#overlay .board .nick {
+/* names are player text: a letter the font subset lacks falls back cleanly */
+#overlay .board .name {
   font-family: "Galmuri11", system-ui, sans-serif;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -255,7 +262,7 @@ body {
 #overlay .vs-players { display: flex; flex-direction: column; gap: calc(var(--s) * 1px); font-size: calc(var(--s) * 5.5px); }
 #overlay .vs-who { display: inline-flex; gap: calc(var(--s) * 1.5px); align-items: baseline; white-space: nowrap; min-width: 0; }
 #overlay .vs-name, #overlay .vs-tag { font-family: "Galmuri11", system-ui, sans-serif; }
-/* player text: a long name cannot stretch the strip, the tag or the result (peer nicknames are checked anyway) */
+/* player text: a long name cannot stretch the strip, the tag or the result (peer names are cut to 40 characters) */
 #overlay .vs-name { max-width: calc(var(--s) * 48px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #overlay .vs-note { font-size: calc(var(--s) * 4.5px); color: #ffd85a; }
 #overlay .vs-strip {

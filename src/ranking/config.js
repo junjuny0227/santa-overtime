@@ -1,7 +1,8 @@
 /**
  * Supabase project URL and publishable (public) key. Empty `url` turns the ranking off and hides its UI.
- * The key is meant to ship in the page: the table is closed to it (RLS, no grants); it can only call
- * submit_score and top_scores (supabase/leaderboard.sql).
+ * The key is meant to ship in the page: the tables are closed to it (RLS, no policies); it can only call the
+ * session-checked RPCs in supabase/school.sql (me, submit_score, top_scores, save_progress, set_cosmetics,
+ * revoke_session).
  */
 export const RANKING = { url: "https://tkndlzjpxbaaeuoozacj.supabase.co", anonKey: "sb_publishable_B1bIB9mRVDEIFbc_UHxU-Q_W2xEs6DY" };
 

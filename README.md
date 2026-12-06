@@ -20,7 +20,7 @@ PC 키보드 전용이에요. 모바일에서는 안내 화면이 나와요.
 npm run serve
 ```
 
-http://localhost:8080 을 열어주세요.
+http://localhost:8080 을 열어주세요. 로그인 없이 보려면 http://localhost:8080/?dev 를 여세요.
 
 ## 테스트
 
@@ -35,14 +35,17 @@ node tools/font-charset.mjs > chars.txt
 pyftsubset Galmuri11-full.woff2 --text-file=chars.txt --flavor=woff2 --output-file=assets/fonts/Galmuri11.woff2
 ```
 
-## 랭킹 (Supabase)
+## 로그인과 랭킹 (DataGSM · Supabase)
 
-전체 랭킹은 Supabase에 저장해요. 로그인은 없고, 브라우저가 만든 무작위 토큰으로 닉네임을 지켜요.
+광주소프트웨어마이스터고 학생·선생님만 플레이할 수 있어요. 처음 화면에서 "DataGSM으로 로그인"(OAuth PKCE)을 거쳐야 시작할 수 있고, 랭킹과 대전에는 실명과 학년(`2학년 홍길동`, `선생님 김철수`)이 나와요. 점수, 업적, 석탄 수, 꾸미기는 학교 계정에 저장돼요.
 
-1. Supabase 프로젝트의 SQL Editor에서 `supabase/leaderboard.sql`을 통째로 실행해요. 다시 실행해도 안전해요.
-2. 프로젝트 URL과 anon(공개) 키를 `src/ranking/config.js`의 `RANKING`에 넣어요. `url`이 비어 있으면 랭킹 UI가 숨겨져요.
+1. Supabase 프로젝트의 SQL Editor에서 `supabase/school.sql`을 실행해요.
+2. Edge Function `supabase/functions/datagsm-login`을 배포하고, `DATAGSM_CLIENT_SECRET`을 함수 비밀값으로 등록해요. 브라우저는 publishable 키만 갖고 있어요.
+3. 프로젝트 URL과 publishable 키, DataGSM `client_id`는 `src/ranking/config.js`에 있어요.
 
-테이블은 RLS를 켜고 정책을 두지 않아 anon이 직접 읽거나 쓸 수 없어요. `submit_score`와 `top_scores` 두 함수(RPC)로만 접근해요.
+테이블은 RLS를 켜고 정책을 두지 않아 anon이 직접 읽거나 쓸 수 없어요. 게임 세션 토큰을 확인하는 함수(RPC)로만 접근해요.
+
+개발할 때는 http://localhost:8080/?dev 로 열면 로그인 없이 가짜 플레이어("개발자")로 플레이해요. 이때는 서버에 아무것도 보내지 않고, 업적과 꾸미기는 이 브라우저에만 저장돼요.
 
 ## 사운드
 
