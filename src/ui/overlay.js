@@ -158,12 +158,20 @@ export function createOverlay(root, handlers) {
   const login = el("section", "screen panel login");
   const loginBtn = button("DataGSM으로 로그인", () => onLogin(), "primary");
   const loginError = el("p", "login-error");
+  // after a logout: the DataGSM sign-in outlives ours, so on a shared PC the next login could be the last student's
+  const ssoHint = el("p", "login-sso", "공용 PC라면 DataGSM에서도 로그아웃하거나 브라우저를 모두 닫아 주세요");
+  const ssoLink = el("a", "", "datagsm.kr");
+  ssoLink.setAttribute("href", "https://datagsm.kr");
+  ssoLink.setAttribute("target", "_blank");
+  ssoLink.setAttribute("rel", "noopener noreferrer");
+  ssoHint.append(el("br"), ssoLink);
   login.append(
     el("h1", "", "산타의 야근"),
     el("p", "lead", "크리스마스 이브, 오늘도 야근이다. 굴뚝에 선물을 배송하라!"),
     el("p", "sub", "GSM 학생·선생님 계정으로 로그인해 주세요"),
     loginBtn,
     loginError,
+    ssoHint,
   );
 
   // title
@@ -297,9 +305,10 @@ export function createOverlay(root, handlers) {
       mute.before(screen);
     },
     resultSlot: versusSlot,
-    /** `busy`: on the way to DataGSM. `error`: "not_allowed" or "failed". */
-    showLogin({ busy = false, error = null } = {}) {
+    /** `busy`: on the way to DataGSM. `error`: "not_allowed" or "failed". `loggedOut`: this tab logged out (the hint). */
+    showLogin({ busy = false, error = null, loggedOut = false } = {}) {
       hideAll();
+      ssoHint.hidden = !loggedOut;
       loginBtn.disabled = busy;
       loginError.textContent = LOGIN_ERRORS[error] ?? "";
       loginError.hidden = !LOGIN_ERRORS[error];

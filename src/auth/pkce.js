@@ -23,6 +23,14 @@ export async function challengeFor(verifier, subtle) {
   return base64url(new Uint8Array(digest));
 }
 
+/**
+ * The redirect URI for this page: origin + path with a trailing "index.html" dropped, so /santa-overtime/index.html
+ * sends the registered /santa-overtime/. The authorize redirect and the token exchange must both use it.
+ */
+export function redirectUriFor(origin, pathname) {
+  return origin + pathname.replace(/(^|\/)index\.html$/, "$1");
+}
+
 export function authorizeUrl({ clientId, redirectUri, state, challenge, scope }) {
   const params = new URLSearchParams({
     response_type: "code",

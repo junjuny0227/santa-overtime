@@ -24,7 +24,7 @@ test("each RPC posts its p_ params with the anon key", async () => {
   await api.saveProgress("s1", ["first", "boss"], 3);
   await api.setCosmetics("s1", "gold", "crown");
   await api.revoke("s1");
-  await api.top();
+  await api.top("s1");
   const sent = f.calls.map((c) => [c.url.slice(`${URL}/rest/v1/rpc/`.length), JSON.parse(c.init.body)]);
   assert.deepEqual(sent, [
     ["me", { p_session: "s1" }],
@@ -32,7 +32,7 @@ test("each RPC posts its p_ params with the anon key", async () => {
     ["save_progress", { p_session: "s1", p_unlocked: ["first", "boss"], p_coal: 3 }],
     ["set_cosmetics", { p_session: "s1", p_sleigh: "gold", p_hat: "crown" }],
     ["revoke_session", { p_session: "s1" }],
-    ["top_scores", {}],
+    ["top_scores", { p_session: "s1" }],
   ]);
   for (const { init } of f.calls) {
     assert.equal(init.method, "POST");
@@ -72,12 +72,18 @@ test("revoke is ok on an empty (void) answer", async () => {
   assert.deepEqual(await api.revoke("s"), { status: "ok" });
 });
 
-test("top returns the rows from top_scores", async () => {
+test("top sends the session and returns the rows from top_scores", async () => {
   const rows = [{ display_name: "2학년 홍길동", score: 300 }, { display_name: "선생님 김철수", score: 200 }];
-  const f = fakeFetch(() => json(rows));
+  const f = fakeFetch(() => json({ status: "ok", rows }));
   const api = createRankingApi({ url: URL, anonKey: KEY, fetch: f });
-  assert.deepEqual(await api.top(), { status: "ok", rows });
+  assert.deepEqual(await api.top("s1"), { status: "ok", rows });
   assert.equal(f.calls[0].url, `${URL}/rest/v1/rpc/top_scores`);
+  assert.deepEqual(JSON.parse(f.calls[0].init.body), { p_session: "s1" });
+});
+
+test("top: no live session is status auth", async () => {
+  const api = createRankingApi({ url: URL, anonKey: KEY, fetch: fakeFetch(() => json({ status: "auth" })) });
+  assert.deepEqual(await api.top("gone"), { status: "auth" });
 });
 
 test("login posts JSON to the function URL", async () => {
@@ -104,12 +110,12 @@ test("an HTTP error is status error, never a throw", async () => {
   const api = createRankingApi({ url: URL, anonKey: KEY, fetch: fakeFetch(() => json({ message: "boom" }, 500)) });
   assert.deepEqual(await api.submit("t", 1), { status: "error" });
   assert.deepEqual(await api.me("t"), { status: "error" });
-  assert.deepEqual(await api.top(), { status: "error" });
+  assert.deepEqual(await api.top("t"), { status: "error" });
 });
 
 test("network failure → {status:'error'}", async () => {
   const api = createRankingApi({ url: URL, anonKey: KEY, fetch: async () => { throw new TypeError("Failed to fetch"); } });
-  for (const r of [api.me("s"), api.submit("s", 1), api.top(), api.saveProgress("s", [], 0), api.setCosmetics("s", "red", "santa"), api.revoke("s"), api.login("c", "v", "r")]) {
+  for (const r of [api.me("s"), api.submit("s", 1), api.top("s"), api.saveProgress("s", [], 0), api.setCosmetics("s", "red", "santa"), api.revoke("s"), api.login("c", "v", "r")]) {
     assert.deepEqual(await r, { status: "error" });
   }
 });
@@ -123,10 +129,12 @@ test("an unexpected body is status error", async () => {
     const api = createRankingApi({ url: URL, anonKey: KEY, fetch: fakeFetch(() => json(body)) });
     assert.deepEqual(await api.me("t"), { status: "error" }, JSON.stringify(body));
   }
-  const api = createRankingApi({ url: URL, anonKey: KEY, fetch: fakeFetch(() => json({ rows: [] })) });
-  assert.deepEqual(await api.top(), { status: "error" });
+  for (const body of [{ rows: [] }, [], { status: "ok" }, { status: "ok", rows: null }, { status: "weird", rows: [] }]) {
+    const api = createRankingApi({ url: URL, anonKey: KEY, fetch: fakeFetch(() => json(body)) });
+    assert.deepEqual(await api.top("t"), { status: "error" }, JSON.stringify(body));
+  }
   const bad = createRankingApi({ url: URL, anonKey: KEY, fetch: fakeFetch(() => ({ ok: true, text: async () => "{nope" })) });
-  assert.deepEqual(await bad.top(), { status: "error" });
+  assert.deepEqual(await bad.top("t"), { status: "error" });
 });
 
 test("a server that never answers times out as status error and the request is aborted", async () => {
@@ -138,7 +146,7 @@ test("a server that never answers times out as status error and the request is a
     });
   const api = createRankingApi({ url: URL, anonKey: KEY, fetch: hang, timeoutMs: 20 });
   const t0 = Date.now();
-  assert.deepEqual(await api.top(), { status: "error" });
+  assert.deepEqual(await api.top("s"), { status: "error" });
   assert.equal(signal.aborted, true);
   assert.ok(Date.now() - t0 < 1000);
 });
@@ -149,8 +157,22 @@ test("the default timeout is about 6 seconds", async (t) => {
   const hang = (url, init) =>
     new Promise((_, reject) => init.signal.addEventListener("abort", () => { aborted = true; reject(new Error("abort")); }));
   const api = createRankingApi({ url: URL, anonKey: KEY, fetch: hang });
-  const p = api.top();
+  const p = api.top("s");
   t.mock.timers.tick(5900);
+  assert.equal(aborted, false);
+  t.mock.timers.tick(200);
+  assert.deepEqual(await p, { status: "error" });
+  assert.equal(aborted, true);
+});
+
+test("login waits about 15 seconds (cold start, three upstream calls) before giving up", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let aborted = false;
+  const hang = (url, init) =>
+    new Promise((_, reject) => init.signal.addEventListener("abort", () => { aborted = true; reject(new Error("abort")); }));
+  const api = createRankingApi({ url: URL, anonKey: KEY, fetch: hang });
+  const p = api.login("c", "v", "r");
+  t.mock.timers.tick(14900);
   assert.equal(aborted, false);
   t.mock.timers.tick(200);
   assert.deepEqual(await p, { status: "error" });

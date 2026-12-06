@@ -101,6 +101,8 @@ body {
 /* login gate and who is playing */
 #overlay .login .sub { font-size: calc(var(--s) * 4.5px); color: #a8bedc; }
 #overlay .login-error { font-size: calc(var(--s) * 4.5px); color: #ff9a7e; }
+#overlay .login-sso { font-size: calc(var(--s) * 4px); color: #a8bedc; text-align: center; }
+#overlay .login-sso a { color: #ffd85a; }
 #overlay .player { display: flex; gap: calc(var(--s) * 3px); align-items: center; font-size: calc(var(--s) * 4.5px); color: #a8bedc; }
 #overlay .player-name { font-family: "Galmuri11", system-ui, sans-serif; color: var(--ink); max-width: calc(var(--s) * 80px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

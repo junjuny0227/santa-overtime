@@ -10,14 +10,14 @@ import { createOverlay, bannerVisible, startsRun, howtoKey, opensHowto, opensWar
 import { createHowtoSeen } from "./ui/howto.js";
 import { STAGES } from "./game/stages.js";
 import { rankFor } from "./game/rank.js";
-import { loadBest, saveBest } from "./game/best.js";
+import { loadBest, saveBest, serverBest, judgeRun, bestAfterSubmit } from "./game/best.js";
 import { renderCard, downloadCard, copyText, shareText } from "./ui/card.js";
 import { createAudio } from "./audio/engine.js";
 import { cuesFor } from "./audio/cues.js";
 import { RANKING } from "./ranking/config.js";
 import { createRankingApi } from "./ranking/api.js";
 import { rankingEnabled } from "./ranking/validate.js";
-import { beginLogin, readCallback } from "./auth/pkce.js";
+import { beginLogin, readCallback, redirectUriFor } from "./auth/pkce.js";
 import { createSessionStore } from "./auth/session.js";
 import { bootStep, loginErrorFor, submitPending, settleRun, forgetPlayer } from "./auth/boot.js";
 import { createVersusUi, roomLink } from "./ui/versus.js";
@@ -92,7 +92,7 @@ function startGameApp() {
       return null;
     }
   })();
-  let best = loadBest(storage);
+  let best = 0; // the player's best: the server's (me(), then each submit), or this browser's for the ?dev player
   let lastSummary = null;
   const howtoSeen = createHowtoSeen(storage);
   let howtoOpen = null; // null, or "start" (first visit: continues into the run) or "title"
@@ -114,7 +114,7 @@ function startGameApp() {
   const callback = readCallback(location.search, sessionStorage);
   const bootAs = bootStep({ hasSession: Boolean(store.token()), callback, dev: params.has("dev"), host: location.hostname });
   const devMode = bootAs === "dev";
-  const redirectUri = location.origin + location.pathname;
+  const redirectUri = redirectUriFor(location.origin, location.pathname);
   let player = null;
   let session = null;
   let progress = null;
@@ -408,14 +408,19 @@ function startGameApp() {
 
   // ---- login, session and the run's result on the server
 
+  // after 로그아웃 in this tab the login screen adds a hint: DataGSM's own sign-in outlives ours (a shared PC)
+  let loggedOut = false;
+  const showLogin = (opts = {}) => ui.showLogin({ ...opts, loggedOut });
+
   function showTitle() {
-    if (!player) ui.showLogin();
+    if (!player) showLogin();
     else ui.showTitle(best, { name: player.display_name, logout: !devMode });
   }
 
   function showLoginScreen(error = null) {
     player = session = null;
-    ui.showLogin({ error });
+    best = 0;
+    showLogin({ error });
   }
 
   async function boot() {
@@ -425,7 +430,7 @@ function startGameApp() {
     dropParams(["code", "state", "error", "error_description", "room"]);
     if (devMode) return enter({ display_name: "개발자" }, null, createLocalProgress(storage));
     if (bootAs === "exchange") {
-      ui.showLogin({ busy: true });
+      showLogin({ busy: true });
       const r = await rankingApi.login(callback.code, callback.verifier, redirectUri);
       if (r.status !== "ok") return showLoginScreen(r.status === "not_allowed" ? "not_allowed" : "failed");
       store.set(r.token);
@@ -436,7 +441,7 @@ function startGameApp() {
   // me() says whose session this is; a run kept for that same player then goes up (another player's is dropped),
   // and me() is asked again so the title counts it
   async function checkSession(token) {
-    ui.showLogin({ busy: true });
+    showLogin({ busy: true });
     let r = await rankingApi.me(token);
     if (r.status === "ok" && (await submitPending(rankingApi, store, token, r.player.display_name)) === "sent") {
       const again = await rankingApi.me(token);
@@ -451,6 +456,7 @@ function startGameApp() {
     player = who;
     session = token;
     progress = prog;
+    best = devMode ? loadBest(storage) : serverBest(who);
     game.look = progress.look;
     showTitle();
     const room = store.pendingRoom.get();
@@ -461,22 +467,22 @@ function startGameApp() {
   }
 
   async function goLogin() {
-    ui.showLogin({ busy: true });
+    showLogin({ busy: true });
     try {
       location.assign(await beginLogin({ storage: window.sessionStorage, crypto: window.crypto, redirectUri }));
     } catch {
-      ui.showLogin({ error: "failed" }); // sessionStorage blocked: the state could not be kept
+      showLogin({ error: "failed" }); // sessionStorage blocked: the state could not be kept
     }
   }
 
   async function logout() {
     const token = session;
-    ui.showLogin({ busy: true });
+    showLogin({ busy: true });
     if (token) await rankingApi.revoke(token);
     forgetPlayer(store, storage);
-    best = 0;
     myRank = null;
     progress = null;
+    loggedOut = true;
     showLoginScreen();
   }
 
@@ -506,7 +512,8 @@ function startGameApp() {
     if (line.status === "auth") {
       store.clear();
       player = session = null;
-    }
+      best = 0;
+    } else best = bestAfterSubmit(best, score, line);
     if (run === resultRun) ui.setRankLine(line);
   }
 
@@ -514,8 +521,16 @@ function startGameApp() {
     rankingFrom = from;
     ui.showRanking();
     const req = ++boardRequest;
-    const top = await rankingApi.top();
-    if (req === boardRequest && rankingFrom) ui.setBoard(top, player?.display_name ?? "", myRank);
+    const token = session;
+    const top = await rankingApi.top(token);
+    if (req !== boardRequest || !rankingFrom) return;
+    if (top.status === "auth" && token === session) {
+      // like any other auth answer: the session is gone, so it is cleared and the login screen comes back
+      rankingFrom = null;
+      store.clear();
+      return showLoginScreen();
+    }
+    ui.setBoard(top, player?.display_name ?? "", myRank);
   }
 
   function closeRanking() {
@@ -563,7 +578,8 @@ function startGameApp() {
       } else if (e.mode === "result") {
         bannerShown = pauseShown = false;
         const { score, delivered, maxStreak } = game.score;
-        const saved = saveBest(storage, score, best);
+        // 신기록 is judged against this player's best (the server's); only the ?dev player keeps one in localStorage
+        const saved = devMode ? saveBest(storage, score, best) : judgeRun(best, score);
         best = saved.best;
         lastSummary = summary = { cleared: game.cleared, score, delivered, maxStreak, rank: rankFor(score), ...saved };
         resultRun++;

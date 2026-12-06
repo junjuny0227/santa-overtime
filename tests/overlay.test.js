@@ -208,3 +208,20 @@ test("the result screen has no nickname entry; the ranking line and the login bu
   assert.equal(line.textContent, "");
   assert.equal(relogin.shown, false);
 });
+
+test("after a logout the login screen tells a shared PC to log out of DataGSM too; a first visit does not", () => {
+  const root = fakeDom();
+  const ui = createOverlay(root, handlers());
+  ui.showLogin({});
+  const [hint] = root.byClass("login-sso");
+  assert.equal(hint.shown, false, "first visit: no hint");
+  ui.showLogin({ loggedOut: true });
+  assert.ok(hint.shown);
+  assert.ok(hint.textContent.includes("공용 PC라면 DataGSM에서도 로그아웃하거나 브라우저를 모두 닫아 주세요"), hint.textContent);
+  const [link] = hint.findAll((n) => n.tagName === "A");
+  assert.equal(link.getAttribute("href"), "https://datagsm.kr");
+  assert.equal(link.getAttribute("target"), "_blank");
+  assert.equal(link.getAttribute("rel"), "noopener noreferrer");
+  ui.showLogin({ busy: true, loggedOut: true });
+  assert.ok(hint.shown);
+});

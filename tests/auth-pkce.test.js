@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeVerifier, makeState, challengeFor, authorizeUrl, beginLogin, readCallback } from "../src/auth/pkce.js";
+import { makeVerifier, makeState, challengeFor, authorizeUrl, beginLogin, readCallback, redirectUriFor } from "../src/auth/pkce.js";
 
 const grv = (b) => globalThis.crypto.getRandomValues(b);
 const mem = () => {
@@ -87,4 +87,13 @@ test("readCallback: no params → not_callback and keeps pending", async () => {
   assert.deepEqual(readCallback("", s), { ok: false, error: "not_callback" });
   assert.deepEqual(readCallback("?foo=1", s), { ok: false, error: "not_callback" });
   assert.equal(s.size(), 2);
+});
+
+test("redirectUriFor drops a trailing index.html so the URI matches the registered one", () => {
+  const site = "https://junjuny0227.github.io";
+  assert.equal(redirectUriFor(site, "/santa-overtime/"), "https://junjuny0227.github.io/santa-overtime/");
+  assert.equal(redirectUriFor(site, "/santa-overtime/index.html"), "https://junjuny0227.github.io/santa-overtime/");
+  assert.equal(redirectUriFor("http://localhost:8080", "/"), "http://localhost:8080/");
+  assert.equal(redirectUriFor("http://localhost:8080", "/index.html"), "http://localhost:8080/");
+  assert.equal(redirectUriFor(site, "/santa-overtime/notindex.html"), "https://junjuny0227.github.io/santa-overtime/notindex.html");
 });
