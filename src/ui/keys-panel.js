@@ -28,6 +28,8 @@ export function createKeysPanel(ui, { getKeys, onChange, onClose }) {
   const panel = el("section", "screen panel keyset");
   let capturing = null; // null, or { action, slot } waiting for a key
   let hintTimer = null;
+  // a Space keydown taken as a key leaves its keyup on the focused slot, and Firefox may click it (capture again)
+  let swallowSpaceUp = false;
 
   const rows = ACTIONS.map((action) => {
     const row = el("div", "key-row");
@@ -61,6 +63,11 @@ export function createKeysPanel(ui, { getKeys, onChange, onClose }) {
   );
   panel.append(el("h2", "", "키 설정"), list, hint, buttons);
   ui.adopt(panel);
+  panel.addEventListener("keyup", (e) => {
+    if (!swallowSpaceUp || e.code !== "Space") return;
+    e.preventDefault();
+    swallowSpaceUp = false;
+  });
 
   function draw() {
     const keys = getKeys();
@@ -97,6 +104,7 @@ export function createKeysPanel(ui, { getKeys, onChange, onClose }) {
     },
     hide() {
       capturing = null;
+      swallowSpaceUp = false;
       panel.hidden = true;
     },
     isOpen() {
@@ -122,6 +130,7 @@ export function createKeysPanel(ui, { getKeys, onChange, onClose }) {
         return true;
       }
       e.preventDefault();
+      if (e.code === "Space") swallowSpaceUp = true;
       const { action, slot } = capturing;
       if (e.code === "Escape") {
         capturing = null;

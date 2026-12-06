@@ -117,6 +117,26 @@ test("not capturing: Space and Enter on a focused button are left to the button;
   assert.equal(closed(), 1, "NumpadEnter outside a button closes");
 });
 
+test("the keyup of a Space captured as a key is swallowed (Firefox would click the slot again); later ones are not", () => {
+  const { p, panel, slot, press, changes } = setup();
+  const keyup = () => {
+    let prevented = false;
+    panel.dispatch("keyup", { code: "Space", preventDefault: () => (prevented = true) });
+    return prevented;
+  };
+  p.show();
+  assert.equal(keyup(), false, "no capture, no swallow");
+  slot("bear", 0).click();
+  press("Space");
+  assert.deepEqual(changes.at(-1).bear, ["Space"]);
+  assert.equal(keyup(), true);
+  assert.equal(keyup(), false, "only the one keyup");
+  slot("train", 0).click();
+  press("Space");
+  p.hide();
+  assert.equal(keyup(), false, "hide clears it");
+});
+
 test("an action with no keys shows 없음", () => {
   const { p, rows } = setup({ ...DEFAULT_KEYS, mute: [] });
   p.show();
