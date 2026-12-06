@@ -52,6 +52,14 @@ test("assignKey moves a key between actions without mutating the input", () => {
   assert.deepEqual(DEFAULT_KEYS.pause, ["Escape", "KeyP"]);
 });
 
+test("assignKey to a slot whose code is in the same action's other slot swaps them", () => {
+  const keys = { ...DEFAULT_KEYS, bear: ["KeyA", "KeyB"] };
+  assert.deepEqual(assignKey(keys, "bear", 0, "KeyB").bear, ["KeyB", "KeyA"]);
+  assert.deepEqual(assignKey(keys, "bear", 1, "KeyA").bear, ["KeyB", "KeyA"]);
+  assert.deepEqual(assignKey(keys, "bear", 0, "KeyA").bear, ["KeyA", "KeyB"], "same slot: unchanged");
+  assert.deepEqual(keys.bear, ["KeyA", "KeyB"]);
+});
+
 test("bindable rejects reserved and malformed codes", () => {
   assert.equal(bindable("Enter"), false);
   assert.equal(bindable("KeyF"), false);

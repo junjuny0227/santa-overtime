@@ -59,6 +59,14 @@ function without(keys, code) {
 }
 
 export function assignKey(keys, action, slot, code) {
+  // already in this action's other slot: the two swap, so neither key is lost
+  const at = keys[action].indexOf(code);
+  if (at !== -1 && slot < keys[action].length) {
+    const out = {};
+    for (const a of ACTIONS) out[a] = [...keys[a]];
+    [out[action][at], out[action][slot]] = [out[action][slot], out[action][at]];
+    return out;
+  }
   const out = without(keys, code);
   const list = out[action];
   if (slot < list.length) list[slot] = code;
@@ -72,6 +80,11 @@ export function clearKey(keys, action, slot) {
   for (const a of ACTIONS) out[a] = [...keys[a]];
   out[action].splice(slot, 1);
   return out;
+}
+
+/** The keys in force: the player's, or the defaults before login. */
+export function keysFor(progress) {
+  return progress?.keys ?? DEFAULT_KEYS;
 }
 
 export function actionFor(keys, code) {
