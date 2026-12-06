@@ -26,9 +26,10 @@ security definer
 set search_path = ''
 as $$
 declare
-  -- One gift into each of the 149 reachable houses on seed 1225, all from high up with no combo break,
-  -- scores 123375 (see src/game/rank.js). Nothing honest goes past that; 125000 leaves a little slack.
-  score_cap constant int := 125000;
+  -- Items: the nose makes any house lit and the magnet reaches more chimneys, so the bound is every house on all
+  -- three stages' courses on seed 1225, all lit and all from high up, no combo break (see src/game/bound.js):
+  -- 169875. Nothing honest goes past that; 170000 leaves a little slack.
+  score_cap constant int := 170000;
   bad_words constant text[] := array[
     '시발', '씨발', '씨바', '병신', '븅신', '개새', '좆', '지랄', '존나', '니미', '느금', '엠창',
     'fuck', 'shit', 'bitch', 'cunt', 'nigg', 'asshole'
