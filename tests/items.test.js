@@ -158,10 +158,10 @@ test("the slot survives a stage, a new run clears it", () => {
 
 // a still world (no scroll) with one house whose chimney centre is `off` px right of where a gift is dropped
 const GIFT_CX = SLEIGH.x + 12 + 3;
-function stillWorld(off, magnet) {
+function stillWorld(off, magnet, scroll = 0) {
   const house = { x: GIFT_CX + off - HOUSE_KINDS[0].cx - 4, kind: 0, lit: false };
   const score = newScore();
-  const w = createWorld({ ...STAGE, scroll: 0 }, { ...emptyCourse(), houses: [house] }, score);
+  const w = createWorld({ ...STAGE, scroll }, { ...emptyCourse(), houses: [house] }, score);
   w.effects.magnet = magnet;
   return { w, house, score };
 }
@@ -196,7 +196,20 @@ test("magnet ignores delivered houses and far ones", () => {
   assert.equal(magnetTarget(near.w, { x: SLEIGH.x + 12, y: 60, vy: 0, vx: 0, y0: 60 }), near.house);
 });
 
-test("magnet never sends a gift off screen and caps its sideways speed", () => {
+test("magnet steers a gift into a scrolling chimney at every real stage speed", () => {
+  for (const { scroll } of STAGES) {
+    // the chimney drifts about scroll/2 px left during the fall, so this one lands 20 px left of the gift
+    const drop = (magnet) => {
+      const { w } = stillWorld(scroll / 2 - 20, magnet, scroll);
+      stepWorld(w, DT, dropOnce);
+      return types(run(w, 2.5), "deliver").length;
+    };
+    assert.equal(drop(6), 1, `magnet on, scroll ${scroll}`);
+    assert.equal(drop(0), 0, `magnet off, scroll ${scroll}`);
+  }
+});
+
+test("magnet never sends a gift off screen and caps its steering speed", () => {
   const { w } = stillWorld(MAGNET.reach - 2, 6);
   w.gifts.push({ x: 0, y: 20, vy: 0, vx: 0, y0: 20 });
   w.gifts.push({ x: VIEW_W - 6, y: 20, vy: 0, vx: 0, y0: 20 });
@@ -204,7 +217,8 @@ test("magnet never sends a gift off screen and caps its sideways speed", () => {
   for (let i = 0; i < 120; i++) {
     stepWorld(w, DT, NONE);
     for (const g of w.gifts) {
-      assert.ok(Math.abs(g.vx) <= MAGNET.maxVx + 1e-9, `vx ${g.vx}`);
+      // the pull on top of keeping pace with the scroll (here 0) is capped
+      assert.ok(Math.abs(g.vx + w.stage.scroll) <= MAGNET.maxVx + 1e-9, `vx ${g.vx}`);
       assert.ok(g.x >= 0 && g.x <= VIEW_W, `x ${g.x}`);
     }
   }

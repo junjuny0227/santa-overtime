@@ -165,8 +165,9 @@ export function stepWorld(w, dt, actions) {
       const target = magnetTarget(w, g);
       if (target) {
         const c = chimneyRect(target, screenX(w, target.x));
-        const want = MAGNET.pull * (c.x + c.w / 2 - (g.x + GIFT_SIZE / 2));
-        g.vx = Math.max(-MAGNET.maxVx, Math.min(MAGNET.maxVx, want));
+        // match the chimney's screen speed (it moves left at scroll), plus a capped pull toward it
+        const pull = MAGNET.pull * (c.x + c.w / 2 - (g.x + GIFT_SIZE / 2));
+        g.vx = -stage.scroll + Math.max(-MAGNET.maxVx, Math.min(MAGNET.maxVx, pull));
       }
     }
     g.x = Math.max(0, Math.min(VIEW_W - GIFT_SIZE, g.x + g.vx * dt));
