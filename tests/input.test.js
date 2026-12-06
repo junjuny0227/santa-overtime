@@ -14,7 +14,8 @@ test("keyToAction maps keys and returns null for unmapped", () => {
   assert.equal(keyToAction("Escape"), "pause");
   assert.equal(keyToAction("KeyP"), "pause");
   assert.equal(keyToAction("KeyM"), "mute");
-  assert.equal(keyToAction("KeyQ"), null);
+  assert.equal(keyToAction("KeyQ"), "swap");
+  assert.equal(keyToAction("KeyX"), null);
 });
 
 test("either Shift key uses the held item", () => {
@@ -53,7 +54,7 @@ test("preventDefault is called for mapped keys only", () => {
   let n = 0;
   const e = (code) => Object.assign(new Event("keydown"), { code, repeat: false, preventDefault() { n++; } });
   t.dispatchEvent(e("Space"));
-  t.dispatchEvent(e("KeyQ"));
+  t.dispatchEvent(e("KeyX"));
   assert.equal(n, 1);
 });
 

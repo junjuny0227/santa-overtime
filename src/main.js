@@ -455,6 +455,7 @@ function startGameApp() {
       down: input.isDown("down"),
       drop: input.consumePressed("drop"),
       use: input.consumePressed("use"),
+      swap: input.consumePressed("swap"),
     };
     if (game.paused) return;
     const prev = { mode: game.mode, timer: game.timer };

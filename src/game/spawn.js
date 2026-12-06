@@ -3,6 +3,7 @@ import { HOUSE_KINDS } from "./houses.js";
 import { CROW, CROW_WARN, SLEIGH } from "./world.js";
 import { VIEW_W } from "../config.js";
 import { buildItems } from "./items.js";
+import { buildOrders } from "./gifts.js";
 
 // Event times: mean interval `every`, each step jittered by +-40%, and never before notBefore(the last event).
 function timeline(rng, every, duration, make, notBefore = () => 0) {
@@ -54,6 +55,9 @@ export function buildCourse(stage, seed) {
   for (let x = 320 + rng.range(0, 50); x <= end; x += rng.range(70, 120)) {
     houses.push({ x, kind: rng.int(0, HOUSE_KINDS.length - 1), lit: rng.next() < 0.3 });
   }
+
+  const orders = buildOrders(stage, seed, houses.length);
+  houses.forEach((h, i) => { h.order = orders[i]; });
 
   const crows = timeline(rng, stage.crowEvery, stage.duration, (t) => crowGroup(rng, stage, t), (g) => groupClears(stage, g) + CLEAR_MARGIN + CROW_WARN)
     .filter((group) => group.at(-1).t < stage.duration)

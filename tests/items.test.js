@@ -104,7 +104,7 @@ test("nose makes every delivery lit", () => {
   w.sleigh.y = y;
   const kind = 0, top = chimneyRect({ kind }, 0).y, fall = top - (y + 12 + 6);
   const T = Math.sqrt((2 * fall) / 220);
-  w.course.houses.push({ x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 4 - HOUSE_KINDS[kind].cx, kind, lit: false });
+  w.course.houses.push({ x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 4 - HOUSE_KINDS[kind].cx, kind, lit: false, order: "bear" });
   stepWorld(w, DT, { ...NONE, drop: true });
   const [d] = types(run(w, 2), "deliver");
   assert.equal(d.lit, true);
@@ -160,7 +160,7 @@ test("the slot survives a stage, a new run clears it", () => {
 // a still world (no scroll) with one house whose chimney centre is `off` px right of where a gift is dropped
 const GIFT_CX = SLEIGH.x + 12 + 3;
 function stillWorld(off, magnet, scroll = 0) {
-  const house = { x: GIFT_CX + off - HOUSE_KINDS[0].cx - 4, kind: 0, lit: false };
+  const house = { x: GIFT_CX + off - HOUSE_KINDS[0].cx - 4, kind: 0, lit: false, order: "bear" };
   const score = newScore();
   const w = createWorld({ ...STAGE, scroll }, { ...emptyCourse(), houses: [house] }, score);
   w.effects.magnet = magnet;

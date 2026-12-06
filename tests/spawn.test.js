@@ -147,8 +147,16 @@ test("the course is unchanged by items", () => {
     "769f674df1a5cafa8a8738724ee22175f95f4b09ef94901ca48a9a355fde812f",
   ];
   STAGES.forEach((s, i) => {
-    const { houses, crows, gusts, cocoas } = buildCourse(s, 1225);
+    const course = buildCourse(s, 1225), { crows, gusts, cocoas } = course;
+    const houses = course.houses.map(({ order, ...h }) => h); // orders came later and ride on the house
     const hash = createHash("sha256").update(JSON.stringify({ houses, crows, gusts, cocoas })).digest("hex");
     assert.equal(hash, pinned[i]);
   });
+});
+
+test("orders do not move a house", () => {
+  // the houses of seed 1225 taken before orders existed (every stage, x to 3 places): length and sha256 of the JSON
+  const fingerprint = JSON.stringify(STAGES.map((s) => buildCourse(s, 1225).houses.map((h) => [h.x.toFixed(3), h.kind, h.lit])));
+  assert.equal(fingerprint.length, 3233);
+  assert.equal(createHash("sha256").update(fingerprint).digest("hex"), "4e64213460828263c07c9a2440e01cd189ef7d0e15809b60ec3c48c0c8a541c4");
 });

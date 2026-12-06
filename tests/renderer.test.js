@@ -116,7 +116,7 @@ test("a delivered house gets a small red present by its door, inside its own foo
 test("while the red nose is on, every house is drawn lit, the way it scores", () => {
   const draw = (lit, nose) => {
     const game = createGame(1225);
-    game.world = createWorld(STAGES[0], { houses: [{ x: 100, kind: 1, lit }], crows: [], gusts: [], cocoas: [] }, newScore());
+    game.world = createWorld(STAGES[0], { houses: [{ x: 100, kind: 1, lit, order: "bear" }], crows: [], gusts: [], cocoas: [] }, newScore());
     game.world.sleigh.y = 20;
     game.world.effects.nose = nose;
     game.mode = "play";

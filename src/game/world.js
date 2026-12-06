@@ -2,6 +2,7 @@ import { GROUND_Y, VIEW_W } from "../config.js";
 import { onDeliver, onMiss, onHit, onCocoa, multiplier, heightTier } from "./score.js";
 import { bodyRect, chimneyRect } from "./houses.js";
 import { overlaps } from "./collide.js";
+import { nextGift } from "./gifts.js";
 import { ITEM_DUR, DRINK_SPEED, DRINK_COOLDOWN, ITEM_SIZE, MAGNET, magnetTarget } from "./items.js";
 
 export const SLEIGH = { x: 56, minY: 16, maxY: 112, speed: 90, hit: { dx: 4, dy: 3, w: 24, h: 10 } };
@@ -102,6 +103,11 @@ export function stepWorld(w, dt, actions) {
     events.push({ type: "item-use", kind });
   }
 
+  if (actions.swap) {
+    score.held = nextGift(score.held);
+    events.push({ type: "swap", kind: score.held });
+  }
+
   // sleigh movement
   const speed = w.effects.drink > 0 ? DRINK_SPEED : SLEIGH.speed;
   if (actions.up) w.sleigh.y -= speed * dt;
@@ -129,7 +135,7 @@ export function stepWorld(w, dt, actions) {
 
   // drop
   if (actions.drop && w.cooldown <= 0) {
-    w.gifts.push({ x: SLEIGH.x + 12, y: w.sleigh.y + 12, vy: 0, vx: 0, y0: w.sleigh.y + 12 }); // y0: where it was dropped
+    w.gifts.push({ x: SLEIGH.x + 12, y: w.sleigh.y + 12, vy: 0, vx: 0, y0: w.sleigh.y + 12, kind: score.held }); // y0: where it was dropped
     w.cooldown = w.effects.drink > 0 ? DRINK_COOLDOWN : GIFT_COOLDOWN;
     events.push({ type: "drop" });
   }
@@ -188,13 +194,19 @@ export function stepWorld(w, dt, actions) {
           return false;
         }
         w.delivered.add(house);
+        if (g.kind !== house.order) {
+          // the wrong gift scores nothing and closes the house; like a miss it costs a combo step (the drink keeps it)
+          if (!(w.effects.drink > 0)) onMiss(score);
+          events.push({ type: "wrong", ...center(chimney), want: house.order, got: g.kind });
+          return false;
+        }
         // the drink adds a combo step, past the x5 cap
         const boost = w.effects.drink > 0 ? 1 : 0, mult = multiplier(score.streak) + boost;
         // the fall: from the gift's bottom where it was dropped to the chimney opening it entered
         const height = heightTier(chimney.y - (g.y0 + GIFT_SIZE));
         const lit = house.lit || w.effects.nose > 0;
         const points = onDeliver(score, { lit, height, boost });
-        events.push({ type: "deliver", ...center(chimney), lit, points, mult, height });
+        events.push({ type: "deliver", ...center(chimney), lit, points, mult, height, order: house.order });
         return false;
       }
     }

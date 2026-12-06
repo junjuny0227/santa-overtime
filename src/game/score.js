@@ -11,7 +11,7 @@ export const HEIGHT_MID = 20;
 export const HEIGHT_HIGH = 52;
 
 export function newScore() {
-  return { score: 0, streak: 0, maxStreak: 0, delivered: 0, hearts: MAX_HEARTS, item: null };
+  return { score: 0, streak: 0, maxStreak: 0, delivered: 0, hearts: MAX_HEARTS, item: null, held: "bear" };
 }
 
 export function multiplier(streak) {

@@ -9,6 +9,7 @@ const KEY_ACTIONS = {
   Escape: "pause",
   KeyP: "pause",
   KeyM: "mute",
+  KeyQ: "swap",
 };
 
 export function keyToAction(code) {

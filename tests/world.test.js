@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { newScore } from "../src/game/score.js";
+import { newScore, onMiss } from "../src/game/score.js";
 import { HOUSE_KINDS } from "../src/game/houses.js";
 import { STAGES } from "../src/game/stages.js";
 import { buildCourse } from "../src/game/spawn.js";
@@ -71,7 +71,7 @@ test("a delivery reports the combo multiplier it scored with", () => {
   w.sleigh.y = SLEIGH.minY;
   const T = Math.sqrt((2 * (116 - 6 - (SLEIGH.minY + 12))) / 220);
   const x = STAGE.scroll * T + SLEIGH.x + 12 + 3 - 4 - HOUSE_KINDS[0].cx;
-  w.course.houses.push({ x, kind: 0, lit: false });
+  w.course.houses.push({ x, kind: 0, lit: false, order: "bear" });
   stepWorld(w, DT, { ...NONE, drop: true });
   const [d] = run(w, 2).filter((e) => e.type === "deliver");
   assert.equal(d.mult, 3);
@@ -86,7 +86,7 @@ test("a gift landing in a chimney from the top delivers 150 points (100 x high d
   const T = Math.sqrt((2 * (116 - 6 - (SLEIGH.minY + 12))) / 220);
   const chimneyCenterX = SLEIGH.x + 12 + 3;
   const x = STAGE.scroll * T + chimneyCenterX - 4 - HOUSE_KINDS[kind].cx;
-  w.course.houses.push({ x, kind, lit: false });
+  w.course.houses.push({ x, kind, lit: false, order: "bear" });
   stepWorld(w, DT, { ...NONE, drop: true });
   const events = run(w, 2);
   const delivers = events.filter((e) => e.type === "deliver");
@@ -100,12 +100,12 @@ test("a gift landing in a chimney from the top delivers 150 points (100 x high d
 
 // Drop one gift from sleigh height y into a lone house of `kind`, placed so the gift meets the chimney's middle.
 // `during` is held while the gift falls. Returns the deliver event (or undefined) and the score.
-function dropInto(kind, y, { lit = false, during = NONE } = {}) {
+function dropInto(kind, y, { lit = false, during = NONE, order = "bear" } = {}) {
   const { w, score } = make(emptyCourse(), HUGE);
   w.sleigh.y = y;
   const top = chimneyRect({ kind }, 0).y, fall = top - (y + 12 + 6);
   const T = Math.sqrt((2 * Math.max(0, fall)) / 220);
-  w.course.houses.push({ x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 4 - HOUSE_KINDS[kind].cx, kind, lit });
+  w.course.houses.push({ x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 4 - HOUSE_KINDS[kind].cx, kind, lit, order });
   stepWorld(w, DT, { ...NONE, drop: true });
   const [d] = run(w, 2, during).filter((e) => e.type === "deliver");
   return { d, score, fall };
@@ -150,7 +150,7 @@ function doubleTap({ lit = false, streak = 0 } = {}) {
   const { w, score } = make(emptyCourse(), HUGE);
   score.streak = streak;
   const T = Math.sqrt((2 * (116 - (SLEIGH.minY + 18))) / 220);
-  const house = { x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 4 - HOUSE_KINDS[0].cx, kind: 0, lit };
+  const house = { x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 4 - HOUSE_KINDS[0].cx, kind: 0, lit, order: "bear" };
   w.course.houses.push(house);
   w.sleigh.y = SLEIGH.minY;
   const events = stepWorld(w, DT, { ...NONE, drop: true });
@@ -809,4 +809,74 @@ test("done becomes true after the stage duration; screenX scrolls", () => {
   assert.equal(w.done, true);
   assert.deepEqual(stepWorld(w, DT, NONE), []);
   assert.equal(screenX(w, 400), 400 - STAGE.scroll * w.t);
+});
+
+// --- gift orders ---
+// A lone kind-0 house ordering `order`, placed so a gift dropped from the top meets its chimney; the sleigh holds `held`.
+function orderedDrop({ order, held, streak = 0, drink = 0, again = false }) {
+  const { w, score } = make(emptyCourse(), HUGE);
+  score.held = held;
+  score.streak = streak;
+  w.effects.drink = drink;
+  w.sleigh.y = SLEIGH.minY;
+  const T = Math.sqrt((2 * (116 - 6 - (SLEIGH.minY + 12))) / 220);
+  const house = { x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 4 - HOUSE_KINDS[0].cx, kind: 0, lit: false, order };
+  w.course.houses.push(house);
+  const events = stepWorld(w, DT, { ...NONE, drop: true });
+  if (again) {
+    // as doubleTap: a second gift 22 steps later from y 64 reaches the opening while the chimney is still there
+    events.push(...run(w, 22 * DT));
+    w.sleigh.y = 64;
+    events.push(...stepWorld(w, DT, { ...NONE, drop: true }));
+  }
+  events.push(...run(w, 2));
+  return { w, score, house, of: (type) => events.filter((e) => e.type === type) };
+}
+
+test("a run starts holding a bear", () => {
+  assert.equal(newScore().held, "bear");
+});
+
+test("Q cycles the held gift bear→train→coal→bear and a drop carries it", () => {
+  const { w, score } = make(emptyCourse(), HUGE);
+  const swaps = [];
+  for (let i = 0; i < 4; i++) swaps.push(...stepWorld(w, DT, { ...NONE, swap: true }).filter((e) => e.type === "swap"));
+  assert.deepEqual(swaps.map((e) => e.kind), ["train", "coal", "bear", "train"]);
+  assert.equal(score.held, "train");
+  stepWorld(w, DT, { ...NONE, drop: true });
+  assert.equal(w.gifts[0].kind, "train");
+  stepWorld(w, DT, { ...NONE, swap: true });
+  assert.equal(w.gifts[0].kind, "train", "swapping after the drop does not change the gift in the air");
+});
+
+test("the right gift scores as before; the order rides the deliver event", () => {
+  const { of, score } = orderedDrop({ order: "coal", held: "coal" });
+  const [d] = of("deliver");
+  assert.deepEqual([d.points, d.order], [150, "coal"]);
+  assert.equal(of("wrong").length, 0);
+  assert.equal(score.score, 150);
+});
+
+test("a wrong gift scores 0, costs one combo step, and closes the house", () => {
+  const { w, score, house, of } = orderedDrop({ order: "train", held: "bear", streak: 7, again: true });
+  const [e] = of("wrong");
+  assert.deepEqual([e.want, e.got], ["train", "bear"]);
+  assert.equal(typeof e.x, "number");
+  assert.equal(typeof e.y, "number");
+  assert.equal(of("deliver").length, 0);
+  assert.equal(score.score, 0);
+  const expected = newScore();
+  expected.streak = 7;
+  onMiss(expected);
+  assert.equal(score.streak, expected.streak);
+  assert.ok(w.delivered.has(house));
+  assert.equal(w.gifts.length, 0);
+  assert.equal(of("deliver-dup").length, 1, "a second gift into the closed chimney is a dup");
+});
+
+test("during the drink a wrong gift keeps the combo", () => {
+  const { score, of } = orderedDrop({ order: "train", held: "bear", streak: 7, drink: 8 });
+  assert.equal(of("wrong").length, 1);
+  assert.equal(score.streak, 7);
+  assert.equal(score.score, 0);
 });
