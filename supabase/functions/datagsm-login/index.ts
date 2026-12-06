@@ -53,7 +53,8 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const { status, json } = await login({ body, env, fetch, randomBytes, sha256Hex });
+    const { status, json, reason } = await login({ body, env, fetch, randomBytes, sha256Hex });
+    if (reason) console.error(`datagsm-login: ${reason}`);
     return reply(status, json);
   } catch {
     // No error details: a JSON parse error message can quote the upstream body, which holds tokens.

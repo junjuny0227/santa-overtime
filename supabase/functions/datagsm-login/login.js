@@ -30,6 +30,14 @@ function nameOf(person) {
   return name || "이름 없음";
 }
 
+/** What went wrong at the token endpoint, safe to log: the HTTP status, the OAuth error code and the response's
+ * top-level keys. Never a value that could hold a token or a description quoting the request. */
+export function exchangeReason(status, body) {
+  const code = typeof body?.error === "string" && /^[A-Za-z_]{1,40}$/.test(body.error) ? body.error : "-";
+  const keys = body && typeof body === "object" ? Object.keys(body).filter((k) => /^[A-Za-z_]{1,30}$/.test(k)).slice(0, 10) : [];
+  return `token ${status} ${code} keys=${keys.join(",")}`;
+}
+
 /**
  * Trades a DataGSM authorization code (PKCE) for a game session.
  * env: { CLIENT_ID, CLIENT_SECRET, SUPABASE_URL, SERVICE_ROLE_KEY, ALLOWED_REDIRECTS }
@@ -53,8 +61,9 @@ export async function login({ body, env, fetch, randomBytes, sha256Hex }) {
       client_secret: env.CLIENT_SECRET,
     }).toString(),
   });
-  const accessToken = tokenRes.ok ? (await tokenRes.json())?.access_token : null;
-  if (!isText(accessToken)) return { status: 401, json: { error: "exchange" } };
+  const tokenJson = await tokenRes.json().catch(() => null);
+  const accessToken = tokenRes.ok ? tokenJson?.access_token : null;
+  if (!isText(accessToken)) return { status: 401, json: { error: "exchange" }, reason: exchangeReason(tokenRes.status, tokenJson) };
 
   const infoRes = await fetch(USERINFO_URL, { headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" } });
   const info = infoRes.ok ? await infoRes.json() : null;

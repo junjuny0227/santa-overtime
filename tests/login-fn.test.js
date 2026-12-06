@@ -110,8 +110,18 @@ test("invalid_grant → 401 exchange", async () => {
   routes[TOKEN_URL] = () => json(400, { error: "invalid_grant", error_description: "expired" });
   const { fetch, calls } = fakeFetch(routes);
   const res = await login({ body, env, fetch, randomBytes, sha256Hex });
-  assert.deepEqual(res, { status: 401, json: { error: "exchange" } });
+  assert.deepEqual(res, { status: 401, json: { error: "exchange" }, reason: "token 400 invalid_grant keys=error,error_description" });
   assert.equal(calls.length, 1);
+});
+
+test("the exchange reason never carries values: a 200 without access_token logs only its keys", async () => {
+  const routes = happyRoutes();
+  routes[TOKEN_URL] = () => json(200, { data: { access_token: "at-secret" }, error: "x y <script>" });
+  const { fetch } = fakeFetch(routes);
+  const res = await login({ body, env, fetch, randomBytes, sha256Hex });
+  assert.equal(res.status, 401);
+  assert.equal(res.reason, "token 200 - keys=data,error");
+  assert.ok(!res.reason.includes("at-secret"));
 });
 
 test("a failed userinfo is 502 and nothing is stored", async () => {
