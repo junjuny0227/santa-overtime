@@ -3,6 +3,7 @@ import { fitScale } from "./scale.js";
 import { canFullscreen, toggleFullscreen, fullscreenKey } from "./ui/fullscreen.js";
 import { createLoop } from "./loop.js";
 import { createInput } from "./input.js";
+import { DEFAULT_KEYS } from "./keymap.js";
 import { createGame, startGame, setPaused, endRun, stepGame, toTitle } from "./game/state.js";
 import { createFxManager } from "./render/fx.js";
 import { createRenderer, viewOf } from "./render/renderer.js";
@@ -80,7 +81,7 @@ function startGameApp() {
   resize();
 
   const game = createGame(COURSE_SEED);
-  const input = createInput(window);
+  const input = createInput(window, () => DEFAULT_KEYS);
   const fxm = createFxManager();
   const renderer = createRenderer(canvas);
 
@@ -626,9 +627,9 @@ function startGameApp() {
     const actions = {
       up: input.isDown("up"),
       down: input.isDown("down"),
-      drop: input.consumePressed("drop"),
+      drop: ["bear", "train", "coal"].map((a) => input.consumePressed(a)).some(Boolean), // temporary until the per-gift throw lands
       use: input.consumePressed("use"),
-      swap: input.consumePressed("swap"),
+      swap: false,
     };
     if (game.paused) return;
     const prev = { mode: game.mode, timer: game.timer };

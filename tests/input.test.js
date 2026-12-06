@@ -1,46 +1,49 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createInput, keyToAction, isTextEntry } from "../src/input.js";
+import { createInput, isTextEntry } from "../src/input.js";
+import { ACTIONS, DEFAULT_KEYS, assignKey } from "../src/keymap.js";
 
 const key = (type, code, repeat = false) =>
   Object.assign(new Event(type), { code, repeat, preventDefault() {} });
 
-test("keyToAction maps keys and returns null for unmapped", () => {
-  assert.equal(keyToAction("ArrowUp"), "up");
-  assert.equal(keyToAction("KeyW"), "up");
-  assert.equal(keyToAction("ArrowDown"), "down");
-  assert.equal(keyToAction("KeyS"), "down");
-  assert.equal(keyToAction("Space"), "drop");
-  assert.equal(keyToAction("Escape"), "pause");
-  assert.equal(keyToAction("KeyP"), "pause");
-  assert.equal(keyToAction("KeyM"), "mute");
-  assert.equal(keyToAction("KeyQ"), "swap");
-  assert.equal(keyToAction("KeyX"), null);
+const keys = DEFAULT_KEYS;
+
+test("a throw key registers its own action; unmapped keys do nothing", () => {
+  const t = new EventTarget();
+  const input = createInput(t, () => keys);
+  t.dispatchEvent(key("keydown", "KeyA"));
+  assert.equal(input.consumePressed("bear"), true);
+  t.dispatchEvent(key("keydown", "Space"));
+  for (const a of ACTIONS) assert.equal(input.consumePressed(a), false, a);
 });
 
 test("either Shift key uses the held item", () => {
-  assert.equal(keyToAction("ShiftLeft"), "use");
-  assert.equal(keyToAction("ShiftRight"), "use");
+  const t = new EventTarget();
+  const input = createInput(t, () => keys);
+  t.dispatchEvent(key("keydown", "ShiftLeft"));
+  assert.equal(input.consumePressed("use"), true);
+  t.dispatchEvent(key("keydown", "ShiftRight"));
+  assert.equal(input.consumePressed("use"), true);
 });
 
 test("a press is consumed once", () => {
   const t = new EventTarget();
-  const input = createInput(t);
-  t.dispatchEvent(key("keydown", "Space"));
-  assert.equal(input.consumePressed("drop"), true);
-  assert.equal(input.consumePressed("drop"), false);
+  const input = createInput(t, () => keys);
+  t.dispatchEvent(key("keydown", "KeyS"));
+  assert.equal(input.consumePressed("train"), true);
+  assert.equal(input.consumePressed("train"), false);
 });
 
 test("a repeat keydown does not register a press", () => {
   const t = new EventTarget();
-  const input = createInput(t);
-  t.dispatchEvent(key("keydown", "Space", true));
-  assert.equal(input.consumePressed("drop"), false);
+  const input = createInput(t, () => keys);
+  t.dispatchEvent(key("keydown", "KeyD", true));
+  assert.equal(input.consumePressed("coal"), false);
 });
 
 test("isDown is true between keydown and keyup", () => {
   const t = new EventTarget();
-  const input = createInput(t);
+  const input = createInput(t, () => keys);
   assert.equal(input.isDown("up"), false);
   t.dispatchEvent(key("keydown", "ArrowUp"));
   assert.equal(input.isDown("up"), true);
@@ -48,37 +51,48 @@ test("isDown is true between keydown and keyup", () => {
   assert.equal(input.isDown("up"), false);
 });
 
+test("keyup releases the action recorded at keydown", () => {
+  const t = new EventTarget();
+  let current = keys;
+  const input = createInput(t, () => current);
+  t.dispatchEvent(key("keydown", "ArrowUp"));
+  assert.equal(input.isDown("up"), true);
+  current = assignKey(current, "bear", 0, "ArrowUp");
+  t.dispatchEvent(key("keyup", "ArrowUp"));
+  assert.equal(input.isDown("up"), false);
+});
+
 test("preventDefault is called for mapped keys only", () => {
   const t = new EventTarget();
-  createInput(t);
+  createInput(t, () => keys);
   let n = 0;
   const e = (code) => Object.assign(new Event("keydown"), { code, repeat: false, preventDefault() { n++; } });
-  t.dispatchEvent(e("Space"));
+  t.dispatchEvent(e("KeyA"));
   t.dispatchEvent(e("KeyX"));
   assert.equal(n, 1);
 });
 
 test("dispose removes listeners", () => {
   const t = new EventTarget();
-  const input = createInput(t);
+  const input = createInput(t, () => keys);
   input.dispose();
-  t.dispatchEvent(key("keydown", "Space"));
-  assert.equal(input.consumePressed("drop"), false);
+  t.dispatchEvent(key("keydown", "KeyA"));
+  assert.equal(input.consumePressed("bear"), false);
 });
 
 test("reset clears held and pressed state", () => {
   const t = new EventTarget();
-  const input = createInput(t);
+  const input = createInput(t, () => keys);
   t.dispatchEvent(key("keydown", "ArrowUp"));
-  t.dispatchEvent(key("keydown", "Space"));
+  t.dispatchEvent(key("keydown", "KeyA"));
   input.reset();
   assert.equal(input.isDown("up"), false);
-  assert.equal(input.consumePressed("drop"), false);
+  assert.equal(input.consumePressed("bear"), false);
 });
 
 test("keys pressed with ctrl or meta are ignored and not prevented", () => {
   const t = new EventTarget();
-  const input = createInput(t);
+  const input = createInput(t, () => keys);
   let prevented = 0;
   for (const mod of ["ctrlKey", "metaKey"]) {
     const e = Object.assign(new Event("keydown"), { code: "KeyP", repeat: false, [mod]: true, preventDefault() { prevented++; } });
@@ -90,16 +104,16 @@ test("keys pressed with ctrl or meta are ignored and not prevented", () => {
 
 test("keys typed into a text field (the nickname input) are not game actions and type normally", () => {
   const t = new EventTarget();
-  const input = createInput(t);
+  const input = createInput(t, () => keys);
   const field = { closest: (sel) => (sel.includes("input") ? field : null) };
   let prevented = 0;
-  for (const code of ["Space", "KeyM", "KeyP", "Escape", "KeyW", "KeyS", "ArrowUp"]) {
+  for (const code of ["Space", "KeyM", "KeyP", "Escape", "KeyA", "KeyS", "ArrowUp"]) {
     const e = Object.assign(new Event("keydown"), { code, repeat: false, preventDefault() { prevented++; } });
     Object.defineProperty(e, "target", { value: field });
     t.dispatchEvent(e);
   }
   assert.equal(prevented, 0);
-  for (const a of ["drop", "mute", "pause", "up", "down"]) assert.equal(input.consumePressed(a), false, a);
+  for (const a of ["bear", "train", "mute", "pause", "up", "down"]) assert.equal(input.consumePressed(a), false, a);
   assert.equal(input.isDown("up"), false);
 });
 
