@@ -107,17 +107,18 @@ export function createKeysPanel(ui, { getKeys, onChange, onClose }) {
     },
     /**
      * Every keydown while the panel is open is the panel's (true): none may reach the game or the title.
-     * It cancels the browser's default too, except Tab and Enter on a button (keyboard use of the panel)
-     * and shortcuts with Ctrl/Cmd.
+     * It cancels the browser's default too, except Tab, and Enter or Space on a button (keyboard use of the panel),
+     * and shortcuts with Ctrl/Cmd. NumpadEnter is Enter.
      */
     handleKey(e) {
       if (panel.hidden) return false;
       if (e.ctrlKey || e.metaKey) return true;
       const onButton = Boolean(e.target?.closest?.("button"));
       if (!capturing) {
-        if (e.code === "Tab" || (e.code === "Enter" && onButton)) return true;
+        const enter = e.code === "Enter" || e.code === "NumpadEnter";
+        if (e.code === "Tab" || ((enter || e.code === "Space") && onButton)) return true;
         e.preventDefault();
-        if (e.code === "Escape" || (e.code === "Enter" && !onButton)) onClose();
+        if (e.code === "Escape" || enter) onClose();
         return true;
       }
       e.preventDefault();

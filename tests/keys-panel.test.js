@@ -99,6 +99,24 @@ test("Esc when not capturing closes; Backspace clears; 기본값으로 resets", 
   assert.equal(closed(), 3);
 });
 
+test("not capturing: Space and Enter on a focused button are left to the button; NumpadEnter acts as Enter", () => {
+  const { p, press, closed } = setup();
+  p.show();
+  const onButton = { closest: (sel) => (sel === "button" ? {} : null) };
+  for (const code of ["Space", "Enter", "NumpadEnter"]) {
+    let prevented = false;
+    assert.equal(press(code, { target: onButton, preventDefault: () => (prevented = true) }), true);
+    assert.equal(prevented, false, `${code} on a button keeps its default (the click)`);
+  }
+  assert.equal(closed(), 0);
+  let prevented = false;
+  assert.equal(press("Space", { preventDefault: () => (prevented = true) }), true);
+  assert.equal(prevented, true, "Space off a button does nothing (no page scroll)");
+  assert.equal(closed(), 0);
+  assert.equal(press("NumpadEnter"), true);
+  assert.equal(closed(), 1, "NumpadEnter outside a button closes");
+});
+
 test("an action with no keys shows 없음", () => {
   const { p, rows } = setup({ ...DEFAULT_KEYS, mute: [] });
   p.show();

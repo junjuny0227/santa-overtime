@@ -846,11 +846,8 @@ function orderedDrop({ order, gift, streak = 0, drink = 0, again = false }) {
   return { w, score, house, of: (type) => events.filter((e) => e.type === type) };
 }
 
-test("a score holds no gift; there is no swap action", () => {
+test("a score holds no gift", () => {
   assert.equal("held" in newScore(), false);
-  const { w } = make(emptyCourse(), HUGE);
-  const events = stepWorld(w, DT, { ...NONE, swap: true });
-  assert.equal(events.some((e) => e.type === "swap"), false);
 });
 
 test("the right gift scores as before; the order rides the deliver event", () => {

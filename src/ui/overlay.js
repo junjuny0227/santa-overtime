@@ -1,7 +1,7 @@
 import { howtoSections } from "./howto.js";
 import { isTextEntry } from "../input.js";
 import { rankFor } from "../game/rank.js";
-import { DEFAULT_KEYS, keysText, keyLabel } from "../keymap.js";
+import { DEFAULT_KEYS, keysText } from "../keymap.js";
 
 /** The keys line under the title, from the current action→keys map. */
 export function titleKeysText(keys) {
@@ -9,9 +9,27 @@ export function titleKeysText(keys) {
   return `${k("up")} 위 · ${k("down")} 아래 · ${k("bear")} 곰인형 · ${k("train")} 기차 · ${k("coal")} 석탄 · ${k("use")} 아이템 · ${k("pause")} 일시정지 · ${k("mute")} 음소거 · F 전체화면 · H 게임 방법 · C 꾸미기`;
 }
 
-/** The pause panel's line: how to get back, with the current pause keys. */
+/** The pause panel's line: how to get back, with the current pause keys. Enter always resumes too (resumesPause). */
 export function pauseKeysText(keys) {
-  return keys.pause.length ? `${keys.pause.map(keyLabel).join(" 또는 ")}로 복귀` : "일시정지 키 없음";
+  return keys.pause.length ? `${keysText(keys, "pause")} 또는 Enter로 복귀` : "Enter로 복귀";
+}
+
+/**
+ * Does this keydown resume a paused run? Enter always does, so clearing every pause key can never trap a run that
+ * autoPause stopped (Enter can't be bound). The pause keys resume through the game input. A focused button handles
+ * its own Enter.
+ */
+export function resumesPause(e) {
+  if (e.repeat || e.ctrlKey || e.metaKey || isTextEntry(e.target)) return false;
+  return (e.code === "Enter" || e.code === "NumpadEnter") && !e.target?.closest?.("button");
+}
+
+/**
+ * Space can be set as a game key; it must never activate a focused overlay button (the click would fire alongside
+ * the recorded game key). The 키 설정 panel is the exception: it takes every keydown before the game input sees it.
+ */
+export function blocksSpace(e) {
+  return e.code === "Space" && Boolean(e.target?.closest?.("button")) && !e.target.closest(".keyset");
 }
 
 /** How-to sections per column, balanced by rendered line count (rows of a 2-column grid would pair tall with short). */
@@ -287,10 +305,9 @@ export function createOverlay(root, handlers) {
   const boardClose = button("닫기", () => onRankingClose(), "primary");
   board.append(el("h2", "", "랭킹"), boardMsg, boardList, boardMine, boardClose);
 
-  // Space can be set as a game key; it must never activate a focused overlay button
-  // (the click would fire alongside the recorded game key). Enter and mouse still work.
+  // Enter and mouse still work on every button (see blocksSpace)
   const blockSpace = (e) => {
-    if (e.code === "Space" && e.target.closest?.("button")) e.preventDefault();
+    if (blocksSpace(e)) e.preventDefault();
   };
   root.addEventListener("keydown", blockSpace);
   root.addEventListener("keyup", blockSpace);

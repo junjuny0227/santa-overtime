@@ -113,7 +113,7 @@ test("the items section follows score and its numbers come from the constants", 
   assert.equal(i, secs.findIndex((s) => s.id === "score") + 1);
   assert.equal(secs[i].title, "아이템");
   assert.deepEqual(secs[i].items, [
-    "Shift로 사용 · 한 번에 하나만 보관",
+    "Shift 키로 사용 · 한 번에 하나만 보관",
     `빨간 코: ${ITEM_DUR.nose}초 동안 모든 집이 불 켜진 집 (x${LIT_BONUS})`,
     `목도리: ${ITEM_DUR.scarf}초 동안 까마귀 한 번 막기`,
     `선물 자석: ${ITEM_DUR.magnet}초 동안 선물이 주문한 집 굴뚝으로`,
@@ -130,7 +130,9 @@ test("the Shift key is hinted in the controls and on the title screen", () => {
 
 test("the items line follows the use key", () => {
   const items = howtoSections(assignKey(DEFAULT_KEYS, "use", 0, "KeyE")).find((s) => s.id === "items").items;
-  assert.equal(items[0], "E/오른Shift로 사용 · 한 번에 하나만 보관");
+  assert.equal(items[0], "E/오른Shift 키로 사용 · 한 번에 하나만 보관");
+  const none = howtoSections({ ...DEFAULT_KEYS, use: [] }).find((s) => s.id === "items").items;
+  assert.equal(none[0], "아이템 키 없음 · 키 설정에서 지정");
 });
 
 test("every how-to section is assigned to exactly one column", () => {

@@ -13,7 +13,7 @@ export function createInput(target, getKeys) {
 
   function onKeyDown(e) {
     if (e.ctrlKey || e.metaKey) return; // keep browser shortcuts working
-    if (isTextEntry(e.target)) return; // typing a nickname: Space, M, P, Esc and W/S are just letters
+    if (isTextEntry(e.target)) return; // typing a nickname: the game keys are just letters
     const action = actionFor(getKeys(), e.code);
     if (!action) return;
     e.preventDefault();

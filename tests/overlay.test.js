@@ -1,6 +1,6 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
-import { bannerVisible, startsRun, howtoKey, opensHowto, opensWardrobe, highlightParts, rankStatusText, boardRows, myRankText, createOverlay, titleKeysText } from "../src/ui/overlay.js";
+import { bannerVisible, startsRun, howtoKey, resumesPause, blocksSpace, opensHowto, opensWardrobe, highlightParts, rankStatusText, boardRows, myRankText, createOverlay, titleKeysText } from "../src/ui/overlay.js";
 import { DEFAULT_KEYS, assignKey } from "../src/keymap.js";
 import { fakeDom } from "./fake-dom.js";
 
@@ -124,11 +124,29 @@ test("the pause panel names the current pause keys", () => {
   const ui = createOverlay(root, handlers());
   ui.showPause(true);
   const line = () => root.byClass("pause")[0].byClass("keys")[0].textContent;
-  assert.equal(line(), "Esc 또는 P로 복귀");
+  assert.equal(line(), "Esc/P 또는 Enter로 복귀");
   ui.setKeys(assignKey(DEFAULT_KEYS, "pause", 1, "KeyQ"));
-  assert.equal(line(), "Esc 또는 Q로 복귀");
+  assert.equal(line(), "Esc/Q 또는 Enter로 복귀");
   ui.setKeys({ ...DEFAULT_KEYS, pause: [] });
-  assert.equal(line(), "일시정지 키 없음");
+  assert.equal(line(), "Enter로 복귀");
+});
+
+test("while paused, Enter always resumes (no pause key can trap the run); a focused button keeps its Enter", () => {
+  assert.equal(resumesPause(key("Enter")), true);
+  assert.equal(resumesPause(key("NumpadEnter")), true);
+  assert.equal(resumesPause(key("Enter", { target: onButton })), false);
+  assert.equal(resumesPause(key("Enter", { repeat: true })), false);
+  assert.equal(resumesPause(key("Enter", { ctrlKey: true })), false);
+  assert.equal(resumesPause(key("Space")), false);
+  assert.equal(resumesPause(key("Escape")), false, "the pause keys resume through the game input");
+});
+
+test("Space on a focused overlay button is blocked, except in the 키 설정 panel (it takes every key itself)", () => {
+  const target = (inPanel) => ({ closest: (sel) => (sel === "button" || (sel === ".keyset" && inPanel) ? {} : null) });
+  assert.equal(blocksSpace(key("Space", { target: target(false) })), true);
+  assert.equal(blocksSpace(key("Space", { target: target(true) })), false);
+  assert.equal(blocksSpace(key("Enter", { target: target(false) })), false);
+  assert.equal(blocksSpace(key("Space", { target: { closest: () => null } })), false);
 });
 
 test("the title's 키 설정 button calls onKeys", () => {

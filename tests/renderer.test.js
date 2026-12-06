@@ -232,7 +232,7 @@ test("each running effect has a mark at the left of its bar, and the rows stack 
   assert.equal(diffs(none, both, ITEM_SLOT.x, top + 8, ITEM_SLOT.x + ITEM_SLOT.w, top + 11), 0, "no third row");
 });
 
-// ---- gifts by kind: the order bubble over a chimney, the gift held on the sleigh, the falling gift
+// ---- gifts by kind: the order bubble over a chimney and the falling gift
 function giftFrame(setup) {
   const game = createGame(1225);
   game.world = createWorld(STAGES[0], { houses: [], crows: [], gusts: [], cocoas: [] }, newScore());

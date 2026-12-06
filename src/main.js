@@ -7,7 +7,7 @@ import { DEFAULT_KEYS, keysFor } from "./keymap.js";
 import { createGame, startGame, setPaused, endRun, stepGame, toTitle } from "./game/state.js";
 import { createFxManager } from "./render/fx.js";
 import { createRenderer, viewOf } from "./render/renderer.js";
-import { createOverlay, bannerVisible, startsRun, howtoKey, opensHowto, opensWardrobe, pauseAllowed, versusExitAllowed, leavesVersus, nameplateVisible } from "./ui/overlay.js";
+import { createOverlay, bannerVisible, startsRun, howtoKey, resumesPause, opensHowto, opensWardrobe, pauseAllowed, versusExitAllowed, leavesVersus, nameplateVisible } from "./ui/overlay.js";
 import { createHowtoSeen } from "./ui/howto.js";
 import { STAGES } from "./game/stages.js";
 import { rankFor } from "./game/rank.js";
@@ -723,7 +723,7 @@ function startGameApp() {
     if (!muted) blip();
   }
 
-  // Space or Enter starts a run from the title screen; Enter retries from the result screen.
+  // Space or Enter starts a run from the title screen; Enter retries from the result screen; Enter resumes a paused run.
   // While the how-to, the ranking board or the wardrobe is open only Enter and Esc act (they close it), and Space starts
   // nothing.
   // Before login (or after the session ran out) only F acts: the login screen has its own button.
@@ -762,6 +762,11 @@ function startGameApp() {
       e.preventDefault();
       blip();
       closeWardrobe();
+      return;
+    }
+    if (game.paused && pauseAllowed(game.mode, Boolean(vs)) && resumesPause(e)) {
+      e.preventDefault();
+      setPaused(game, false);
       return;
     }
     if (opensHowto(e, game.mode)) {
