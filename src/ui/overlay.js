@@ -4,6 +4,12 @@ import { rankFor } from "../game/rank.js";
 
 export const TITLE_KEYS = "↑↓ / W S 이동 · Space 선물 투하 · Shift 아이템 · P/Esc 일시정지 · M 음소거 · H 게임 방법";
 
+/** How-to sections per column, balanced by rendered line count (rows of a 2-column grid would pair tall with short). */
+export const HOWTO_COLUMNS = [
+  ["goal", "score", "danger"],
+  ["controls", "items", "stages", "ranks"],
+];
+
 const BANNER_SECONDS = 1.5;
 
 /** The stage banner shows during the first part of the countdown, never while paused. */
@@ -156,6 +162,8 @@ export function createOverlay(root, handlers) {
   // how-to-play: text comes from the game's own constants (see howto.js)
   const howto = el("section", "screen panel howto");
   const howtoBody = el("div", "howto-body");
+  const columns = HOWTO_COLUMNS.map(() => el("div", "howto-col"));
+  howtoBody.append(...columns);
   for (const sec of howtoSections()) {
     const box = el("div", `howto-sec ${sec.id}`);
     box.append(el("h3", "", sec.title));
@@ -164,7 +172,7 @@ export function createOverlay(root, handlers) {
       for (const [text, cls] of highlightParts(line)) p.append(cls ? el("span", cls, text) : text);
       box.append(p);
     }
-    howtoBody.append(box);
+    columns[HOWTO_COLUMNS.findIndex((ids) => ids.includes(sec.id))].append(box);
   }
   const howtoClose = button("닫기", onHowtoClose, "primary");
   howto.append(el("h2", "", "게임 방법"), howtoBody, howtoClose);

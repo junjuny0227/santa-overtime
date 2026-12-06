@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHowtoSeen, howtoSections, STAGE_TRAITS } from "../src/ui/howto.js";
-import { howtoKey, opensHowto, startsRun, TITLE_KEYS } from "../src/ui/overlay.js";
+import { howtoKey, opensHowto, startsRun, TITLE_KEYS, HOWTO_COLUMNS } from "../src/ui/overlay.js";
 import { ITEM_DUR } from "../src/game/items.js";
 import { BASE_POINTS, LIT_BONUS, MAX_MULT, MAX_HEARTS, COMBO_STEP, HEIGHT_BONUS, multiplier } from "../src/game/score.js";
 import { RANKS } from "../src/game/rank.js";
@@ -125,4 +125,9 @@ test("the Shift key is hinted in the controls and on the title screen", () => {
   assert.equal(controls[1], "P/Esc 일시정지 · M 음소거 · Shift 아이템");
   assert.ok(TITLE_KEYS.includes("Shift 아이템"));
   assert.ok(TITLE_KEYS.endsWith(" · H 게임 방법"));
+});
+
+test("every how-to section is assigned to exactly one column", () => {
+  const ids = howtoSections().map((s) => s.id).sort();
+  assert.deepEqual(HOWTO_COLUMNS.flat().sort(), ids);
 });

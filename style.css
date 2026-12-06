@@ -175,6 +175,7 @@ body {
   overflow-y: auto;
   text-align: left;
 }
+#overlay .howto > * { flex-shrink: 0; } /* on a small screen the panel scrolls from its top instead of squeezing the heading */
 #overlay .howto h2 { align-self: center; }
 #overlay .howto-body {
   display: grid;
@@ -184,6 +185,7 @@ body {
   font-size: calc(var(--s) * 4px);
   word-break: keep-all;
 }
+#overlay .howto-col { display: flex; flex-direction: column; gap: calc(var(--s) * 2px); }
 #overlay .howto-sec { display: flex; flex-direction: column; gap: calc(var(--s) * 0.5px); }
 #overlay .howto h3 { margin: 0; font-size: calc(var(--s) * 4.5px); color: #ffd85a; }
 #overlay .howto .gold { color: #ffd85a; }
