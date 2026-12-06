@@ -18,6 +18,7 @@ import * as bonusPop from "./bonus-pop.js";
 import * as bonusLabel from "./bonus-label.js";
 import { ICE } from "./bonus-label.js";
 import { HEIGHT_BONUS } from "../game/score.js";
+import * as wrongMark from "./wrong-mark.js";
 
 export const SHAKE = 0.2;
 const FIREWORK_EVERY = 0.8;
@@ -97,12 +98,17 @@ export function createFxManager() {
         switch (e.type) {
           case "deliver":
             add(collectBurst, { x: e.x, y: e.y + COLLECT_CY, palette: XMAS.gold });
-            // like the feathers, the bonuses are kept out of the HUD band; the lit x1.5 stacks above the height label
+            // like the feathers, the bonuses are kept out of the HUD band; from the bottom up: the height label, the lit
+            // x1.5, then PERFECT!
             if (e.lit) {
               clipped(bonusPop, { x: e.x, y: e.y });
               clipped(bonusLabel, { x: e.x, y: e.y, lift: e.height ? LABEL_STACK : 0 });
             }
             if (e.height) clipped(bonusLabel, { x: e.x, y: e.y, value: HEIGHT_BONUS[e.height], color: ICE, arrow: true });
+            if (e.perfect) clipped(bonusLabel, { x: e.x, y: e.y, text: "PERFECT!", lift: ((e.lit ? 1 : 0) + (e.height ? 1 : 0)) * LABEL_STACK });
+            break;
+          case "wrong":
+            clipped(wrongMark, { x: e.x, y: e.y });
             break;
           case "crow-hit":
             add(feathers, { x: e.x, y: e.y });

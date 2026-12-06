@@ -1,4 +1,4 @@
-import { MAX_HEARTS, BASE_POINTS, LIT_BONUS, MAX_MULT, COMBO_STEP, HEIGHT_BONUS } from "../game/score.js";
+import { MAX_HEARTS, BASE_POINTS, LIT_BONUS, MAX_MULT, COMBO_STEP, HEIGHT_BONUS, PERFECT_BONUS } from "../game/score.js";
 import { ITEM_DUR } from "../game/items.js";
 import { RANKS } from "../game/rank.js";
 import { STAGES, FINALE_DURATION } from "../game/stages.js";
@@ -41,12 +41,17 @@ export function howtoSections() {
     {
       id: "goal",
       title: "목표",
-      items: ["크리스마스 이브 야근! 굴뚝에 선물을 넣어 점수를 모으세요.", `${STAGES.length}개 스테이지, 약 ${minutes}분.`],
+      items: [
+        "크리스마스 이브 야근! 굴뚝에 선물을 넣어 점수를 모으세요.",
+        `${STAGES.length}개 스테이지, 약 ${minutes}분.`,
+        "굴뚝 위 말풍선의 선물을 Q로 골라 넣기 (곰인형 · 기차 · 석탄)",
+        "석탄은 나쁜 아이 집에! 틀린 선물은 실패",
+      ],
     },
     {
       id: "controls",
       title: "조작",
-      items: ["↑↓ / W S 이동 · Space 선물 투하", "P/Esc 일시정지 · M 음소거 · Shift 아이템 · F 전체화면"],
+      items: ["↑↓ / W S 이동 · Space 선물 투하 · Q 선물 바꾸기", "P/Esc 일시정지 · M 음소거 · Shift 아이템 · F 전체화면"],
     },
     {
       id: "score",
@@ -56,6 +61,7 @@ export function howtoSections() {
         `연속 배송 ${COMBO_STEP}개마다 콤보 배수 +1 (최대 x${MAX_MULT})`,
         `불 켜진 집은 x${LIT_BONUS} 보너스`,
         `높은 곳에서 던질수록 보너스 (↑x${HEIGHT_BONUS[1]}, 최대 ↑x${HEIGHT_BONUS[2]})`,
+        `굴뚝 정중앙에 넣으면 PERFECT! 점수 x${PERFECT_BONUS} (자석으로 끌린 선물 제외)`,
         "한 집에는 선물 하나만 점수",
         "놓치면 콤보 배수 -1, 맞으면 콤보 초기화",
       ],

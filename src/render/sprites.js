@@ -171,10 +171,27 @@ export const HOUSES = HOUSE_KINDS.map((_, kind) => {
 export const HOUSE_CHIMNEY_H = CHIMNEY_H;
 
 // ---- small things
-export const GIFTS = [
-  [".y..y.", "LyyyyL", "bbyybb", "yyyyyy", "bbyybb", "ddYYdd"],
-];
-GIFTS.push(GIFTS[0], GIFTS[0]); // same shape, three palettes
+// the three gifts, 6 x 6, by kind (game/gifts.js): a brown teddy bear's head, a red and gold toy engine, a lump of coal
+// with a pale glint so it still reads on the night sky
+const INK = "#1a1020";
+export const GIFT_ART = {
+  bear: {
+    art: ["bb..bb", "bBBBBb", "BkBBkB", "BBmmBB", "bBmkBb", ".bbbb."],
+    pal: { b: Y1, B: Y2, m: Y4, k: INK },
+  },
+  train: {
+    art: ["Y..RRR", "Y..RWR", "RRRRRR", "rrrrrr", "YYYYYY", ".k..k."],
+    pal: { R: R4, r: R2, Y: Y4, W: S5, k: INK },
+  },
+  coal: {
+    art: [".gGg..", "gGkkg.", "Gkkkkg", "gkkkkg", ".gkkg.", "..gg.."],
+    pal: { k: "#2a2834", g: "#5e5c70", G: "#b8b6c8" },
+  },
+};
+
+// an order bubble over a chimney: white, 8 x 9 with its tail, the ordered gift drawn inside at (1, 1)
+export const BUBBLE = [".WWWWWW.", "WWWWWWWs", "WWWWWWWs", "WWWWWWWs", "WWWWWWWs", "WWWWWWWs", "WWWWWWWs", ".sssssss", "...Ws..."];
+export const BUBBLE_PAL = { W: S5, s: S3 };
 
 // a delivered house: a little present left on the snow by the door, red with a white ribbon and bow (no gold, no glow,
 // so it never reads as the lit bonus)
@@ -292,11 +309,6 @@ export const PALS = {
     f: "#e2d2b0", q: "#0e1226", Q: "#26365a", y: Y4, Y: Y5,
     d: "#3a2216", D: "#5a3a24", g: G3, r: R4,
   })),
-  gifts: [
-    { L: R4, b: R3, d: R1, y: Y4, Y: Y2 },
-    { L: G5, b: G4, d: G2, y: R4, Y: R2 },
-    { L: Y5, b: Y3, d: Y1, y: R3, Y: R1 },
-  ],
   present: { W: S5, R: R4, r: R3, d: R2 },
   cocoa: { s: S3, M: R4, m: R3, d: R1, o: "#6a3a22", W: S5, h: R2 },
   items: {

@@ -131,3 +131,14 @@ test("every how-to section is assigned to exactly one column", () => {
   const ids = howtoSections().map((s) => s.id).sort();
   assert.deepEqual(HOWTO_COLUMNS.flat().sort(), ids);
 });
+
+test("the how-to and the title name Q, the orders, coal and PERFECT", () => {
+  const controls = howtoSections().find((s) => s.id === "controls").items;
+  assert.ok(controls.some((l) => l.includes("Q 선물 바꾸기")), "Q in the controls");
+  const lines = howtoSections().flatMap((s) => s.items);
+  // the order is told as the bubble's gift (the brief's verbatim copy has no "주문")
+  for (const word of ["말풍선", "석탄", "PERFECT"]) assert.ok(lines.some((l) => l.includes(word)), word);
+  assert.ok(lines.includes("굴뚝 위 말풍선의 선물을 Q로 골라 넣기 (곰인형 · 기차 · 석탄)"));
+  assert.ok(lines.includes("석탄은 나쁜 아이 집에! 틀린 선물은 실패"));
+  assert.ok(lines.includes("굴뚝 정중앙에 넣으면 PERFECT! 점수 x1.2 (자석으로 끌린 선물 제외)"));
+});

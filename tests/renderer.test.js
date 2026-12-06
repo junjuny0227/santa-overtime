@@ -7,9 +7,10 @@ import { createFxManager } from "../src/render/fx.js";
 import { createGame, startGame, stepGame } from "../src/game/state.js";
 import { STAGES } from "../src/game/stages.js";
 import { newScore } from "../src/game/score.js";
-import { createWorld, stepWorld } from "../src/game/world.js";
+import { createWorld, stepWorld, SLEIGH } from "../src/game/world.js";
 import { buildCourse } from "../src/game/spawn.js";
-import { VIEW_W, VIEW_H } from "../src/config.js";
+import { VIEW_W, VIEW_H, GROUND_Y } from "../src/config.js";
+import { HOUSE_KINDS } from "../src/game/houses.js";
 
 // The crow "!" for a low flock, drawn at the right edge, with or without a house right under it.
 function drawWarning(houses, y = 105) {
@@ -197,4 +198,65 @@ test("each running effect has a mark at the left of its bar, and the rows stack 
   assert.ok(diffs(none, both, ITEM_SLOT.x, top, ITEM_SLOT.x + 3, top + 3) >= 5, "first mark");
   assert.ok(diffs(none, both, ITEM_SLOT.x, top + 4, ITEM_SLOT.x + 3, top + 7) >= 5, "second mark");
   assert.equal(diffs(none, both, ITEM_SLOT.x, top + 8, ITEM_SLOT.x + ITEM_SLOT.w, top + 11), 0, "no third row");
+});
+
+// ---- gifts by kind: the order bubble over a chimney, the gift held on the sleigh, the falling gift
+function giftFrame(setup) {
+  const game = createGame(1225);
+  game.world = createWorld(STAGES[0], { houses: [], crows: [], gusts: [], cocoas: [] }, newScore());
+  game.world.sleigh.y = 60;
+  game.mode = "play";
+  setup(game);
+  const out = new Uint8ClampedArray(VIEW_W * VIEW_H * 4);
+  createView().render(game, createFxManager(), 0, out);
+  return out;
+}
+const changed = (a, b) => {
+  const out = [];
+  for (let y = 0; y < VIEW_H; y++) for (let x = 0; x < VIEW_W; x++) if (rgb(a, x, y).join() !== rgb(b, x, y).join()) out.push([x, y]);
+  return out;
+};
+
+test("an undelivered house on screen shows its order over the chimney; a delivered one does not", () => {
+  for (const kind of [0, 1, 2]) {
+    const { h, cx } = HOUSE_KINDS[kind], chimneyX = 150 + cx, chimneyTop = GROUND_Y - h - 10;
+    const draw = (order, delivered) =>
+      giftFrame((g) => {
+        const house = { x: 150, kind, lit: false, order };
+        g.world.course.houses.push(house);
+        if (delivered) g.world.delivered.add(house);
+      });
+    const bear = draw("bear", false), coal = draw("coal", false), done = draw("bear", true);
+    // the bubble sits right above the chimney, never over its opening
+    const bubble = changed(done, bear).filter(([, y]) => y < GROUND_Y - 12);
+    assert.ok(bubble.length >= 40, `kind ${kind}: bubble ${bubble.length} px`);
+    for (const [x, y] of bubble) assert.ok(x >= chimneyX - 2 && x < chimneyX + 10 && y >= chimneyTop - 12 && y < chimneyTop, `kind ${kind}: ${x},${y}`);
+    // white on all three night skies: it has near-white pixels
+    assert.ok(bubble.some(([x, y]) => Math.min(...rgb(bear, x, y)) > 220), `kind ${kind}: white`);
+    // the icon inside follows the order
+    assert.ok(changed(bear, coal).length >= 8, `kind ${kind}: bear and coal differ`);
+  }
+});
+
+test("the held gift is drawn by the sleigh and changes with Q", () => {
+  const bear = giftFrame((g) => (g.score.held = "bear"));
+  const train = giftFrame((g) => (g.score.held = "train"));
+  const coal = giftFrame((g) => (g.score.held = "coal"));
+  const x0 = SLEIGH.x + 2, y0 = 60 - 6;
+  for (const [a, b] of [[bear, train], [train, coal], [bear, coal]]) {
+    const d = changed(a, b);
+    assert.ok(d.length >= 8, `${d.length} px differ`);
+    for (const [x, y] of d) assert.ok(x >= x0 && x < x0 + 6 && y >= y0 && y < y0 + 6, `changed ${x},${y}`);
+  }
+});
+
+test("a falling gift is drawn by its kind", () => {
+  const at = (kind) => giftFrame((g) => g.world.gifts.push({ x: 150, y: 80, vy: 0, vx: 0, y0: 80, kind }));
+  const none = giftFrame(() => {}), bear = at("bear"), train = at("train"), coal = at("coal");
+  for (const k of [bear, train, coal]) assert.ok(changed(none, k).length >= 20, "drawn");
+  for (const [a, b] of [[bear, train], [train, coal], [bear, coal]]) {
+    const d = changed(a, b);
+    assert.ok(d.length >= 8, `${d.length} px differ`);
+    for (const [x, y] of d) assert.ok(x >= 150 && x < 156 && y >= 80 && y < 86, `changed ${x},${y}`);
+  }
 });

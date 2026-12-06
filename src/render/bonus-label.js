@@ -1,6 +1,6 @@
 // The floating bonus of a delivery: outlined letters rise about 12 px and fade out. The lit bonus is a gold "x1.5";
 // the height bonus is an ice-blue up arrow and its multiplier ("↑x1.2", "↑x1.5"). `lift` raises a label, so the lit one
-// stacks above the height one when a delivery has both.
+// stacks above the height one when a delivery has both. `text` draws a word instead of a multiplier (a gold "PERFECT!").
 import { hex } from "../../vendor/pixelfx/core/index.js";
 import { XMAS } from "./palette.js";
 
@@ -9,7 +9,7 @@ export const meta = {
   origin: [0, 0],
   duration: 0.8,
   loop: false,
-  options: { seed: 1, value: 1.5, color: XMAS.gold[4], arrow: false, lift: 0 },
+  options: { seed: 1, value: 1.5, color: XMAS.gold[4], arrow: false, lift: 0, text: null },
 };
 
 export const ICE = "#7ad8ff";
@@ -28,6 +28,10 @@ export function create(o) {
       const a = k < FADE_AT ? 1 : Math.max(0, 1 - (k - FADE_AT) / (1 - FADE_AT));
       // the font's 1 px point vanishes at screen size, so "x1.5" is drawn as "x1", a 2x2 dot and "5"
       const y = -14 - o.lift - up, opt = { font: "big", outline: INK, a };
+      if (o.text) {
+        p.text(o.text, 0, y, color, { ...opt, align: "center" });
+        return;
+      }
       const [w1] = p.measure(`x${whole}`, opt), [w2] = p.measure(frac, opt);
       const aw = o.arrow ? ARROW[0].length + ARROW_GAP : 0;
       let left = -Math.round((aw + w1 + 5 + w2) / 2);

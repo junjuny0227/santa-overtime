@@ -7,7 +7,7 @@ import { HOUSE_KINDS } from "../game/houses.js";
 import { multiplier, MAX_HEARTS } from "../game/score.js";
 import { TRANSITION } from "../game/state.js";
 import { XMAS, SKIES } from "./palette.js";
-import { SLEIGH_FRAMES, SLEIGH_OFFSET, HOUSES, HOUSE_CHIMNEY_H, GIFTS, PRESENT, COCOA, CROW_FRAMES, TREE, HEART, PALS, ITEM_SPRITES, ITEM_ICONS, ITEM_TINT } from "./sprites.js";
+import { SLEIGH_FRAMES, SLEIGH_OFFSET, HOUSES, HOUSE_CHIMNEY_H, GIFT_ART, BUBBLE, BUBBLE_PAL, PRESENT, COCOA, CROW_FRAMES, TREE, HEART, PALS, ITEM_SPRITES, ITEM_ICONS, ITEM_TINT } from "./sprites.js";
 import { ITEM_KINDS, ITEM_DUR } from "../game/items.js";
 
 const H = (list) => list.map(hex);
@@ -369,13 +369,14 @@ export function drawScene(frame, game, fxm, state, ghost = null) {
       }
       // delivered: a present on the snow just right of the door
       if (w.delivered.has(house)) p.sprite(PRESENT, PALS.present, sx + art.doorRight + 1, GROUND_Y - PRESENT.length - 1);
+      // not yet: its order in a bubble just above the chimney, its tail pointing at the opening
+      else if (house.order) drawBubble(p, house.order, sx + kind.cx, top - BUBBLE.length - 2);
     }
     // after the houses, under the gifts and hazards so nothing the player must see is hidden
     if (windy && w.gustWarn) drawChevron(p, w, v.t);
     for (const g of w.gifts) {
-      let i = state.giftColor.get(g);
-      if (i === undefined) state.giftColor.set(g, (i = state.nextGift++ % GIFTS.length));
-      p.sprite(GIFTS[i], PALS.gifts[i], Math.round(g.x), Math.round(g.y));
+      const gift = GIFT_ART[g.kind];
+      p.sprite(gift.art, gift.pal, Math.round(g.x), Math.round(g.y));
       // the magnet's pull: a twinkle riding the gift
       if (w.effects.magnet > 0) {
         const a = 0.5 + 0.5 * Math.sin(v.t * 14 + g.y * 0.3);
@@ -400,7 +401,7 @@ export function drawScene(frame, game, fxm, state, ghost = null) {
 
   // the opponent's sleigh (versus): behind mine, only over the current stage's own scenery
   if (ghost && w && (game.mode === "countdown" || game.mode === "play")) drawGhost(p, ghost);
-  if (v.sleighY !== null) drawSleigh(p, v, state);
+  if (v.sleighY !== null) drawSleigh(p, v, state, w ? game.score.held : null);
   fxm.draw(frame, "front");
 
   frame.ox = frame.oy = 0;
@@ -414,7 +415,12 @@ function drawItemSprite(p, kind, x, y, a) {
   });
 }
 
-function drawSleigh(p, v, state) {
+function drawBubble(p, order, x, y) {
+  p.sprite(BUBBLE, BUBBLE_PAL, x, y);
+  p.sprite(GIFT_ART[order].art, GIFT_ART[order].pal, x + 1, y + 1);
+}
+
+function drawSleigh(p, v, state, held) {
   const y = v.sleighY, vy = state.prevY === null ? 0 : y - state.prevY;
   state.prevY = y;
   if (v.world && v.world.invuln > 0 && Math.floor(v.world.invuln * 12) % 2) return;
@@ -437,6 +443,8 @@ function drawSleigh(p, v, state) {
     p.glow(x + 31.5, ny + 0.5, 9, RED[4], 0.55 * a);
     p.rect(x + 31, ny, 1, 1, RED[5]);
   }
+  // the gift in hand (Q swaps it), on top of the sack at the back of the sleigh
+  if (held) p.sprite(GIFT_ART[held].art, GIFT_ART[held].pal, SLEIGH.x + 2, Math.round(y) - 6);
 }
 
 // a 1 px halo around a sprite's shape: the empty cells that touch a filled one
@@ -506,7 +514,7 @@ export function createView() {
   const scene = new Uint32Array(VIEW_W * VIEW_H), sceneBytes = new Uint8ClampedArray(scene.buffer);
   const skies = {};
   const rng = new Rng(7);
-  const state = { dx: 0, dy: 0, prevY: null, clock: 0, giftColor: new WeakMap(), nextGift: 0 };
+  const state = { dx: 0, dy: 0, prevY: null, clock: 0 };
   let shakeLeft = 0;
   return {
     /** `ghost`: the opponent's sleigh ({ y, color }) in a versus race, or null. */

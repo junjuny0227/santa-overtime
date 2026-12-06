@@ -2,7 +2,7 @@ import { howtoSections } from "./howto.js";
 import { isTextEntry } from "../input.js";
 import { rankFor } from "../game/rank.js";
 
-export const TITLE_KEYS = "↑↓ / W S 이동 · Space 선물 투하 · Shift 아이템 · P/Esc 일시정지 · M 음소거 · F 전체화면 · H 게임 방법";
+export const TITLE_KEYS = "↑↓ / W S 이동 · Space 선물 투하 · Q 선물 바꾸기 · Shift 아이템 · P/Esc 일시정지 · M 음소거 · F 전체화면 · H 게임 방법";
 
 /** How-to sections per column, balanced by rendered line count (rows of a 2-column grid would pair tall with short). */
 export const HOWTO_COLUMNS = [

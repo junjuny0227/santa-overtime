@@ -166,3 +166,12 @@ test("starting or retrying a run cancels effects still waiting from the result",
   const start = cuesFor(startGame(g), g, { mode: "result", timer: 0.5 });
   assert.ok(start.some((c) => c.cancelDelayed), "countdown start cancels delayed effects");
 });
+
+test("swap clicks, wrong buzzes, perfect chimes", () => {
+  assert.deepEqual(sfx(cuesFor([{ type: "swap", kind: "train" }], inPlay, play)), ["ui"]);
+  assert.deepEqual(sfx(cuesFor([{ type: "wrong", x: 1, y: 1, want: "bear", got: "coal" }], inPlay, play)), ["miss"]);
+  const plain = sfx(cuesFor([{ type: "deliver", lit: false, mult: 1, points: 100, height: 0 }], inPlay, play));
+  const perfect = sfx(cuesFor([{ type: "deliver", lit: false, mult: 1, points: 120, height: 0, perfect: true }], inPlay, play));
+  assert.deepEqual(perfect, [...plain, "perfect"]);
+  for (const name of ["ui", "miss", "perfect"]) assert.ok(SFX[name], `${name} in the sfx table`);
+});

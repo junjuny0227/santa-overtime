@@ -218,3 +218,38 @@ test("a scarf block is a plain green burst: pixel for pixel the scarf pick-up's,
   assert.deepEqual(block.color, pick.color);
   assert.notDeepEqual(block.color, hit.color);
 });
+
+// ---- gift kinds: a PERFECT! label for a centred drop, a red X for a wrong gift
+test("a perfect delivery pops a PERFECT! label", () => {
+  const draw = (e) => {
+    const fxm = createFxManager();
+    fxm.handle([e]);
+    const n = fxm.count();
+    fxm.update(0.1);
+    return [n, drawn(fxm)];
+  };
+  const gold = packed(XMAS.gold[4]), ice = packed(ICE);
+  const [n0, plain] = draw(highDeliver(false, 0)), [n1, perfect] = draw({ ...highDeliver(false, 0), perfect: true });
+  assert.equal(n1, n0 + 1, "one more effect");
+  assert.ok(colorRows(perfect, gold, plain).length > 30, "gold letters");
+  // stacked on top of the height label
+  const [, high] = draw(highDeliver(false, 2)), [, both] = draw({ ...highDeliver(false, 2), perfect: true });
+  const g = colorRows(both, gold, high), b = colorRows(both, ice, plain);
+  assert.ok(g.length > 30 && b.length > 20);
+  assert.ok(Math.max(...g) < Math.min(...b), `gold rows ${Math.min(...g)}..${Math.max(...g)} above ice ${Math.min(...b)}..${Math.max(...b)}`);
+});
+
+test("a wrong gift shows an X", () => {
+  const fxm = createFxManager();
+  assert.equal(fxm.handle([{ type: "wrong", x: 100, y: 100, want: "bear", got: "coal" }]), 0, "no shake");
+  assert.equal(fxm.count(), 1);
+  fxm.update(0.1);
+  const f = drawn(fxm), red = packed(XMAS.red[4]);
+  const px = [];
+  f.color.forEach((c, i) => (c & 0xffffff) === red && px.push([i % 320, (i / 320) | 0]));
+  assert.ok(px.length >= 9, `red X: ${px.length} px`);
+  // over the chimney (its centre is 2 px under its top), in its column
+  for (const [x, y] of px) assert.ok(x >= 94 && x <= 106 && y < 98, `at ${x},${y}`);
+  fxm.update(0.55);
+  assert.equal(fxm.count(), 0, "gone after 0.6 s");
+});
