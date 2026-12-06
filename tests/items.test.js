@@ -104,6 +104,7 @@ test("nose makes every delivery lit", () => {
   w.sleigh.y = y;
   const kind = 0, top = chimneyRect({ kind }, 0).y, fall = top - (y + 12 + 6);
   const T = Math.sqrt((2 * fall) / 220);
+  // the "- 1" puts the chimney centre 3 px off the gift (just past PERFECT_PX), so this drop is not perfect and keeps its plain point table
   w.course.houses.push({ x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 1 - HOUSE_KINDS[kind].cx, kind, lit: false, order: "bear" });
   stepWorld(w, DT, { ...NONE, drop: true });
   const [d] = types(run(w, 2), "deliver");

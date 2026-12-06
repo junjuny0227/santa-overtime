@@ -70,6 +70,7 @@ test("a delivery reports the combo multiplier it scored with", () => {
   score.streak = 6; // x3
   w.sleigh.y = SLEIGH.minY;
   const T = Math.sqrt((2 * (116 - 6 - (SLEIGH.minY + 12))) / 220);
+// the "- 1" puts the chimney centre 3 px off the gift (just past PERFECT_PX), so this drop is not perfect and keeps its plain point table
   const x = STAGE.scroll * T + SLEIGH.x + 12 + 3 - 1 - HOUSE_KINDS[0].cx;
   w.course.houses.push({ x, kind: 0, lit: false, order: "bear" });
   stepWorld(w, DT, { ...NONE, drop: true });
@@ -85,6 +86,7 @@ test("a gift landing in a chimney from the top delivers 150 points (100 x high d
   const kind = 0;
   const T = Math.sqrt((2 * (116 - 6 - (SLEIGH.minY + 12))) / 220);
   const chimneyCenterX = SLEIGH.x + 12 + 3;
+// the "- 1" puts the chimney centre 3 px off the gift (just past PERFECT_PX), so this drop is not perfect and keeps its plain point table
   const x = STAGE.scroll * T + chimneyCenterX - 1 - HOUSE_KINDS[kind].cx;
   w.course.houses.push({ x, kind, lit: false, order: "bear" });
   stepWorld(w, DT, { ...NONE, drop: true });
@@ -105,6 +107,7 @@ function dropInto(kind, y, { lit = false, during = NONE, order = "bear" } = {}) 
   w.sleigh.y = y;
   const top = chimneyRect({ kind }, 0).y, fall = top - (y + 12 + 6);
   const T = Math.sqrt((2 * Math.max(0, fall)) / 220);
+// the "- 1" puts the chimney centre 3 px off the gift (just past PERFECT_PX), so this drop is not perfect and keeps its plain point table
   w.course.houses.push({ x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 1 - HOUSE_KINDS[kind].cx, kind, lit, order });
   stepWorld(w, DT, { ...NONE, drop: true });
   const [d] = run(w, 2, during).filter((e) => e.type === "deliver");
@@ -150,6 +153,7 @@ function doubleTap({ lit = false, streak = 0 } = {}) {
   const { w, score } = make(emptyCourse(), HUGE);
   score.streak = streak;
   const T = Math.sqrt((2 * (116 - (SLEIGH.minY + 18))) / 220);
+// the "- 1" puts the chimney centre 3 px off the gift (just past PERFECT_PX), so this drop is not perfect and keeps its plain point table
   const house = { x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 1 - HOUSE_KINDS[0].cx, kind: 0, lit, order: "bear" };
   w.course.houses.push(house);
   w.sleigh.y = SLEIGH.minY;
@@ -820,6 +824,7 @@ function orderedDrop({ order, held, streak = 0, drink = 0, again = false }) {
   w.effects.drink = drink;
   w.sleigh.y = SLEIGH.minY;
   const T = Math.sqrt((2 * (116 - 6 - (SLEIGH.minY + 12))) / 220);
+// the "- 1" puts the chimney centre 3 px off the gift (just past PERFECT_PX), so this drop is not perfect and keeps its plain point table
   const house = { x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 1 - HOUSE_KINDS[0].cx, kind: 0, lit: false, order };
   w.course.houses.push(house);
   const events = stepWorld(w, DT, { ...NONE, drop: true });
@@ -883,8 +888,8 @@ test("during the drink a wrong gift keeps the combo", () => {
 
 // --- perfect drops ---
 // A still world (no scroll) with one "bear" house whose chimney centre is `off` px right of a gift dropped from the sleigh.
-function perfectDrop(off, { magnet = 0, held = "bear", order = "bear" } = {}) {
-  const house = { x: SLEIGH.x + 12 + 3 + off - HOUSE_KINDS[0].cx - 4, kind: 0, lit: false, order };
+function perfectDrop(off, { magnet = 0, held = "bear", order = "bear", lit = false } = {}) {
+  const house = { x: SLEIGH.x + 12 + 3 + off - HOUSE_KINDS[0].cx - 4, kind: 0, lit, order };
   const score = newScore();
   score.held = held;
   const w = createWorld({ ...STAGE, scroll: 0, duration: 99 }, { ...emptyCourse(), houses: [house] }, score);
@@ -902,7 +907,7 @@ test("a gift centered within 2 px of the chimney is perfect; 3 px off is not", (
   assert.equal(perfectDrop(-3).of("deliver")[0].perfect, false);
 });
 
-test("a magnet-steered gift is never perfect, an unsteered one under the magnet can be", () => {
+test("a gift under the magnet (steered) is never perfect; the same centred drop without the magnet is", () => {
   const steered = perfectDrop(20, { magnet: 6 }).of("deliver");
   assert.equal(steered.length, 1);
   assert.equal(steered[0].perfect, false);
@@ -917,4 +922,12 @@ test("a wrong gift is never perfect", () => {
   assert.equal("perfect" in e, false);
   assert.equal(of("deliver").length, 0);
   assert.equal(score.score, 0);
+});
+
+test("a perfect delivery's points include the x1.2", () => {
+  const perfect = perfectDrop(0, { lit: true }).of("deliver")[0];
+  assert.equal(perfect.perfect, true);
+  assert.equal(perfect.points, Math.round(100 * 1.5 * 1 * 1.5 * 1.2));
+  const plain = perfectDrop(3, { lit: true }).of("deliver")[0];
+  assert.equal(plain.points, Math.round(100 * 1.5 * 1 * 1.5));
 });
