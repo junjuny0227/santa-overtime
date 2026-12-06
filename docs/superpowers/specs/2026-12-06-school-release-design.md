@@ -179,7 +179,7 @@
 |---|---|
 | `me(p_session)` | 내 정보: 표시 이름, 꾸미기, 업적, coal_total, best |
 | `submit_score(p_session, p_score)` | 0~score_cap 검사, 10초 간격 제한. 최고점을 갱신하고 `{status, best, rank}` 반환 |
-| `top_scores()` | TOP 20 `{display_name, score}` |
+| `top_scores(p_session)` | 세션이 살아 있을 때만 TOP 20 `{display_name, score}` (아니면 auth) |
 | `save_progress(p_session, p_unlocked text[], p_coal int)` | 업적은 알려진 id만 받아 합집합으로 저장. coal_total += p_coal(한 판 최대치로 제한) |
 | `set_cosmetics(p_session, p_sleigh, p_hat)` | 해금된 것인지 서버가 업적 목록으로 검사한 뒤 저장 |
 | `revoke_session(p_session)` | 세션 삭제 |
