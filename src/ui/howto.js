@@ -2,6 +2,7 @@ import { MAX_HEARTS, BASE_POINTS, LIT_BONUS, MAX_MULT, COMBO_STEP, HEIGHT_BONUS,
 import { ITEM_DUR } from "../game/items.js";
 import { RANKS } from "../game/rank.js";
 import { STAGES, FINALE_DURATION } from "../game/stages.js";
+import { DEFAULT_KEYS, keysText } from "../keymap.js";
 
 const KEY = "santa-overtime:howto-seen";
 
@@ -34,8 +35,9 @@ export const STAGE_TRAITS = {
   3: "가장 빠르고 편대가 둘씩",
 };
 
-/** The how-to text as `{ id, title, items }` sections, built from the real game constants. */
-export function howtoSections() {
+/** The how-to text as `{ id, title, items }` sections, built from the real game constants and the current keys. */
+export function howtoSections(keys = DEFAULT_KEYS) {
+  const k = (action) => keysText(keys, action);
   const minutes = Math.round((STAGES.reduce((t, s) => t + s.duration, 0) + FINALE_DURATION) / 60);
   return [
     {
@@ -44,14 +46,17 @@ export function howtoSections() {
       items: [
         "크리스마스 이브 야근! 굴뚝에 선물을 넣어 점수를 모으세요.",
         `${STAGES.length}개 스테이지, 약 ${minutes}분.`,
-        "굴뚝 위 말풍선의 선물을 Q로 골라 넣기 (곰인형 · 기차 · 석탄)",
+        "말풍선의 선물을 그 선물 키로 던지기 (곰인형 · 기차 · 석탄)",
         "석탄은 나쁜 아이 집에! 틀린 선물은 실패",
       ],
     },
     {
       id: "controls",
       title: "조작",
-      items: ["↑↓ / W S 이동 · Space 선물 투하 · Q 선물 바꾸기", "P/Esc 일시정지 · M 음소거 · Shift 아이템 · F 전체화면"],
+      items: [
+        `${k("up")} 위 · ${k("down")} 아래 · ${k("bear")} 곰인형 · ${k("train")} 기차 · ${k("coal")} 석탄`,
+        `${k("pause")} 일시정지 · ${k("mute")} 음소거 · ${k("use")} 아이템 · F 전체화면`,
+      ],
     },
     {
       id: "score",

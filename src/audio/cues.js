@@ -31,8 +31,8 @@ export function comboNote(mult) {
 
 const SIMPLE = { drop: "drop", miss: "miss", "crow-hit": "hit", cocoa: "cocoa", "gust-warn": "gustWarn", gust: "gust", "crow-warn": "caw",
   "item-pick": "itemPick", "item-use": "itemUse", "item-end": "itemEnd", "scarf-block": "scarfBlock",
-  // Q's click, and a wrong gift thuds like a miss (it costs like one)
-  swap: "ui", wrong: "miss" };
+  // a wrong gift thuds like a miss (it costs like one)
+  wrong: "miss" };
 
 function modeCues(e, game, summary, out) {
   switch (e.mode) {

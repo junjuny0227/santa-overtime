@@ -270,17 +270,12 @@ test("an undelivered house on screen shows its order over the chimney; a deliver
   }
 });
 
-test("the held gift is drawn by the sleigh and changes with Q", () => {
-  const bear = giftFrame((g) => (g.score.held = "bear"));
-  const train = giftFrame((g) => (g.score.held = "train"));
-  const coal = giftFrame((g) => (g.score.held = "coal"));
+test("no gift is drawn above the sleigh", () => {
+  // the sleigh at y 60 against one far below: the strip over its back (where the held gift used to sit) is sky in both
+  const here = giftFrame(() => {}), away = giftFrame((g) => (g.world.sleigh.y = 100));
   const x0 = SLEIGH.x + 2, y0 = 60 - 6;
-  for (const [a, b] of [[bear, train], [train, coal], [bear, coal]]) {
-    const d = changed(a, b);
-    assert.ok(d.length >= 8, `${d.length} px differ`);
-    // the 6 x 6 icon and its 1 px rim
-    for (const [x, y] of d) assert.ok(x >= x0 - 1 && x <= x0 + 6 && y >= y0 - 1 && y <= y0 + 6, `changed ${x},${y}`);
-  }
+  const d = changed(here, away).filter(([x, y]) => x >= x0 - 1 && x <= x0 + 6 && y >= y0 - 1 && y < 60 - 2);
+  assert.deepEqual(d, []);
 });
 
 test("a falling gift is drawn by its kind", () => {
@@ -294,27 +289,9 @@ test("a falling gift is drawn by its kind", () => {
   }
 });
 
-test("the held gift has a light 1 px rim, so even coal reads on the darkest (aurora) sky", () => {
-  const game = createGame(1225);
-  game.world = createWorld(STAGES[2], { houses: [], crows: [], gusts: [], cocoas: [] }, newScore());
-  game.world.sleigh.y = 60;
-  game.stageIndex = 2;
-  game.mode = "play";
-  game.score.held = "coal";
-  const out = new Uint8ClampedArray(VIEW_W * VIEW_H * 4);
-  createView().render(game, createFxManager(), 0, out);
-  const x0 = SLEIGH.x + 2, y0 = 60 - 6;
-  // coal's art: row 2 starts at column 0, row 0 at column 1; the cells just outside them are rim
-  for (const [x, y] of [[x0 - 1, y0 + 2], [x0 + 1, y0 - 1], [x0 + 6, y0 + 3]]) {
-    const c = rgb(out, x, y);
-    assert.ok(Math.min(...c) >= 140, `rim ${x},${y}: ${c}`);
-  }
-});
-
 // ---- the look: sleigh color and hat (game.look; none means the default)
 function lookFrame(look) {
   return giftFrame((g) => {
-    g.score.held = null;
     if (look) g.look = look;
   });
 }

@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { canFullscreen, toggleFullscreen, fullscreenKey } from "../src/ui/fullscreen.js";
-import { TITLE_KEYS } from "../src/ui/overlay.js";
+import { titleKeysText } from "../src/ui/overlay.js";
+import { DEFAULT_KEYS } from "../src/keymap.js";
 import { howtoSections } from "../src/ui/howto.js";
 
 // a document stand-in: records the calls, and goes full screen on request
@@ -55,7 +56,7 @@ test("F is the full screen key, and the key hints say so", () => {
   assert.equal(fullscreenKey(key({ repeat: true })), false);
   assert.equal(fullscreenKey(key({ metaKey: true })), false); // Cmd+F is the browser's find
   assert.equal(fullscreenKey(key({ target: { closest: () => ({}) } })), false); // typing an F in the nickname
-  assert.ok(TITLE_KEYS.includes("F 전체화면"));
+  assert.ok(titleKeysText(DEFAULT_KEYS).includes("F 전체화면"));
   const controls = howtoSections().find((s) => s.id === "controls").items;
   assert.ok(controls.some((line) => line.includes("F 전체화면")));
 });

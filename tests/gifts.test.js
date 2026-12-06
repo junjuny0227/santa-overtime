@@ -2,7 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { STAGES } from "../src/game/stages.js";
 import { buildCourse } from "../src/game/spawn.js";
-import { GIFT_KINDS, COAL_SHARE, nextGift } from "../src/game/gifts.js";
+import * as gifts from "../src/game/gifts.js";
+
+const { GIFT_KINDS, COAL_SHARE } = gifts;
 
 test("orders: own Rng, about 15% coal, the rest bear/train", () => {
   const orders = STAGES.flatMap((s) => buildCourse(s, 1225).houses.map((h) => h.order));
@@ -15,6 +17,6 @@ test("orders: own Rng, about 15% coal, the rest bear/train", () => {
   assert.ok(share("train") >= 0.3, `train ${share("train")}`);
 });
 
-test("nextGift cycles bear, train, coal, bear", () => {
-  assert.deepEqual(["bear", "train", "coal"].map(nextGift), ["train", "coal", "bear"]);
+test("there is no held gift to cycle: nextGift is gone", () => {
+  assert.equal("nextGift" in gifts, false);
 });

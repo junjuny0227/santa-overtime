@@ -25,7 +25,7 @@ test("constants match the spec", () => {
 });
 
 test("newScore starts empty with full hearts", () => {
-  assert.deepEqual(newScore(), { score: 0, streak: 0, maxStreak: 0, delivered: 0, hearts: 3, item: null, held: "bear" });
+  assert.deepEqual(newScore(), { score: 0, streak: 0, maxStreak: 0, delivered: 0, hearts: 3, item: null });
 });
 
 test("multiplier grows every 3 streak and caps at 5", () => {

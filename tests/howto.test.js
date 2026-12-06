@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHowtoSeen, howtoSections, STAGE_TRAITS } from "../src/ui/howto.js";
-import { howtoKey, opensHowto, startsRun, TITLE_KEYS, HOWTO_COLUMNS } from "../src/ui/overlay.js";
+import { howtoKey, opensHowto, startsRun, titleKeysText, HOWTO_COLUMNS } from "../src/ui/overlay.js";
+import { DEFAULT_KEYS, assignKey } from "../src/keymap.js";
 import { ITEM_DUR } from "../src/game/items.js";
 import { BASE_POINTS, LIT_BONUS, MAX_MULT, MAX_HEARTS, COMBO_STEP, HEIGHT_BONUS, multiplier } from "../src/game/score.js";
 import { RANKS } from "../src/game/rank.js";
@@ -122,9 +123,9 @@ test("the items section follows score and its numbers come from the constants", 
 
 test("the Shift key is hinted in the controls and on the title screen", () => {
   const controls = howtoSections().find((s) => s.id === "controls").items;
-  assert.equal(controls[1], "P/Esc 일시정지 · M 음소거 · Shift 아이템 · F 전체화면");
-  assert.ok(TITLE_KEYS.includes("Shift 아이템"));
-  assert.ok(TITLE_KEYS.endsWith(" · H 게임 방법 · C 꾸미기"));
+  assert.equal(controls[1], "Esc/P 일시정지 · M 음소거 · Shift 아이템 · F 전체화면");
+  assert.ok(titleKeysText(DEFAULT_KEYS).includes("Shift 아이템"));
+  assert.ok(titleKeysText(DEFAULT_KEYS).endsWith(" · H 게임 방법 · C 꾸미기"));
 });
 
 test("every how-to section is assigned to exactly one column", () => {
@@ -132,13 +133,16 @@ test("every how-to section is assigned to exactly one column", () => {
   assert.deepEqual(HOWTO_COLUMNS.flat().sort(), ids);
 });
 
-test("the how-to and the title name Q, the orders, coal and PERFECT", () => {
+test("the how-to names each gift's key, the orders, coal and PERFECT; no Q or Space", () => {
   const controls = howtoSections().find((s) => s.id === "controls").items;
-  assert.ok(controls.some((l) => l.includes("Q 선물 바꾸기")), "Q in the controls");
+  assert.ok(controls.some((l) => l.includes("A 곰인형")), "A in the controls");
+  for (const l of controls) assert.ok(!/Q|Space/.test(l), l);
+  const custom = howtoSections(assignKey(DEFAULT_KEYS, "bear", 0, "KeyJ")).find((s) => s.id === "controls").items;
+  assert.ok(custom.some((l) => l.includes("J 곰인형")), "the controls follow the current keys");
   const lines = howtoSections().flatMap((s) => s.items);
   // the order is told as the bubble's gift (the brief's verbatim copy has no "주문")
   for (const word of ["말풍선", "석탄", "PERFECT"]) assert.ok(lines.some((l) => l.includes(word)), word);
-  assert.ok(lines.includes("굴뚝 위 말풍선의 선물을 Q로 골라 넣기 (곰인형 · 기차 · 석탄)"));
+  assert.ok(lines.includes("말풍선의 선물을 그 선물 키로 던지기 (곰인형 · 기차 · 석탄)"));
   assert.ok(lines.includes("석탄은 나쁜 아이 집에! 틀린 선물은 실패"));
   assert.ok(lines.includes("굴뚝 정중앙에 넣으면 PERFECT! 점수 x1.2 (자석으로 끌린 선물 제외)"));
 });

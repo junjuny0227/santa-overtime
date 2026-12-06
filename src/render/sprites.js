@@ -31,8 +31,7 @@ const SLEIGH_BODY = [
   "...................",
 ];
 
-// Hats over Santa's head: 11 x 5, drawn at HAT_AT in the 32 x 18 frame (body rows -1..3, cols 4-14). The top row
-// stays clear left of col 8, where the held gift sits.
+// Hats over Santa's head: 11 x 5, drawn at HAT_AT in the 32 x 18 frame (body rows -1..3, cols 4-14).
 const HAT_AT = [4, 1];
 export const HAT_ART = {
   santa: [

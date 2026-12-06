@@ -4,11 +4,6 @@ export const GIFT_KINDS = ["bear", "train", "coal"];
 // about this share of houses order coal; the rest split evenly between bear and train
 export const COAL_SHARE = 0.15;
 
-/** Q cycles the held gift: bear, train, coal, then bear again. */
-export function nextGift(kind) {
-  return GIFT_KINDS[(GIFT_KINDS.indexOf(kind) + 1) % GIFT_KINDS.length];
-}
-
 // One order per house, in house order. It has its own Rng, seeded off the course's (seed * 10 + stage.id) times a
 // prime, so it never moves a house, crow, gust, cocoa or item.
 export function buildOrders(stage, seed, n) {

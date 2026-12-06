@@ -1,8 +1,13 @@
 import { howtoSections } from "./howto.js";
 import { isTextEntry } from "../input.js";
 import { rankFor } from "../game/rank.js";
+import { DEFAULT_KEYS, keysText } from "../keymap.js";
 
-export const TITLE_KEYS = "↑↓ / W S 이동 · Space 선물 투하 · Q 선물 바꾸기 · Shift 아이템 · P/Esc 일시정지 · M 음소거 · F 전체화면 · H 게임 방법 · C 꾸미기";
+/** The keys line under the title, from the current action→keys map. */
+export function titleKeysText(keys) {
+  const k = (action) => keysText(keys, action);
+  return `${k("up")} 위 · ${k("down")} 아래 · ${k("bear")} 곰인형 · ${k("train")} 기차 · ${k("coal")} 석탄 · ${k("use")} 아이템 · ${k("pause")} 일시정지 · ${k("mute")} 음소거 · F 전체화면 · H 게임 방법 · C 꾸미기`;
+}
 
 /** How-to sections per column, balanced by rendered line count (rows of a 2-column grid would pair tall with short). */
 export const HOWTO_COLUMNS = [
@@ -18,8 +23,8 @@ export function bannerVisible(g) {
 }
 
 /**
- * Does this keydown start a run? On the title, Space or Enter. On the result screen only Enter: Space is the
- * drop key and would restart by accident, and a focused result button handles its own Enter. Never in versus:
+ * Does this keydown start a run? On the title, Space or Enter. On the result screen only Enter: Space can be set
+ * as a game key and would restart by accident, and a focused result button handles its own Enter. Never in versus:
  * the host's 시작 starts a race, and 다시 대결 / 나가기 are buttons.
  */
 export function startsRun(e, mode, versus = false) {
@@ -30,7 +35,7 @@ export function startsRun(e, mode, versus = false) {
 }
 
 /**
- * Does this keydown close (or continue from) the how-to screen? Space never does: it is the drop key.
+ * Does this keydown close (or continue from) the how-to screen? Space never does: it can be set as a game key.
  * A focused button handles its own Enter (the close button, or the mute button); Esc always closes.
  */
 export function howtoKey(e) {
@@ -189,6 +194,7 @@ export function createOverlay(root, handlers) {
   const wardrobeBtn = button("꾸미기·업적", () => onWardrobe());
   titleButtons.append(wardrobeBtn);
   const bestLine = el("p", "best");
+  const titleKeys = el("p", "keys");
   // who is playing (player text: textContent only) and 로그아웃
   const playerLine = el("p", "player");
   const playerName = el("span", "player-name");
@@ -199,7 +205,7 @@ export function createOverlay(root, handlers) {
     el("h1", "", "산타의 야근"),
     el("p", "lead", "크리스마스 이브, 오늘도 야근이다. 굴뚝에 선물을 배송하라!"),
     titleButtons,
-    el("p", "keys", TITLE_KEYS),
+    titleKeys,
     bestLine,
   );
 
@@ -208,16 +214,22 @@ export function createOverlay(root, handlers) {
   const howtoBody = el("div", "howto-body");
   const columns = HOWTO_COLUMNS.map(() => el("div", "howto-col"));
   howtoBody.append(...columns);
-  for (const sec of howtoSections()) {
-    const box = el("div", `howto-sec ${sec.id}`);
-    box.append(el("h3", "", sec.title));
-    for (const line of sec.items) {
-      const p = el("p");
-      for (const [text, cls] of highlightParts(line)) p.append(cls ? el("span", cls, text) : text);
-      box.append(p);
+  // the title's keys line and the how-to text name the current keys; redrawn by setKeys
+  function drawKeys(keys) {
+    titleKeys.textContent = titleKeysText(keys);
+    for (const col of columns) col.replaceChildren();
+    for (const sec of howtoSections(keys)) {
+      const box = el("div", `howto-sec ${sec.id}`);
+      box.append(el("h3", "", sec.title));
+      for (const line of sec.items) {
+        const p = el("p");
+        for (const [text, cls] of highlightParts(line)) p.append(cls ? el("span", cls, text) : text);
+        box.append(p);
+      }
+      columns[HOWTO_COLUMNS.findIndex((ids) => ids.includes(sec.id))].append(box);
     }
-    columns[HOWTO_COLUMNS.findIndex((ids) => ids.includes(sec.id))].append(box);
   }
+  drawKeys(DEFAULT_KEYS);
   const howtoClose = button("닫기", onHowtoClose, "primary");
   howto.append(el("h2", "", "게임 방법"), howtoBody, howtoClose);
 
@@ -265,8 +277,8 @@ export function createOverlay(root, handlers) {
   const boardClose = button("닫기", () => onRankingClose(), "primary");
   board.append(el("h2", "", "랭킹"), boardMsg, boardList, boardMine, boardClose);
 
-  // Space is the game's drop key; it must never activate a focused overlay button
-  // (the click would fire alongside the recorded drop). Enter and mouse still work.
+  // Space can be set as a game key; it must never activate a focused overlay button
+  // (the click would fire alongside the recorded game key). Enter and mouse still work.
   const blockSpace = (e) => {
     if (e.code === "Space" && e.target.closest?.("button")) e.preventDefault();
   };
@@ -345,6 +357,10 @@ export function createOverlay(root, handlers) {
     },
     showPause(on) {
       pause.hidden = !on;
+    },
+    /** Show `keys` (an action→keys map) in the title's keys line and the how-to. */
+    setKeys(keys) {
+      drawKeys(keys);
     },
     setMuted(muted) {
       mute.innerHTML = muted ? SPEAKER_OFF : SPEAKER_ON;

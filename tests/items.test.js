@@ -10,7 +10,7 @@ import { createGame, startGame, stepGame } from "../src/game/state.js";
 
 const DT = 1 / 60;
 const STAGE = { id: 9, duration: 99, scroll: 40 };
-const NONE = { up: false, down: false, drop: false, use: false };
+const NONE = { up: false, down: false, throw: null, use: false };
 const emptyCourse = () => ({ houses: [], crows: [], gusts: [], cocoas: [] });
 const make = (course = emptyCourse()) => {
   const score = newScore();
@@ -106,7 +106,7 @@ test("nose makes every delivery lit", () => {
   const T = Math.sqrt((2 * fall) / 220);
   // the "- 1" puts the chimney centre 3 px off the gift (just past PERFECT_PX), so this drop is not perfect and keeps its plain point table
   w.course.houses.push({ x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 1 - HOUSE_KINDS[kind].cx, kind, lit: false, order: "bear" });
-  stepWorld(w, DT, { ...NONE, drop: true });
+  stepWorld(w, DT, { ...NONE, throw: "bear" });
   const [d] = types(run(w, 2), "deliver");
   assert.equal(d.lit, true);
   assert.equal(d.points, Math.round(100 * 1.5 * mult * 1.5));
@@ -121,7 +121,7 @@ test("drink speeds the sleigh and the drops", () => {
 
   const { w: w2 } = make();
   w2.effects.drink = 8;
-  const drop = { ...NONE, drop: true };
+  const drop = { ...NONE, throw: "bear" };
   stepWorld(w2, DT, drop);
   run(w2, DRINK_COOLDOWN + 0.01); // a hair over, so float drift cannot matter; still well under GIFT_COOLDOWN
   stepWorld(w2, DT, drop);
@@ -167,7 +167,7 @@ function stillWorld(off, magnet, scroll = 0) {
   w.effects.magnet = magnet;
   return { w, house, score };
 }
-const dropOnce = { ...NONE, drop: true };
+const dropOnce = { ...NONE, throw: "bear" };
 
 test("magnet steers a gift into a chimney it would miss", () => {
   const on = stillWorld(20, 6);

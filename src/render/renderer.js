@@ -404,7 +404,7 @@ export function drawScene(frame, game, fxm, state, ghost = null) {
 
   // the opponent's sleigh (versus): behind mine, only over the current stage's own scenery
   if (ghost && w && (game.mode === "countdown" || game.mode === "play")) drawGhost(p, ghost);
-  if (v.sleighY !== null) drawSleigh(p, v, state, w ? game.score.held : null, cleanLook(game.look));
+  if (v.sleighY !== null) drawSleigh(p, v, state, cleanLook(game.look));
   fxm.draw(frame, "front");
 
   frame.ox = frame.oy = 0;
@@ -423,7 +423,7 @@ function drawBubble(p, order, x, y) {
   p.sprite(GIFT_ART[order].art, GIFT_ART[order].pal, x + 1, y + 1);
 }
 
-function drawSleigh(p, v, state, held, look) {
+function drawSleigh(p, v, state, look) {
   const y = v.sleighY, vy = state.prevY === null ? 0 : y - state.prevY;
   state.prevY = y;
   if (v.world && v.world.invuln > 0 && Math.floor(v.world.invuln * 12) % 2) return;
@@ -445,13 +445,6 @@ function drawSleigh(p, v, state, held, look) {
     const ny = top + 6 + [0, -2, 2][frame], a = 0.75 + 0.25 * Math.sin(state.clock * 10);
     p.glow(x + 31.5, ny + 0.5, 9, RED[4], 0.55 * a);
     p.rect(x + 31, ny, 1, 1, RED[5]);
-  }
-  // the gift in hand (Q swaps it), on top of the sack at the back of the sleigh, in a pale rim so dark coal reads on
-  // every sky
-  if (held) {
-    const gx = SLEIGH.x + 2, gy = Math.round(y) - 6;
-    drawOutline(p, GIFT_ART[held].art, gx, gy, SNOW[4], 0.8);
-    p.sprite(GIFT_ART[held].art, GIFT_ART[held].pal, gx, gy);
   }
 }
 

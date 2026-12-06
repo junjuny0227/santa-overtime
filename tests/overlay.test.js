@@ -1,6 +1,7 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
-import { bannerVisible, startsRun, howtoKey, opensHowto, opensWardrobe, highlightParts, rankStatusText, boardRows, myRankText, createOverlay, TITLE_KEYS } from "../src/ui/overlay.js";
+import { bannerVisible, startsRun, howtoKey, opensHowto, opensWardrobe, highlightParts, rankStatusText, boardRows, myRankText, createOverlay, titleKeysText } from "../src/ui/overlay.js";
+import { DEFAULT_KEYS, assignKey } from "../src/keymap.js";
 import { fakeDom } from "./fake-dom.js";
 
 test("banner shows only early in the countdown and never while paused", () => {
@@ -78,10 +79,8 @@ test("my rank line shows only after a submit that lands outside the TOP 20", () 
   assert.equal(myRankText({ rank: 21, best: 500 }), "내 순위 21위 · 500점");
 });
 
-test("the title keys hint Q and C", () => {
-  assert.ok(TITLE_KEYS.includes("Q 선물 바꾸기"));
-  assert.ok(TITLE_KEYS.includes("C 꾸미기"));
-  assert.equal(TITLE_KEYS, "↑↓ / W S 이동 · Space 선물 투하 · Q 선물 바꾸기 · Shift 아이템 · P/Esc 일시정지 · M 음소거 · F 전체화면 · H 게임 방법 · C 꾸미기");
+test("the title keys hint each gift's own key and C", () => {
+  assert.equal(titleKeysText(DEFAULT_KEYS), "↑ 위 · ↓ 아래 · A 곰인형 · S 기차 · D 석탄 · Shift 아이템 · Esc/P 일시정지 · M 음소거 · F 전체화면 · H 게임 방법 · C 꾸미기");
 });
 
 const noop = () => {};
@@ -107,6 +106,17 @@ test("C opens the wardrobe from the title", () => {
   assert.ok(btn.shown);
   btn.click();
   assert.equal(opened, 1);
+});
+
+test("setKeys redraws the title keys line with the current keys", () => {
+  const root = fakeDom();
+  const ui = createOverlay(root, handlers());
+  ui.showTitle(0);
+  const line = () => root.findAll((n) => n.tagName === "P" && n.className === "keys" && n.textContent.includes("곰인형"))[0].textContent;
+  assert.equal(line(), titleKeysText(DEFAULT_KEYS));
+  ui.setKeys(assignKey(DEFAULT_KEYS, "bear", 0, "KeyJ"));
+  assert.ok(line().includes("J 곰인형"));
+  assert.equal(line().includes("A 곰인형"), false);
 });
 
 test("toast shows and hides after 2 s", (t) => {

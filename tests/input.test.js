@@ -90,6 +90,14 @@ test("reset clears held and pressed state", () => {
   assert.equal(input.consumePressed("bear"), false);
 });
 
+test("reset forgets a press made before a run starts", () => {
+  const t = new EventTarget();
+  const input = createInput(t, () => assignKey(keys, "bear", 0, "Space"));
+  t.dispatchEvent(key("keydown", "Space"));
+  input.reset();
+  assert.equal(input.consumePressed("bear"), false);
+});
+
 test("keys pressed with ctrl or meta are ignored and not prevented", () => {
   const t = new EventTarget();
   const input = createInput(t, () => keys);

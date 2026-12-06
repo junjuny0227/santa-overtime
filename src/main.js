@@ -551,6 +551,7 @@ function startGameApp() {
     const prev = { mode: game.mode, timer: game.timer };
     runStats = newRunStats();
     runAchievements = [];
+    input.reset(); // a game key pressed to start (Space set as a throw key) is not a throw in the new run
     onEvents(startGame(game), prev);
   }
 
@@ -615,6 +616,12 @@ function startGameApp() {
     }
   }
 
+  // every throw key's press is consumed (one held over would throw on a later frame); the first in this order wins
+  function firstThrow() {
+    const pressed = ["bear", "train", "coal"].filter((kind) => input.consumePressed(kind));
+    return pressed[0] ?? null;
+  }
+
   function step(dt) {
     if (input.consumePressed("pause")) {
       if (pauseAllowed(game.mode, Boolean(vs))) setPaused(game, !game.paused);
@@ -627,9 +634,8 @@ function startGameApp() {
     const actions = {
       up: input.isDown("up"),
       down: input.isDown("down"),
-      drop: ["bear", "train", "coal"].map((a) => input.consumePressed(a)).some(Boolean), // temporary until the per-gift throw lands
       use: input.consumePressed("use"),
-      swap: false,
+      throw: firstThrow(),
     };
     if (game.paused) return;
     const prev = { mode: game.mode, timer: game.timer };

@@ -2,7 +2,6 @@ import { GROUND_Y, VIEW_W } from "../config.js";
 import { onDeliver, onMiss, onHit, onCocoa, multiplier, heightTier, PERFECT_PX } from "./score.js";
 import { bodyRect, chimneyRect } from "./houses.js";
 import { overlaps } from "./collide.js";
-import { nextGift } from "./gifts.js";
 import { ITEM_DUR, DRINK_SPEED, DRINK_COOLDOWN, ITEM_SIZE, MAGNET, magnetTarget } from "./items.js";
 
 export const SLEIGH = { x: 56, minY: 16, maxY: 112, speed: 90, hit: { dx: 4, dy: 3, w: 24, h: 10 } };
@@ -104,11 +103,6 @@ export function stepWorld(w, dt, actions) {
     events.push({ type: "item-use", kind });
   }
 
-  if (actions.swap) {
-    score.held = nextGift(score.held);
-    events.push({ type: "swap", kind: score.held });
-  }
-
   // sleigh movement
   const speed = w.effects.drink > 0 ? DRINK_SPEED : SLEIGH.speed;
   if (actions.up) w.sleigh.y -= speed * dt;
@@ -135,10 +129,11 @@ export function stepWorld(w, dt, actions) {
   w.sleigh.y = clampY(w.sleigh.y);
 
   // drop
-  if (actions.drop && w.cooldown <= 0) {
-    w.gifts.push({ x: SLEIGH.x + 12, y: w.sleigh.y + 12, vy: 0, vx: 0, y0: w.sleigh.y + 12, kind: score.held }); // y0: where it was dropped
+  if (actions.throw && w.cooldown <= 0) {
+    const kind = actions.throw;
+    w.gifts.push({ x: SLEIGH.x + 12, y: w.sleigh.y + 12, vy: 0, vx: 0, y0: w.sleigh.y + 12, kind }); // y0: where it was dropped
     w.cooldown = w.effects.drink > 0 ? DRINK_COOLDOWN : GIFT_COOLDOWN;
-    events.push({ type: "drop" });
+    events.push({ type: "drop", kind });
   }
 
   // spawns: a flock is warned CROW_WARN seconds before its lead bird enters at the right edge. Order within a step: the

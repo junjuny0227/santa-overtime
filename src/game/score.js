@@ -14,7 +14,7 @@ export const PERFECT_PX = 2;
 export const PERFECT_BONUS = 1.2;
 
 export function newScore() {
-  return { score: 0, streak: 0, maxStreak: 0, delivered: 0, hearts: MAX_HEARTS, item: null, held: "bear" };
+  return { score: 0, streak: 0, maxStreak: 0, delivered: 0, hearts: MAX_HEARTS, item: null };
 }
 
 export function multiplier(streak) {

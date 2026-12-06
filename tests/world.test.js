@@ -13,7 +13,7 @@ import { SLEIGH, GIFT_COOLDOWN, GUST_PUSH, GUST_WARN, CROW, CROW_WARN, INVULN, P
 
 const DT = 1 / 60;
 const STAGE = { id: 9, duration: 5, scroll: 40 };
-const NONE = { up: false, down: false, drop: false };
+const NONE = { up: false, down: false, throw: null };
 const emptyCourse = () => ({ houses: [], crows: [], gusts: [], cocoas: [] });
 const single = (t, wave = 0) => ({ t, wave, birds: [{ dx: 0, dy: 0, ph: 0 }] });
 // the sleigh y that centers its hit box on a lane
@@ -43,7 +43,7 @@ test("holding up clamps the sleigh at minY", () => {
 });
 
 test("drops 0.1 s apart make 1 gift, 0.4 s apart make 2", () => {
-  const drop = { ...NONE, drop: true };
+  const drop = { ...NONE, throw: "bear" };
   let { w } = make();
   stepWorld(w, DT, drop);
   run(w, 0.1);
@@ -57,12 +57,21 @@ test("drops 0.1 s apart make 1 gift, 0.4 s apart make 2", () => {
   assert.equal(w.gifts.length, 2);
 });
 
-test("a released gift emits one drop event; a press inside the cooldown emits none", () => {
-  const drop = { ...NONE, drop: true };
+test("a released gift emits one drop event with its kind; a throw inside the cooldown makes no gift", () => {
   const { w } = make();
-  assert.deepEqual(stepWorld(w, DT, drop).filter((e) => e.type === "drop"), [{ type: "drop" }]);
+  assert.deepEqual(stepWorld(w, DT, { ...NONE, throw: "bear" }).filter((e) => e.type === "drop"), [{ type: "drop", kind: "bear" }]);
   run(w, 0.1);
-  assert.deepEqual(stepWorld(w, DT, drop).filter((e) => e.type === "drop"), []);
+  assert.deepEqual(stepWorld(w, DT, { ...NONE, throw: "train" }).filter((e) => e.type === "drop"), []);
+  assert.equal(w.gifts.length, 1);
+});
+
+test("each throw key drops its own gift", () => {
+  for (const kind of ["bear", "train", "coal"]) {
+    const { w } = make();
+    const events = stepWorld(w, DT, { ...NONE, throw: kind });
+    assert.equal(w.gifts.at(-1).kind, kind);
+    assert.deepEqual(events.filter((e) => e.type === "drop"), [{ type: "drop", kind }]);
+  }
 });
 
 test("a delivery reports the combo multiplier it scored with", () => {
@@ -73,7 +82,7 @@ test("a delivery reports the combo multiplier it scored with", () => {
 // the "- 1" puts the chimney centre 3 px off the gift (just past PERFECT_PX), so this drop is not perfect and keeps its plain point table
   const x = STAGE.scroll * T + SLEIGH.x + 12 + 3 - 1 - HOUSE_KINDS[0].cx;
   w.course.houses.push({ x, kind: 0, lit: false, order: "bear" });
-  stepWorld(w, DT, { ...NONE, drop: true });
+  stepWorld(w, DT, { ...NONE, throw: "bear" });
   const [d] = run(w, 2).filter((e) => e.type === "deliver");
   assert.equal(d.mult, 3);
   assert.equal(d.points, 450); // 100 x combo 3 x high drop 1.5
@@ -89,7 +98,7 @@ test("a gift landing in a chimney from the top delivers 150 points (100 x high d
 // the "- 1" puts the chimney centre 3 px off the gift (just past PERFECT_PX), so this drop is not perfect and keeps its plain point table
   const x = STAGE.scroll * T + chimneyCenterX - 1 - HOUSE_KINDS[kind].cx;
   w.course.houses.push({ x, kind, lit: false, order: "bear" });
-  stepWorld(w, DT, { ...NONE, drop: true });
+  stepWorld(w, DT, { ...NONE, throw: "bear" });
   const events = run(w, 2);
   const delivers = events.filter((e) => e.type === "deliver");
   assert.equal(delivers.length, 1);
@@ -109,7 +118,7 @@ function dropInto(kind, y, { lit = false, during = NONE, order = "bear" } = {}) 
   const T = Math.sqrt((2 * Math.max(0, fall)) / 220);
 // the "- 1" puts the chimney centre 3 px off the gift (just past PERFECT_PX), so this drop is not perfect and keeps its plain point table
   w.course.houses.push({ x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 1 - HOUSE_KINDS[kind].cx, kind, lit, order });
-  stepWorld(w, DT, { ...NONE, drop: true });
+  stepWorld(w, DT, { ...NONE, throw: "bear" });
   const [d] = run(w, 2, during).filter((e) => e.type === "deliver");
   return { d, score, fall };
 }
@@ -157,10 +166,10 @@ function doubleTap({ lit = false, streak = 0 } = {}) {
   const house = { x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 1 - HOUSE_KINDS[0].cx, kind: 0, lit, order: "bear" };
   w.course.houses.push(house);
   w.sleigh.y = SLEIGH.minY;
-  const events = stepWorld(w, DT, { ...NONE, drop: true });
+  const events = stepWorld(w, DT, { ...NONE, throw: "bear" });
   events.push(...run(w, 22 * DT));
   w.sleigh.y = 64;
-  events.push(...stepWorld(w, DT, { ...NONE, drop: true }), ...run(w, 2));
+  events.push(...stepWorld(w, DT, { ...NONE, throw: "bear" }), ...run(w, 2));
   return { w, score, house, of: (type) => events.filter((e) => e.type === type) };
 }
 
@@ -188,7 +197,7 @@ test("a duplicate leaves a running combo as it is, and the first gift keeps its 
 test("a drop over empty ground misses and resets the streak", () => {
   const { w, score } = make();
   score.streak = 4;
-  stepWorld(w, DT, { ...NONE, drop: true });
+  stepWorld(w, DT, { ...NONE, throw: "bear" });
   const events = run(w, 2);
   assert.equal(events.filter((e) => e.type === "miss").length, 1);
   assert.equal(score.streak, 0);
@@ -816,10 +825,9 @@ test("done becomes true after the stage duration; screenX scrolls", () => {
 });
 
 // --- gift orders ---
-// A lone kind-0 house ordering `order`, placed so a gift dropped from the top meets its chimney; the sleigh holds `held`.
-function orderedDrop({ order, held, streak = 0, drink = 0, again = false }) {
+// A lone kind-0 house ordering `order`, placed so a gift dropped from the top meets its chimney; `gift` is thrown.
+function orderedDrop({ order, gift, streak = 0, drink = 0, again = false }) {
   const { w, score } = make(emptyCourse(), HUGE);
-  score.held = held;
   score.streak = streak;
   w.effects.drink = drink;
   w.sleigh.y = SLEIGH.minY;
@@ -827,35 +835,26 @@ function orderedDrop({ order, held, streak = 0, drink = 0, again = false }) {
 // the "- 1" puts the chimney centre 3 px off the gift (just past PERFECT_PX), so this drop is not perfect and keeps its plain point table
   const house = { x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 1 - HOUSE_KINDS[0].cx, kind: 0, lit: false, order };
   w.course.houses.push(house);
-  const events = stepWorld(w, DT, { ...NONE, drop: true });
+  const events = stepWorld(w, DT, { ...NONE, throw: gift });
   if (again) {
     // as doubleTap: a second gift 22 steps later from y 64 reaches the opening while the chimney is still there
     events.push(...run(w, 22 * DT));
     w.sleigh.y = 64;
-    events.push(...stepWorld(w, DT, { ...NONE, drop: true }));
+    events.push(...stepWorld(w, DT, { ...NONE, throw: gift }));
   }
   events.push(...run(w, 2));
   return { w, score, house, of: (type) => events.filter((e) => e.type === type) };
 }
 
-test("a run starts holding a bear", () => {
-  assert.equal(newScore().held, "bear");
-});
-
-test("Q cycles the held gift bear→train→coal→bear and a drop carries it", () => {
-  const { w, score } = make(emptyCourse(), HUGE);
-  const swaps = [];
-  for (let i = 0; i < 4; i++) swaps.push(...stepWorld(w, DT, { ...NONE, swap: true }).filter((e) => e.type === "swap"));
-  assert.deepEqual(swaps.map((e) => e.kind), ["train", "coal", "bear", "train"]);
-  assert.equal(score.held, "train");
-  stepWorld(w, DT, { ...NONE, drop: true });
-  assert.equal(w.gifts[0].kind, "train");
-  stepWorld(w, DT, { ...NONE, swap: true });
-  assert.equal(w.gifts[0].kind, "train", "swapping after the drop does not change the gift in the air");
+test("a score holds no gift; there is no swap action", () => {
+  assert.equal("held" in newScore(), false);
+  const { w } = make(emptyCourse(), HUGE);
+  const events = stepWorld(w, DT, { ...NONE, swap: true });
+  assert.equal(events.some((e) => e.type === "swap"), false);
 });
 
 test("the right gift scores as before; the order rides the deliver event", () => {
-  const { of, score } = orderedDrop({ order: "coal", held: "coal" });
+  const { of, score } = orderedDrop({ order: "coal", gift: "coal" });
   const [d] = of("deliver");
   assert.deepEqual([d.points, d.order], [150, "coal"]);
   assert.equal(of("wrong").length, 0);
@@ -863,7 +862,7 @@ test("the right gift scores as before; the order rides the deliver event", () =>
 });
 
 test("a wrong gift scores 0, costs one combo step, and closes the house", () => {
-  const { w, score, house, of } = orderedDrop({ order: "train", held: "bear", streak: 7, again: true });
+  const { w, score, house, of } = orderedDrop({ order: "train", gift: "bear", streak: 7, again: true });
   const [e] = of("wrong");
   assert.deepEqual([e.want, e.got], ["train", "bear"]);
   assert.equal(typeof e.x, "number");
@@ -880,7 +879,7 @@ test("a wrong gift scores 0, costs one combo step, and closes the house", () => 
 });
 
 test("during the drink a wrong gift keeps the combo", () => {
-  const { score, of } = orderedDrop({ order: "train", held: "bear", streak: 7, drink: 8 });
+  const { score, of } = orderedDrop({ order: "train", gift: "bear", streak: 7, drink: 8 });
   assert.equal(of("wrong").length, 1);
   assert.equal(score.streak, 7);
   assert.equal(score.score, 0);
@@ -888,14 +887,13 @@ test("during the drink a wrong gift keeps the combo", () => {
 
 // --- perfect drops ---
 // A still world (no scroll) with one "bear" house whose chimney centre is `off` px right of a gift dropped from the sleigh.
-function perfectDrop(off, { magnet = 0, held = "bear", order = "bear", lit = false } = {}) {
+function perfectDrop(off, { magnet = 0, gift = "bear", order = "bear", lit = false } = {}) {
   const house = { x: SLEIGH.x + 12 + 3 + off - HOUSE_KINDS[0].cx - 4, kind: 0, lit, order };
   const score = newScore();
-  score.held = held;
   const w = createWorld({ ...STAGE, scroll: 0, duration: 99 }, { ...emptyCourse(), houses: [house] }, score);
   w.effects.magnet = magnet;
   w.sleigh.y = SLEIGH.minY;
-  const events = [...stepWorld(w, DT, { ...NONE, drop: true }), ...run(w, 2)];
+  const events = [...stepWorld(w, DT, { ...NONE, throw: gift }), ...run(w, 2)];
   return { score, of: (type) => events.filter((e) => e.type === type) };
 }
 
@@ -917,7 +915,7 @@ test("a gift under the magnet (steered) is never perfect; the same centred drop 
 });
 
 test("a wrong gift is never perfect", () => {
-  const { score, of } = perfectDrop(0, { held: "coal", order: "bear" });
+  const { score, of } = perfectDrop(0, { gift: "coal", order: "bear" });
   const [e] = of("wrong");
   assert.equal("perfect" in e, false);
   assert.equal(of("deliver").length, 0);
@@ -933,10 +931,10 @@ test("a perfect delivery's points include the x1.2", () => {
 });
 
 test("a wrong gift puts the house in w.wrong (still delivered); a right one does not", () => {
-  const bad = orderedDrop({ order: "train", held: "bear" });
+  const bad = orderedDrop({ order: "train", gift: "bear" });
   assert.ok(bad.w.wrong.has(bad.house));
   assert.ok(bad.w.delivered.has(bad.house));
-  const good = orderedDrop({ order: "coal", held: "coal" });
+  const good = orderedDrop({ order: "coal", gift: "coal" });
   assert.equal(good.w.wrong.has(good.house), false);
   assert.ok(good.w.delivered.has(good.house));
 });
