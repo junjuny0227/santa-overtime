@@ -113,6 +113,30 @@ test("a delivered house gets a small red present by its door, inside its own foo
   }
 });
 
+test("while the red nose is on, every house is drawn lit, the way it scores", () => {
+  const draw = (lit, nose) => {
+    const game = createGame(1225);
+    game.world = createWorld(STAGES[0], { houses: [{ x: 100, kind: 1, lit }], crows: [], gusts: [], cocoas: [] }, newScore());
+    game.world.sleigh.y = 20;
+    game.world.effects.nose = nose;
+    game.mode = "play";
+    const out = new Uint8ClampedArray(VIEW_W * VIEW_H * 4);
+    createView().render(game, createFxManager(), 0, out);
+    return out;
+  };
+  // only the reindeer's nose glow (near the sleigh) may differ; the house area must match a lit house
+  const litHouse = draw(true, 0), noseOn = draw(false, 4), dark = draw(false, 0);
+  let same = 0, total = 0, changed = 0;
+  for (let y = 100; y < VIEW_H; y++)
+    for (let x = 90; x < 160; x++) {
+      total++;
+      if (rgb(litHouse, x, y).join() === rgb(noseOn, x, y).join()) same++;
+      if (rgb(dark, x, y).join() !== rgb(noseOn, x, y).join()) changed++;
+    }
+  assert.equal(same, total, `${total - same} px differ from a lit house`);
+  assert.ok(changed > 20, `the house looks lit: ${changed} px changed`);
+});
+
 // ---- items: the HUD slot, the effect bars and the pickups
 function itemFrame(setup) {
   const game = createGame(1225);

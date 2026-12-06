@@ -359,9 +359,11 @@ export function drawScene(frame, game, fxm, state, ghost = null) {
       const sx = Math.round(screenX(w, house.x)), kind = HOUSE_KINDS[house.kind];
       if (sx > VIEW_W + 4 || sx + kind.w < -4) continue;
       const top = GROUND_Y - kind.h - HOUSE_CHIMNEY_H, art = HOUSES[house.kind];
-      p.sprite(house.lit ? art.lit : art.dark, PALS.houses[house.kind], sx, top);
-      drawSmoke(p, sx + kind.cx + 4, top, v.t, frac(house.x * 0.0137), house.lit ? 0.7 : 0.34);
-      if (house.lit) {
+      // the red nose lights every house, as it scores them (see stepWorld)
+      const lit = house.lit || w.effects.nose > 0;
+      p.sprite(lit ? art.lit : art.dark, PALS.houses[house.kind], sx, top);
+      drawSmoke(p, sx + kind.cx + 4, top, v.t, frac(house.x * 0.0137), lit ? 0.7 : 0.34);
+      if (lit) {
         for (const [wx, wy] of art.windows) p.glow(sx + wx, top + wy, 13, WARM, 0.32);
         p.glow(sx + kind.w / 2, GROUND_Y + 3, 22, WARM, 0.16);
       }
