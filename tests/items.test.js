@@ -104,7 +104,7 @@ test("nose makes every delivery lit", () => {
   w.sleigh.y = y;
   const kind = 0, top = chimneyRect({ kind }, 0).y, fall = top - (y + 12 + 6);
   const T = Math.sqrt((2 * fall) / 220);
-  w.course.houses.push({ x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 4 - HOUSE_KINDS[kind].cx, kind, lit: false, order: "bear" });
+  w.course.houses.push({ x: STAGE.scroll * T + SLEIGH.x + 12 + 3 - 1 - HOUSE_KINDS[kind].cx, kind, lit: false, order: "bear" });
   stepWorld(w, DT, { ...NONE, drop: true });
   const [d] = types(run(w, 2), "deliver");
   assert.equal(d.lit, true);

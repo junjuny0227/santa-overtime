@@ -1,5 +1,5 @@
 import { GROUND_Y, VIEW_W } from "../config.js";
-import { onDeliver, onMiss, onHit, onCocoa, multiplier, heightTier } from "./score.js";
+import { onDeliver, onMiss, onHit, onCocoa, multiplier, heightTier, PERFECT_PX } from "./score.js";
 import { bodyRect, chimneyRect } from "./houses.js";
 import { overlaps } from "./collide.js";
 import { nextGift } from "./gifts.js";
@@ -178,6 +178,7 @@ export function stepWorld(w, dt, actions) {
         const T = Math.max(dt, (-b + Math.sqrt(b * b + 2 * GIFT_G * (c.y - (g.y + GIFT_SIZE)))) / GIFT_G);
         const predicted = c.x + c.w / 2 - stage.scroll * T;
         g.vx = Math.max(-MAGNET.maxVx, Math.min(MAGNET.maxVx, (predicted - (g.x + GIFT_SIZE / 2)) / T));
+        g.steered = true;
       }
     }
     g.x = Math.max(0, Math.min(VIEW_W - GIFT_SIZE, g.x + g.vx * dt));
@@ -205,8 +206,10 @@ export function stepWorld(w, dt, actions) {
         // the fall: from the gift's bottom where it was dropped to the chimney opening it entered
         const height = heightTier(chimney.y - (g.y0 + GIFT_SIZE));
         const lit = house.lit || w.effects.nose > 0;
-        const points = onDeliver(score, { lit, height, boost });
-        events.push({ type: "deliver", ...center(chimney), lit, points, mult, height, order: house.order });
+        // perfect: dead centre over the chimney, and the magnet never moved it
+        const perfect = !g.steered && Math.abs(g.x + GIFT_SIZE / 2 - (chimney.x + chimney.w / 2)) <= PERFECT_PX;
+        const points = onDeliver(score, { lit, height, boost, perfect });
+        events.push({ type: "deliver", ...center(chimney), lit, points, mult, height, order: house.order, perfect });
         return false;
       }
     }

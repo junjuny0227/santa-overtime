@@ -27,10 +27,10 @@ set search_path = ''
 as $$
 declare
   -- Items: the nose makes any house lit and the magnet reaches more chimneys, so the bound is every house on all
-  -- three stages' courses on seed 1225, all lit and all from high up, no combo break (see src/game/bound.js):
-  -- 169875, plus the energy drink's +1 combo step on the most houses each drink can span: 176400. Nothing honest
-  -- goes past that; 180000 leaves a little slack.
-  score_cap constant int := 180000;
+  -- three stages' courses on seed 1225, all lit, all from high up and all perfect (x1.2), no combo
+  -- break (see src/game/bound.js): 203850, plus the energy drink's +1 combo step on the most houses each drink can
+  -- span: 211680. Nothing honest goes past that; 215000 leaves a little slack.
+  score_cap constant int := 215000;
   bad_words constant text[] := array[
     '시발', '씨발', '씨바', '병신', '븅신', '개새', '좆', '지랄', '존나', '니미', '느금', '엠창',
     'fuck', 'shit', 'bitch', 'cunt', 'nigg', 'asshole'

@@ -26,3 +26,9 @@ test("the versus peer score cap equals the SQL score_cap", () => {
   const sql = readFileSync(new URL("../supabase/leaderboard.sql", import.meta.url), "utf8");
   assert.equal(SCORE_CAP, Number(/score_cap constant int := (\d+)/.exec(sql)[1]));
 });
+
+test("the bound counts perfect drops", () => {
+  const withDrinks = 176400; // the bound before perfect drops
+  const bound = maxScoreBound(COURSE_SEED);
+  assert.ok(Math.abs(bound - withDrinks * 1.2) <= withDrinks * 1.2 * 0.01, `${bound} vs ${withDrinks * 1.2}`);
+});

@@ -137,3 +137,8 @@ test("points = base x lit x combo x height, for every lit/height mix at x1 and a
 test("a delivery without a height scores as low", () => {
   assert.equal(onDeliver(newScore(), { lit: false }), 100);
 });
+
+test("a perfect drop multiplies the points by 1.2", () => {
+  assert.equal(onDeliver(newScore(), { lit: true, height: 2, perfect: true }), 270);
+  assert.equal(onDeliver(newScore(), { lit: true, height: 2 }), 225);
+});

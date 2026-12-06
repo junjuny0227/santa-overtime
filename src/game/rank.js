@@ -16,7 +16,7 @@
 // two that fall in stage 3 (16950, 23360) are 신입, finishers 29460 정규직 and 40920 / 60790 팀장; 본부장 needs a run
 // with only a few misses (flawless 102770 / 113945). Random play (at most 1450) stays 인턴.
 // Items: the nose makes any house lit and the magnet reaches more chimneys, so the leaderboard cap (supabase/
-// leaderboard.sql) now bounds every house on seed 1225 delivered once, all lit and all high, no break, plus the energy drink's extra combo step: 176400 (cap 180000).
+// leaderboard.sql) now bounds every house on seed 1225 delivered once, all lit, all high and all perfect, no break, plus the energy drink's extra combo step: 211680 (cap 215000).
 export const RANKS = [
   { min: 0, title: "인턴 요정" },
   { min: 10000, title: "신입 엘프" },
