@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { newScore, multiplier } from "../src/game/score.js";
 import { STAGES } from "../src/game/stages.js";
 import { HOUSE_KINDS, chimneyRect } from "../src/game/houses.js";
-import { ITEM_KINDS, ITEM_DUR, DRINK_SPEED, DRINK_COOLDOWN, buildItems } from "../src/game/items.js";
+import { ITEM_KINDS, ITEM_DUR, DRINK_SPEED, DRINK_COOLDOWN, buildItems, MAGNET, magnetTarget } from "../src/game/items.js";
 import { SLEIGH, INVULN, createWorld, stepWorld } from "../src/game/world.js";
+import { VIEW_W } from "../src/config.js";
 import { createGame, startGame, stepGame } from "../src/game/state.js";
 
 const DT = 1 / 60;
@@ -153,4 +154,72 @@ test("the slot survives a stage, a new run clears it", () => {
   assert.equal(g.score.item, "magnet");
   startGame(g);
   assert.equal(g.score.item, null);
+});
+
+// a still world (no scroll) with one house whose chimney centre is `off` px right of where a gift is dropped
+const GIFT_CX = SLEIGH.x + 12 + 3;
+function stillWorld(off, magnet) {
+  const house = { x: GIFT_CX + off - HOUSE_KINDS[0].cx - 4, kind: 0, lit: false };
+  const score = newScore();
+  const w = createWorld({ ...STAGE, scroll: 0 }, { ...emptyCourse(), houses: [house] }, score);
+  w.effects.magnet = magnet;
+  return { w, house, score };
+}
+const dropOnce = { ...NONE, drop: true };
+
+test("magnet steers a gift into a chimney it would miss", () => {
+  const on = stillWorld(20, 6);
+  stepWorld(on.w, DT, dropOnce);
+  const ev = run(on.w, 2);
+  assert.equal(types(ev, "deliver").length, 1);
+  assert.equal(types(ev, "miss").length, 0);
+
+  const off = stillWorld(20, 0);
+  stepWorld(off.w, DT, dropOnce);
+  const ev2 = run(off.w, 2);
+  assert.equal(types(ev2, "deliver").length, 0);
+  assert.equal(types(ev2, "miss").length, 1);
+});
+
+test("magnet ignores delivered houses and far ones", () => {
+  const done = stillWorld(20, 6);
+  done.w.delivered.add(done.house);
+  const gift = { x: SLEIGH.x + 12, y: 60, vy: 0, vx: 0, y0: 60 };
+  assert.equal(magnetTarget(done.w, gift), null);
+  done.w.gifts.push(gift);
+  stepWorld(done.w, DT, NONE);
+  assert.equal(gift.vx, 0);
+
+  const far = stillWorld(MAGNET.reach + 12, 6);
+  assert.equal(magnetTarget(far.w, { x: SLEIGH.x + 12, y: 60, vy: 0, vx: 0, y0: 60 }), null);
+  const near = stillWorld(20, 6);
+  assert.equal(magnetTarget(near.w, { x: SLEIGH.x + 12, y: 60, vy: 0, vx: 0, y0: 60 }), near.house);
+});
+
+test("magnet never sends a gift off screen and caps its sideways speed", () => {
+  const { w } = stillWorld(MAGNET.reach - 2, 6);
+  w.gifts.push({ x: 0, y: 20, vy: 0, vx: 0, y0: 20 });
+  w.gifts.push({ x: VIEW_W - 6, y: 20, vy: 0, vx: 0, y0: 20 });
+  w.gifts.push({ x: SLEIGH.x + 12, y: 20, vy: 0, vx: 0, y0: 20 });
+  for (let i = 0; i < 120; i++) {
+    stepWorld(w, DT, NONE);
+    for (const g of w.gifts) {
+      assert.ok(Math.abs(g.vx) <= MAGNET.maxVx + 1e-9, `vx ${g.vx}`);
+      assert.ok(g.x >= 0 && g.x <= VIEW_W, `x ${g.x}`);
+    }
+  }
+});
+
+test("after the magnet ends a gift keeps its sideways speed", () => {
+  const { w } = stillWorld(30, 0.05);
+  const gift = { x: SLEIGH.x + 12, y: 20, vy: 0, vx: 0, y0: 20 };
+  w.gifts.push(gift);
+  run(w, 0.1);
+  assert.equal(w.effects.magnet, 0);
+  assert.notEqual(gift.vx, 0);
+  const vx = gift.vx;
+  const x = gift.x;
+  stepWorld(w, DT, NONE);
+  assert.equal(gift.vx, vx);
+  assert.ok(Math.abs(gift.x - (x + vx * DT)) < 1e-9);
 });

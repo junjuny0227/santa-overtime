@@ -2,7 +2,7 @@ import { GROUND_Y, VIEW_W } from "../config.js";
 import { onDeliver, onMiss, onHit, onCocoa, multiplier, heightTier } from "./score.js";
 import { bodyRect, chimneyRect } from "./houses.js";
 import { overlaps } from "./collide.js";
-import { ITEM_DUR, DRINK_SPEED, DRINK_COOLDOWN, ITEM_SIZE } from "./items.js";
+import { ITEM_DUR, DRINK_SPEED, DRINK_COOLDOWN, ITEM_SIZE, MAGNET, magnetTarget } from "./items.js";
 
 export const SLEIGH = { x: 56, minY: 16, maxY: 112, speed: 90, hit: { dx: 4, dy: 3, w: 24, h: 10 } };
 export const GIFT_COOLDOWN = 0.35;
@@ -129,7 +129,7 @@ export function stepWorld(w, dt, actions) {
 
   // drop
   if (actions.drop && w.cooldown <= 0) {
-    w.gifts.push({ x: SLEIGH.x + 12, y: w.sleigh.y + 12, vy: 0, y0: w.sleigh.y + 12 }); // y0: where it was dropped
+    w.gifts.push({ x: SLEIGH.x + 12, y: w.sleigh.y + 12, vy: 0, vx: 0, y0: w.sleigh.y + 12 }); // y0: where it was dropped
     w.cooldown = w.effects.drink > 0 ? DRINK_COOLDOWN : GIFT_COOLDOWN;
     events.push({ type: "drop" });
   }
@@ -161,6 +161,15 @@ export function stepWorld(w, dt, actions) {
 
   // gifts
   w.gifts = w.gifts.filter((g) => {
+    if (w.effects.magnet > 0) {
+      const target = magnetTarget(w, g);
+      if (target) {
+        const c = chimneyRect(target, screenX(w, target.x));
+        const want = MAGNET.pull * (c.x + c.w / 2 - (g.x + GIFT_SIZE / 2));
+        g.vx = Math.max(-MAGNET.maxVx, Math.min(MAGNET.maxVx, want));
+      }
+    }
+    g.x = Math.max(0, Math.min(VIEW_W - GIFT_SIZE, g.x + g.vx * dt));
     g.vy += GIFT_G * dt;
     g.y += g.vy * dt;
     const rect = { x: g.x, y: g.y, w: GIFT_SIZE, h: GIFT_SIZE };
