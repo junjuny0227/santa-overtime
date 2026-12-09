@@ -146,6 +146,20 @@ test("the pause panel offers 다시 시작 and 메인 화면으로", () => {
   assert.deepEqual([restarts, quits], [1, 1]);
 });
 
+test("the result screen offers 메인 화면으로 after a solo run, not after a versus race", () => {
+  const root = fakeDom();
+  let home = 0;
+  const ui = createOverlay(root, handlers({ onHome: () => home++ }));
+  const summary = { cleared: false, delivered: 3, maxStreak: 2, score: 300, best: 300, rank: { title: "견습 산타" } };
+  ui.showResult(summary);
+  const [btn] = buttonsIn(root.byClass("result")[0], "메인 화면으로");
+  assert.ok(btn && !btn.hidden);
+  btn.click();
+  assert.equal(home, 1);
+  ui.showResult(summary, true);
+  assert.equal(btn.hidden, true);
+});
+
 test("while paused, Enter always resumes (no pause key can trap the run); a focused button keeps its Enter", () => {
   assert.equal(resumesPause(key("Enter")), true);
   assert.equal(resumesPause(key("NumpadEnter")), true);

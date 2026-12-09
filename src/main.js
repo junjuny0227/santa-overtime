@@ -171,6 +171,13 @@ function startGameApp() {
       blip();
       if (abandonRun()) showTitle();
     },
+    onHome() {
+      if (game.mode !== "result" || vs) return;
+      blip();
+      toTitle(game);
+      input.reset();
+      showTitle();
+    },
     async onSaveCard(btn) {
       if (!lastSummary) return;
       blip();

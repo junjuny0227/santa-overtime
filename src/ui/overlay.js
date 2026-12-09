@@ -180,7 +180,7 @@ function button(label, onClick, className = "") {
 export function createOverlay(root, handlers) {
   const { onStart, onHowto, onHowtoClose, onRetry, onSaveCard, onCopy, onMute, onFullscreen } = handlers;
   const { ranking: rankingOn, onRanking, onRankingClose, onLogin, onLogout } = handlers;
-  const { versus: versusOn, onVersus, onWardrobe, onKeys, onRestart, onQuit } = handlers;
+  const { versus: versusOn, onVersus, onWardrobe, onKeys, onRestart, onQuit, onHome } = handlers;
 
   // login: the only way in (except ?dev on localhost)
   const login = el("section", "screen panel login");
@@ -281,7 +281,9 @@ export function createOverlay(root, handlers) {
   const resultAch = el("p", "result-ach");
   const buttons = el("div", "buttons");
   const retryBtn = button("다시 출근하기", onRetry, "primary");
-  buttons.append(button("카드 저장", onSaveCard), button("공유 문구 복사", onCopy), retryBtn);
+  // back to the title after a solo run (a versus race leaves with its own 나가기)
+  const homeBtn = button("메인 화면으로", () => onHome?.());
+  buttons.append(button("카드 저장", onSaveCard), button("공유 문구 복사", onCopy), homeBtn, retryBtn);
   // a versus race's scores, verdict, 다시 대결 and 나가기 (filled by ui/versus.js)
   const versusSlot = el("div", "vs-slot");
   // the run is sent by itself: its ranking line, and 다시 로그인 when the session ran out
@@ -410,7 +412,7 @@ export function createOverlay(root, handlers) {
     /** `versus`: a race's result. `achievements`: the names of the ones this run earned. */
     showResult(summary, versus = false, achievements = []) {
       hideAll();
-      retryBtn.hidden = versus;
+      retryBtn.hidden = homeBtn.hidden = versus;
       versusSlot.hidden = !versus;
       entryStatus.textContent = "";
       entryStatus.hidden = reloginBtn.hidden = true;
