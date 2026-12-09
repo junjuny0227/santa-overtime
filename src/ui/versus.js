@@ -6,6 +6,7 @@ const ERROR_TEXT = {
   full: "방이 꽉 찼어요",
   notfound: "방을 찾을 수 없어요",
   unreachable: "연결할 수 없어요",
+  nick: "닉네임은 한글·영문·숫자 1–10자",
   lost: "상대와 연결이 끊겼어요",
 };
 
@@ -71,7 +72,7 @@ function who(color, name, extra = "") {
 
 /**
  * `ui` is the overlay (createOverlay): the panel is adopted as one of its screens, and the result lines go in its
- * result slot. Handlers: onCreate(), onJoin(code), onCopyLink(btn), onStart(), onLeave(), onRematch().
+ * result slot. Handlers: onCreate(nick), onJoin(nick, code), onCopyLink(btn), onStart(), onLeave(), onRematch().
  */
 export function createVersusUi(root, ui, handlers) {
   const { onCreate, onJoin, onCopyLink, onStart, onLeave, onRematch } = handlers;
@@ -81,17 +82,20 @@ export function createVersusUi(root, ui, handlers) {
   const heading = el("h2", "", "친구와 대결");
 
   const entry = el("div", "vs-entry");
-  const createBtn = button("방 만들기", () => onCreate(), "primary");
+  const nick = textInput("nick-input", 10, "닉네임");
+  const createBtn = button("방 만들기", () => onCreate(nick.value), "primary");
   const code = textInput("nick-input code-input", 4, "방 코드");
-  const joinBtn = button("참가", () => onJoin(code.value));
+  const joinBtn = button("참가", () => onJoin(nick.value, code.value));
   code.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.isComposing || e.repeat) return;
     e.preventDefault();
-    if (!joinBtn.disabled) onJoin(code.value);
+    if (!joinBtn.disabled) onJoin(nick.value, code.value);
   });
+  const nickRow = el("div", "vs-row");
+  nickRow.append(el("span", "vs-label", "닉네임"), nick);
   const joinRow = el("div", "vs-row");
   joinRow.append(code, joinBtn);
-  entry.append(createBtn, el("p", "vs-or", "또는 친구의 방 코드로 참가"), joinRow);
+  entry.append(nickRow, createBtn, el("p", "vs-or", "또는 친구의 방 코드로 참가"), joinRow);
 
   const waiting = el("div", "vs-waiting");
   const codeBig = el("p", "vs-code");
@@ -135,9 +139,10 @@ export function createVersusUi(root, ui, handlers) {
   slot.append(lines, verdict, rematchNote, resultButtons);
 
   return {
-    /** The room code and the two ways in. `busy`: connecting, buttons off. */
-    showEntry({ roomCode = "", error = null, busy = false }) {
+    /** Nickname, room code and the two ways in. `busy`: connecting, buttons off. */
+    showEntry({ nickname = "", roomCode = "", error = null, busy = false }) {
       show(entry);
+      nick.value = nickname;
       code.value = roomCode;
       createBtn.disabled = joinBtn.disabled = busy;
       status.textContent = busy ? "연결 중..." : versusErrorText(error);

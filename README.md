@@ -23,7 +23,7 @@ PC 키보드 전용이에요. 모바일에서는 안내 화면이 나와요.
 npm run serve
 ```
 
-http://localhost:8080 을 열어주세요. 로그인 없이 보려면 http://localhost:8080/?dev 를 여세요.
+http://localhost:8080 을 열어주세요.
 
 ## 테스트
 
@@ -38,30 +38,18 @@ node tools/font-charset.mjs > chars.txt
 pyftsubset Galmuri11-full.woff2 --text-file=chars.txt --flavor=woff2 --output-file=assets/fonts/Galmuri11.woff2
 ```
 
-## 로그인과 랭킹 (DataGSM · Supabase)
+## 랭킹과 저장 (Supabase · 브라우저)
 
-광주소프트웨어마이스터고 학생·선생님만 플레이할 수 있어요. 처음 화면에서 "DataGSM으로 로그인"(OAuth PKCE)을 거쳐야 시작할 수 있고, 랭킹과 대전에는 학번과 실명(`3415 홍길동`, 선생님은 `김철수 선생님`)이 나와요. 점수, 업적, 석탄 수, 꾸미기는 학교 계정에 저장돼요.
+로그인은 없어요. 개인전 결과 화면에서 닉네임을 적고 "랭킹 등록"을 누르면 기록이 올라가요. 닉네임은 이 브라우저가 만든 무작위 토큰(`santa-overtime:token`)으로 지키고, 다음 판에 미리 채워져요. 랭킹 TOP 20은 누구나 볼 수 있어요. 친구와 대결에서도 닉네임으로 나와요.
 
-1. Supabase 프로젝트의 SQL Editor에서 `supabase/school.sql`을 실행해요.
-2. Edge Function `supabase/functions/datagsm-login`을 배포하고, `DATAGSM_CLIENT_SECRET`을 함수 비밀값으로 등록해요. 브라우저는 publishable 키만 갖고 있어요.
-3. 프로젝트 URL과 publishable 키, DataGSM `client_id`는 `src/ranking/config.js`에 있어요.
+최고 기록, 업적, 석탄 수, 꾸미기, 키 설정은 이 브라우저(localStorage)에만 저장돼요. 브라우저 데이터를 지우면 사라져요.
 
-테이블은 RLS를 켜고 정책을 두지 않아 anon이 직접 읽거나 쓸 수 없어요. 게임 세션 토큰을 확인하는 함수(RPC)로만 접근해요.
+1. Supabase 프로젝트의 SQL Editor에서 `supabase/nickname.sql`을 실행해요.
+2. 프로젝트 URL과 publishable 키는 `src/ranking/config.js`의 `RANKING`에 있어요. `url`이 비어 있으면 랭킹과 대결 메뉴가 숨겨져요.
 
-개발할 때는 http://localhost:8080/?dev 로 열면 로그인 없이 가짜 플레이어("개발자")로 플레이해요. 이때는 서버에 아무것도 보내지 않고, 업적과 꾸미기는 이 브라우저에만 저장돼요.
+테이블은 RLS를 켜고 정책을 두지 않아 anon이 직접 읽거나 쓸 수 없어요. `nick_submit`과 `nick_top` 두 함수(RPC)로만 접근해요.
 
-## 배포 전제 조건
-
-배포하기 전에 아래를 모두 갖춰야 로그인이 돼요.
-
-- DataGSM 클라이언트에 redirect URI 두 개를 등록해요: `https://junjuny0227.github.io/santa-overtime/`, `http://localhost:8080/`
-- Supabase Edge Functions 비밀값 `DATAGSM_CLIENT_SECRET`을 대시보드에서 등록해요. 저장소에는 절대 넣지 않아요.
-- 함수는 JWT 검증 없이 배포해요(`supabase/config.toml`의 `verify_jwt = false`). 브라우저가 보내는 publishable 키는 JWT가 아니라서, 기본값으로 배포하면 모든 로그인이 401로 막혀요.
-  ```
-  supabase functions deploy datagsm-login --no-verify-jwt
-  ```
-- 함수가 `SUPABASE_SERVICE_ROLE_KEY`(와 `SUPABASE_URL`)를 읽을 수 있어야 해요. Supabase가 기본으로 넣어 주는 값이니 지우거나 덮어쓰지 마세요.
-- `supabase/school.sql`은 처음 적용할 때 기존 닉네임 랭킹 `public.scores`를 지워요. 먼저 `public.scores`를 백업하고, SQL Editor에서 `begin;` … `rollback;`으로 감싸 한 번 돌려 본 뒤에 적용해요.
+예전 학교 로그인용 서버 파일(`supabase/school.sql`, `supabase/functions/datagsm-login`)은 서버에 남아 있어서 저장소에도 남겨 뒀어요. 게임은 더 이상 쓰지 않아요.
 
 ## 사운드
 

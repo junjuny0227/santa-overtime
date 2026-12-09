@@ -82,7 +82,7 @@ export function clearKey(keys, action, slot) {
   return out;
 }
 
-/** The keys in force: the player's, or the defaults before login. */
+/** The keys in force: the player's, or the defaults. */
 export function keysFor(progress) {
   return progress?.keys ?? DEFAULT_KEYS;
 }

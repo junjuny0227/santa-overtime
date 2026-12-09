@@ -96,15 +96,6 @@ body {
 #overlay .btn:hover { filter: brightness(1.2); }
 #overlay .btn:active { transform: translateY(calc(var(--s) * 1px)); box-shadow: none; }
 #overlay .btn:focus-visible { outline: calc(var(--s) * 1px) solid #fff; outline-offset: calc(var(--s) * 1px); }
-#overlay .btn.small { font-size: calc(var(--s) * 4px); padding: calc(var(--s) * 1px) calc(var(--s) * 3px); }
-
-/* login gate and who is playing */
-#overlay .login .sub { font-size: calc(var(--s) * 4.5px); color: #a8bedc; }
-#overlay .login-error { font-size: calc(var(--s) * 4.5px); color: #ff9a7e; }
-#overlay .login-sso { font-size: calc(var(--s) * 4px); color: #a8bedc; text-align: center; }
-#overlay .login-sso a { color: #ffd85a; }
-#overlay .player { display: flex; gap: calc(var(--s) * 3px); align-items: center; font-size: calc(var(--s) * 4.5px); color: #a8bedc; }
-#overlay .player-name { font-family: "Galmuri11", system-ui, sans-serif; color: var(--ink); max-width: calc(var(--s) * 80px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 #overlay .banner {
   top: calc(var(--s) * 28px);
@@ -201,7 +192,8 @@ body {
 #overlay .howto .gold { color: #ffd85a; }
 #overlay .howto .ice { color: #7ad8ff; } /* the in-game height label's ICE */
 
-/* text fields (the room code) */
+/* text fields (the nickname, the room code): nicknames are player text the font subset cannot cover, so they fall back cleanly */
+#overlay .rank-entry { display: flex; gap: calc(var(--s) * 3px); align-items: stretch; }
 #overlay .nick-input {
   box-sizing: border-box;
   width: calc(var(--s) * 60px);

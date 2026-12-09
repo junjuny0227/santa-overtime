@@ -3,7 +3,7 @@ import { fitScale } from "./scale.js";
 import { canFullscreen, toggleFullscreen, fullscreenKey } from "./ui/fullscreen.js";
 import { createLoop } from "./loop.js";
 import { createInput } from "./input.js";
-import { DEFAULT_KEYS, keysFor } from "./keymap.js";
+import { keysFor } from "./keymap.js";
 import { createGame, startGame, setPaused, endRun, stepGame, toTitle } from "./game/state.js";
 import { createFxManager } from "./render/fx.js";
 import { createRenderer, viewOf } from "./render/renderer.js";
@@ -11,16 +11,14 @@ import { createOverlay, bannerVisible, startsRun, howtoKey, resumesPause, opensH
 import { createHowtoSeen } from "./ui/howto.js";
 import { STAGES } from "./game/stages.js";
 import { rankFor } from "./game/rank.js";
-import { loadBest, saveBest, serverBest, judgeRun, bestAfterSubmit } from "./game/best.js";
+import { loadBest, saveBest } from "./game/best.js";
 import { renderCard, downloadCard, copyText, shareText } from "./ui/card.js";
 import { createAudio } from "./audio/engine.js";
 import { cuesFor } from "./audio/cues.js";
 import { RANKING } from "./ranking/config.js";
 import { createRankingApi } from "./ranking/api.js";
-import { rankingEnabled } from "./ranking/validate.js";
-import { beginLogin, readCallback, redirectUriFor } from "./auth/pkce.js";
-import { createSessionStore } from "./auth/session.js";
-import { bootStep, loginErrorFor, submitPending, settleRun, forgetPlayer } from "./auth/boot.js";
+import { createIdentity } from "./ranking/identity.js";
+import { cleanNickname, nicknameOk, rankingEnabled } from "./ranking/validate.js";
 import { createVersusUi, roomLink } from "./ui/versus.js";
 import { createSession } from "./versus/session.js";
 import { makeCode, cleanCode, codeOk } from "./versus/room.js";
@@ -29,7 +27,7 @@ import { scoreboard } from "./versus/outcome.js";
 import { VERSUS } from "./render/palette.js";
 import { SLEIGH } from "./game/world.js";
 import { ACHIEVEMENTS, newRunStats, trackEvents, unlockedNow } from "./game/achievements.js";
-import { createLocalProgress, createServerProgress } from "./game/progress.js";
+import { createLocalProgress } from "./game/progress.js";
 import { createWardrobe } from "./ui/wardrobe.js";
 import { createKeysPanel } from "./ui/keys-panel.js";
 
@@ -104,7 +102,9 @@ function startGameApp() {
       return null;
     }
   })();
-  let best = 0; // the player's best: the server's (me(), then each submit), or this browser's for the ?dev player
+  // everything the player keeps (best, achievements, coal, look, keys) lives in this browser only
+  let best = loadBest(storage);
+  const progress = createLocalProgress(storage);
   let lastSummary = null;
   const howtoSeen = createHowtoSeen(storage);
   let howtoOpen = null; // null, or "start" (first visit: continues into the run) or "title"
@@ -112,32 +112,15 @@ function startGameApp() {
   let runStats = null;
   let runAchievements = [];
 
-  // the login gate (see auth/boot.js): nothing can be played until `player` is set. `session` is the game session
-  // token (null for the ?dev player); `progress` (achievements, coal, look) is the server's, or local for ?dev.
-  const sessionStorage = (() => {
-    try {
-      return window.sessionStorage;
-    } catch {
-      return null;
-    }
-  })();
-  const store = createSessionStore(storage, sessionStorage);
-  const params = new URLSearchParams(location.search);
-  const callback = readCallback(location.search, sessionStorage);
-  const bootAs = bootStep({ hasSession: Boolean(store.token()), callback, dev: params.has("dev"), host: location.hostname });
-  const devMode = bootAs === "dev";
-  const redirectUri = redirectUriFor(location.origin, location.pathname);
-  let player = null;
-  let session = null;
-  let progress = null;
-
-  // the school ranking and versus (Supabase); the ?dev player sends nothing, so both stay hidden for it
-  const rankingOn = rankingEnabled(RANKING) && !devMode;
-  const rankingApi = createRankingApi({ ...RANKING, fetch: window.fetch.bind(window) });
-  let rankingFrom = null; // null, or "title": where the board was opened and returns to
+  // global ranking (Supabase): a nickname and this browser's token; with no config every ranking control stays hidden
+  const rankingOn = rankingEnabled(RANKING);
+  const rankingApi = rankingOn ? createRankingApi({ ...RANKING, fetch: window.fetch.bind(window) }) : null;
+  const identity = createIdentity(storage);
+  let rankingFrom = null; // null, or "title" / "result": where the board was opened and returns to
   let boardRequest = 0; // a board answer that arrives after the board closed or reopened is dropped
   let myRank = null; // { rank, best } from this page load's last successful submit
-  let resultRun = 0; // one per result screen: an answer for an earlier run must not touch the current one
+  let resultRun = 0; // one per result screen (and bumped on leaving it): a late answer must not touch a newer screen
+  let entryLocked = false; // a submit is in flight, or this run is registered
 
   // sound: the context is made on the first key press or click (autoplay rules), and the title song waits for it
   const audio = createAudio({ AudioContext: window.AudioContext ?? window.webkitAudioContext, storage });
@@ -174,6 +157,7 @@ function startGameApp() {
     onHome() {
       if (game.mode !== "result" || vs) return;
       blip();
+      resultRun++; // a submit still in flight answers to a screen that is gone
       toTitle(game);
       input.reset();
       showTitle();
@@ -211,14 +195,7 @@ function startGameApp() {
       blip();
       closeRanking();
     },
-    onLogin() {
-      blip();
-      goLogin();
-    },
-    onLogout() {
-      blip();
-      logout();
-    },
+    onSubmitRanking: submitRanking,
     versus: rankingOn, // the race uses the same Supabase project; no config, no versus menu
     onVersus() {
       blip();
@@ -264,7 +241,7 @@ function startGameApp() {
     ui.focusWardrobeButton();
   }
 
-  // ---- 키 설정: saved at once (the server's answer is not waited for; the screen keeps the new keys)
+  // ---- 키 설정: saved at once
   keysPanel = createKeysPanel(ui, {
     getKeys: () => keysFor(progress),
     onChange(keys) {
@@ -284,6 +261,7 @@ function startGameApp() {
   // ---- versus: a 2-player race over Supabase Realtime Broadcast (see src/versus/)
   let vs = null; // the room session, from 방 만들기 / 참가 until 나가기
   let vsPanel = false; // the room panel (entry, waiting, lobby) is up
+  let vsNick = null; // this page load's versus nickname, once typed (until then the ranking's)
   const ghost = createGhostTrack();
   const clock = () => performance.now() / 1000;
   const RACING = new Set(["countdown", "play", "transition", "finale"]);
@@ -291,13 +269,13 @@ function startGameApp() {
   const randomId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
   const vsUi = createVersusUi(overlay, ui, {
-    onCreate() {
+    onCreate(nick) {
       blip();
-      joinRoom("host", makeCode((b) => crypto.getRandomValues(b)));
+      joinRoom("host", nick, makeCode((b) => crypto.getRandomValues(b)));
     },
-    onJoin(rawCode) {
+    onJoin(nick, rawCode) {
       blip();
-      joinRoom("guest", cleanCode(rawCode));
+      joinRoom("guest", nick, cleanCode(rawCode));
     },
     async onCopyLink(btn) {
       if (!vs) return;
@@ -321,15 +299,21 @@ function startGameApp() {
     },
   });
 
+  const versusNick = () => vsNick ?? identity.nickname();
+
   function openVersus(roomCode = "") {
     vsPanel = true;
-    vsUi.showEntry({ roomCode });
+    vsUi.showEntry({ nickname: versusNick(), roomCode });
   }
 
-  function joinRoom(role, code) {
-    if (role === "guest" && !codeOk(code)) return vsUi.showEntry({ roomCode: code, error: "notfound" });
+  // the race shows each player by nickname: it has to pass the ranking's rules before the room is joined
+  function joinRoom(role, rawNick, code) {
+    const nick = cleanNickname(rawNick);
+    vsNick = nick;
+    if (!nicknameOk(nick)) return vsUi.showEntry({ nickname: nick, roomCode: role === "guest" ? code : "", error: "nick" });
+    if (role === "guest" && !codeOk(code)) return vsUi.showEntry({ nickname: nick, roomCode: code, error: "notfound" });
     vs?.close();
-    vsUi.showEntry({ roomCode: role === "guest" ? code : "", busy: true });
+    vsUi.showEntry({ nickname: nick, roomCode: role === "guest" ? code : "", busy: true });
     vs = createSession({
       ranking: RANKING,
       WebSocket: window.WebSocket,
@@ -337,7 +321,7 @@ function startGameApp() {
       now: clock,
       role,
       code,
-      me: { id: randomId(), name: player.display_name, sleigh: progress.look.sleigh, hat: progress.look.hat },
+      me: { id: randomId(), name: nick, sleigh: progress.look.sleigh, hat: progress.look.hat },
       sample: raceSample,
       onChange: onRoom,
     });
@@ -388,7 +372,7 @@ function startGameApp() {
     }
     if (room.phase === "error") {
       vs = null;
-      if (vsPanel) vsUi.showEntry({ roomCode: room.role === "guest" ? room.code : "", error: room.error });
+      if (vsPanel) vsUi.showEntry({ nickname: versusNick(), roomCode: room.role === "guest" ? room.code : "", error: room.error });
       return;
     }
     if (vsPanel) {
@@ -454,86 +438,19 @@ function startGameApp() {
     }
   }
 
-  // ---- login, session and the run's result on the server
-
-  // after 로그아웃 in this tab the login screen adds a hint: DataGSM's own sign-in outlives ours (a shared PC)
-  let loggedOut = false;
-  const showLogin = (opts = {}) => ui.showLogin({ ...opts, loggedOut });
-
   function showTitle() {
-    if (!player) showLogin();
-    else ui.showTitle(best, { name: player.display_name, logout: !devMode });
+    ui.showTitle(best);
   }
 
-  function showLoginScreen(error = null) {
-    player = session = null;
-    best = 0;
-    ui.setKeys(DEFAULT_KEYS);
-    showLogin({ error });
-  }
-
-  async function boot() {
-    // a callback (or a reload of one) leaves the address bar; so does a room link, kept until the player is in
-    const room = params.get("room");
-    if (room !== null && !devMode) store.pendingRoom.set(room);
+  // the page opens on the title. A room link (?room=CODE) opens the join form with the code filled in; the code, and
+  // the ?code=&state= an OAuth callback of the old login build may have left, leave the address bar.
+  function boot() {
+    const room = new URLSearchParams(location.search).get("room");
     dropParams(["code", "state", "error", "error_description", "room"]);
-    if (devMode) return enter({ display_name: "개발자" }, null, createLocalProgress(storage));
-    if (bootAs === "exchange") {
-      showLogin({ busy: true });
-      const r = await rankingApi.login(callback.code, callback.verifier, redirectUri);
-      if (r.status !== "ok") return showLoginScreen(r.status === "not_allowed" ? "not_allowed" : "failed");
-      store.set(r.token);
-    } else if (bootAs === "login") return showLoginScreen(loginErrorFor(callback));
-    await checkSession(store.token());
-  }
-
-  // me() says whose session this is; a run kept for that same player then goes up (another player's is dropped),
-  // and me() is asked again so the title counts it
-  async function checkSession(token) {
-    showLogin({ busy: true });
-    let r = await rankingApi.me(token);
-    if (r.status === "ok" && (await submitPending(rankingApi, store, token, r.player.display_name)) === "sent") {
-      const again = await rankingApi.me(token);
-      if (again.status === "ok") r = again;
-    }
-    if (r.status === "auth") store.clear();
-    if (r.status !== "ok") return showLoginScreen(r.status === "auth" ? null : "failed");
-    enter(r.player, token, createServerProgress({ api: rankingApi, session: token, player: r.player }));
-  }
-
-  function enter(who, token, prog) {
-    player = who;
-    session = token;
-    progress = prog;
-    best = devMode ? loadBest(storage) : serverBest(who);
     game.look = progress.look;
     ui.setKeys(keysFor(progress));
     showTitle();
-    const room = store.pendingRoom.get();
-    if (room !== null && rankingOn) {
-      store.pendingRoom.clear();
-      openVersus(room);
-    }
-  }
-
-  async function goLogin() {
-    showLogin({ busy: true });
-    try {
-      location.assign(await beginLogin({ storage: window.sessionStorage, crypto: window.crypto, redirectUri }));
-    } catch {
-      showLogin({ error: "failed" }); // sessionStorage blocked: the state could not be kept
-    }
-  }
-
-  async function logout() {
-    const token = session;
-    showLogin({ busy: true });
-    if (token) await rankingApi.revoke(token);
-    forgetPlayer(store, storage);
-    myRank = null;
-    progress = null;
-    loggedOut = true;
-    showLoginScreen();
+    if (room !== null && rankingOn) openVersus(room);
   }
 
   function dropParams(names) {
@@ -543,44 +460,37 @@ function startGameApp() {
     history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   }
 
-  // the result screen sends the run once: score, then the run's achievements and coal. An expired session keeps the
-  // run in pendingResult; the next login sends it.
-  async function sendRun(score) {
-    if (devMode) return ui.setRankLine({ status: "dev" });
-    if (!session) return;
+  // 랭킹 등록 on a solo result: once per run; the nickname is kept for the next one only when the server took it
+  async function submitRanking(raw) {
+    if (!lastSummary || entryLocked) return;
+    blip();
+    const nickname = cleanNickname(raw);
+    if (!nicknameOk(nickname)) {
+      ui.setRankEntry({ status: "invalid" }, false);
+      return;
+    }
     const run = resultRun;
-    const token = session;
-    const owner = player.display_name;
-    const prog = progress;
-    ui.setRankLine({ status: "submitting" });
-    // both requests leave now, on the result screen: never once the next run has started
-    const [r, saved] = await Promise.all([rankingApi.sessionSubmit(token, score), prog.flush()]);
-    // an answer that arrives after logout (or someone else's login) is dropped whole
-    const line = settleRun({ store, sentWith: token, current: session, owner, score, unsent: () => prog.unsent(), r, saved });
-    if (!line) return;
-    if (line.status === "ok") myRank = { rank: line.rank, best: line.best };
-    if (line.status === "auth") {
-      store.clear();
-      player = session = null;
-      best = 0;
-    } else best = bestAfterSubmit(best, score, line);
-    if (run === resultRun) ui.setRankLine(line);
+    entryLocked = true;
+    ui.setRankEntry({ status: "submitting" }, true);
+    const r = await rankingApi.submit(nickname, identity.token(), lastSummary.score);
+    if (r.status === "ok") {
+      identity.setNickname(nickname);
+      myRank = { rank: r.rank, best: r.best };
+    }
+    if (run !== resultRun) return; // the result screen was left meanwhile (a new run, or the title)
+    entryLocked = r.status === "ok"; // one registration per run
+    ui.setRankEntry(r, entryLocked);
+    if (r.status !== "ok") return;
+    blip("confirm");
+    if (game.mode === "result" && !rankingFrom && !vsPanel) openRanking("result");
   }
 
   async function openRanking(from) {
     rankingFrom = from;
     ui.showRanking();
     const req = ++boardRequest;
-    const token = session;
-    const top = await rankingApi.sessionTop(token);
-    if (req !== boardRequest || !rankingFrom) return;
-    if (top.status === "auth" && token === session) {
-      // like any other auth answer: the session is gone, so it is cleared and the login screen comes back
-      rankingFrom = null;
-      store.clear();
-      return showLoginScreen();
-    }
-    ui.setBoard(top, player?.display_name ?? "", myRank);
+    const top = await rankingApi.top();
+    if (req === boardRequest && rankingFrom) ui.setBoard(top, identity.nickname(), myRank);
   }
 
   function closeRanking() {
@@ -591,7 +501,7 @@ function startGameApp() {
     if (from === "title") {
       showTitle();
       ui.focusRankingButton();
-    }
+    } else ui.backToResult();
   }
 
   // the pause panel's 다시 시작 / 메인 화면으로: the paused solo run is dropped (no result, no submit, no coal)
@@ -609,7 +519,7 @@ function startGameApp() {
 
   function begin() {
     if (game.mode !== "title" && game.mode !== "result") return;
-    if (!player) return showLoginScreen(); // the session ran out on the last result
+    resultRun++; // a submit still in flight answers to a result screen that is gone
     const prev = { mode: game.mode, timer: game.timer };
     runStats = newRunStats();
     runAchievements = [];
@@ -642,16 +552,15 @@ function startGameApp() {
       } else if (e.mode === "result") {
         bannerShown = pauseShown = false;
         const { score, delivered, maxStreak } = game.score;
-        // 신기록 is judged against this player's best (the server's); only the ?dev player keeps one in localStorage
-        const saved = devMode ? saveBest(storage, score, best) : judgeRun(best, score);
+        const saved = saveBest(storage, score, best);
         best = saved.best;
         lastSummary = summary = { cleared: game.cleared, score, delivered, maxStreak, rank: rankFor(score), ...saved };
         resultRun++;
+        entryLocked = false;
         // the run's coal counts once, after this frame's achievements were judged on the old total
         if (runStats) progress.addCoal(runStats.coal);
         runStats = null;
-        ui.showResult(lastSummary, Boolean(vs), runAchievements);
-        sendRun(score);
+        ui.showResult(lastSummary, identity.nickname(), Boolean(vs), runAchievements);
         if (vs) {
           vs.dispatch({ type: "finish", mine: { t: game.world.t, y: game.world.sleigh.y, score, hearts: game.score.hearts, stage: game.stageIndex, state: game.cleared ? "done" : "out" } });
           showVersusResult(vs.room);
@@ -754,8 +663,8 @@ function startGameApp() {
   // Space or Enter starts a run from the title screen; Enter retries from the result screen; Enter resumes a paused run.
   // While the how-to, the ranking board or the wardrobe is open only Enter and Esc act (they close it), and Space starts
   // nothing.
-  // Before login (or after the session ran out) only F acts: the login screen has its own button.
-  // Keys typed into a text field are text: startsRun, opensHowto and the input actions all skip text fields.
+  // Keys typed into a text field (the nickname, the room code) are text: startsRun, opensHowto and the input actions
+  // all skip text fields.
   // The room panel takes only Esc (leave); its buttons and fields handle the rest.
   window.addEventListener("keydown", (e) => {
     if (fullscreenKey(e)) {
@@ -763,7 +672,6 @@ function startGameApp() {
       toggleFullscreen(document);
       return;
     }
-    if (!player) return;
     if (vsPanel) {
       if (!leavesVersus(e)) return;
       e.preventDefault();
@@ -815,7 +723,6 @@ function startGameApp() {
     else begin();
   });
 
-  // a room link (?room=CODE) opens the join form with the code filled in once the player is in
   boot();
   // leaving the page says bye; if the page comes back from the back/forward cache it starts clean on the title
   window.addEventListener("pagehide", () => {

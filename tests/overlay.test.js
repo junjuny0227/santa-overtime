@@ -53,24 +53,24 @@ test("typing in a text field (the room code) never starts or restarts a run or o
 });
 
 test("the result's ranking line for each submit outcome", () => {
-  assert.equal(rankStatusText({ status: "submitting" }), "기록 올리는 중...");
-  assert.equal(rankStatusText({ status: "ok", rank: 7, best: 900 }), "랭킹 7위 · 최고 900점");
-  assert.equal(rankStatusText({ status: "auth" }), "로그인이 만료됐어요. 다시 로그인하면 이 기록을 올려요");
-  assert.equal(rankStatusText({ status: "invalid" }), "기록을 올릴 수 없어요");
+  assert.equal(rankStatusText({ status: "submitting" }), "등록 중...");
+  assert.equal(rankStatusText({ status: "ok", rank: 7, best: 900 }), "등록 완료! 7위");
+  assert.equal(rankStatusText({ status: "taken" }), "이미 사용 중인 닉네임이에요");
+  assert.equal(rankStatusText({ status: "invalid" }), "닉네임은 한글·영문·숫자 1–10자");
   assert.equal(rankStatusText({ status: "too_fast" }), "잠시 후 다시 시도해 주세요");
   assert.equal(rankStatusText({ status: "error" }), "랭킹 서버에 연결할 수 없어요");
-  assert.equal(rankStatusText({ status: "dev" }), "개발 모드: 기록은 저장되지 않아요");
+  assert.equal(rankStatusText({ status: "auth" }), "", "no login: no session status");
   assert.equal(rankStatusText(null), "");
 });
 
-test("board rows: rank, display name, title from rank.js, score, and my row marked by my display name", () => {
-  const rows = boardRows([{ display_name: "2학년 홍길동", score: 120000 }, { display_name: "선생님 김철수", score: 30000 }, { display_name: "x", score: 0 }], "2학년 홍길동");
+test("board rows: rank, nickname, title from rank.js, score, and my row marked case-insensitively", () => {
+  const rows = boardRows([{ nickname: "Santa", score: 120000 }, { nickname: "루돌프", score: 30000 }, { nickname: "x", score: 0 }], "santa");
   assert.deepEqual(rows, [
-    { no: 1, name: "2학년 홍길동", title: "산타 본부장", score: 120000, me: true },
-    { no: 2, name: "선생님 김철수", title: "정규직 루돌프", score: 30000, me: false },
-    { no: 3, name: "x", title: "인턴 요정", score: 0, me: false },
+    { no: 1, nickname: "Santa", title: "산타 본부장", score: 120000, me: true },
+    { no: 2, nickname: "루돌프", title: "정규직 루돌프", score: 30000, me: false },
+    { no: 3, nickname: "x", title: "인턴 요정", score: 0, me: false },
   ]);
-  assert.equal(boardRows([{ display_name: "a", score: 1 }], "").at(0).me, false);
+  assert.equal(boardRows([{ nickname: "a", score: 1 }], "").at(0).me, false);
 });
 
 test("my rank line shows only after a submit that lands outside the TOP 20", () => {
@@ -86,7 +86,7 @@ test("the title keys hint each gift's own key and C", () => {
 const noop = () => {};
 const handlers = (extra = {}) => ({
   onStart: noop, onHowto: noop, onHowtoClose: noop, onRetry: noop, onSaveCard: noop, onCopy: noop, onMute: noop,
-  onRanking: noop, onRankingClose: noop, onVersus: noop, onWardrobe: noop, onKeys: noop, onLogin: noop, onLogout: noop, ...extra,
+  onRanking: noop, onRankingClose: noop, onVersus: noop, onWardrobe: noop, onKeys: noop, onSubmitRanking: noop, ...extra,
 });
 const buttonsIn = (root, label) => root.findAll((n) => n.tagName === "BUTTON" && n.textContent === label);
 
@@ -156,7 +156,7 @@ test("the result screen offers 메인 화면으로 after a solo run, not after a
   assert.ok(btn && !btn.hidden);
   btn.click();
   assert.equal(home, 1);
-  ui.showResult(summary, true);
+  ui.showResult(summary, "", true);
   assert.equal(btn.hidden, true);
 });
 
@@ -215,92 +215,129 @@ test("the result screen lists this run's achievements", () => {
   const root = fakeDom();
   const ui = createOverlay(root, handlers());
   const summary = { cleared: true, delivered: 3, maxStreak: 2, score: 900, best: 900, rank: "인턴 요정", isNewBest: true };
-  ui.showResult(summary, false, ["첫 배달", "야근 끝"]);
+  ui.showResult(summary, "", false, ["첫 배달", "야근 끝"]);
   const [list] = root.byClass("result-ach");
   assert.ok(list.shown);
   assert.ok(list.textContent.includes("첫 배달") && list.textContent.includes("야근 끝"), list.textContent);
-  ui.showResult(summary, false);
+  ui.showResult(summary, "", false);
   assert.equal(list.shown, false);
 });
 
-test("login screen shows the button and the not_allowed message", () => {
+test("there is no login screen and the title has no player line or 로그아웃", () => {
   const root = fakeDom();
-  let logins = 0;
-  const ui = createOverlay(root, handlers({ onLogin: () => logins++ }));
-  ui.showLogin({});
-  const [screen] = root.byClass("login");
-  assert.ok(screen.shown);
-  const [btn] = buttonsIn(root, "DataGSM으로 로그인");
+  const ui = createOverlay(root, handlers());
+  assert.equal(typeof ui.showLogin, "undefined");
+  assert.equal(typeof ui.setRankLine, "undefined");
+  ui.showTitle(500);
+  assert.ok(root.byClass("title")[0].shown);
+  assert.equal(root.byClass("login").length, 0);
+  assert.equal(root.byClass("player").length, 0);
+  assert.equal(buttonsIn(root, "로그아웃").length, 0);
+  assert.equal(buttonsIn(root, "DataGSM으로 로그인").length, 0);
+  assert.ok(!root.textContent.includes("로그인"), root.textContent);
+  assert.ok(!root.textContent.includes("DataGSM"));
+});
+
+const SUMMARY = { cleared: true, delivered: 3, maxStreak: 2, score: 900, best: 900, rank: "인턴 요정", isNewBest: true };
+const nickField = (root) => root.byClass("result")[0].findAll((n) => n.tagName === "INPUT")[0];
+
+test("a solo result offers a nickname field and 랭킹 등록, prefilled with the saved nickname", () => {
+  const root = fakeDom();
+  const sent = [];
+  const ui = createOverlay(root, handlers({ ranking: true, onSubmitRanking: (v) => sent.push(v) }));
+  ui.showResult(SUMMARY, "산타");
+  const input = nickField(root);
+  assert.ok(input.shown);
+  assert.equal(input.value, "산타");
+  assert.equal(input.maxLength, 10);
+  assert.equal(input.placeholder, "닉네임");
+  assert.equal(input.getAttribute("aria-label"), "닉네임");
+  const [btn] = buttonsIn(root, "랭킹 등록");
   assert.ok(btn.shown);
-  const [msg] = root.byClass("login-error");
-  assert.equal(msg.shown, false);
+  assert.equal(btn.disabled, false);
+  input.value = "루돌프";
   btn.click();
-  assert.equal(logins, 1);
-  ui.showLogin({ error: "not_allowed" });
-  assert.ok(msg.shown);
-  assert.equal(msg.textContent, "GSM 학생·선생님 계정만 들어올 수 있어요");
-  ui.showLogin({ error: "failed" });
-  assert.equal(msg.textContent, "로그인에 실패했어요. 다시 시도해 주세요");
-  ui.showLogin({ busy: true });
-  assert.equal(btn.disabled, true);
-  assert.equal(msg.shown, false);
-  btn.click();
-  assert.equal(logins, 1, "busy: no second redirect");
-  // the title and its start button are not reachable from the login screen
-  assert.equal(root.byClass("title")[0].shown, false);
+  assert.deepEqual(sent, ["루돌프"]);
+  ui.showResult(SUMMARY);
+  assert.equal(input.value, "", "no saved nickname: empty");
 });
 
-test("the title shows the player's name and a logout button", () => {
+test("Enter in the nickname field registers (not mid-IME, not on repeat, not while locked)", () => {
   const root = fakeDom();
-  let out = 0;
-  const ui = createOverlay(root, handlers({ onLogout: () => out++ }));
-  ui.showTitle(500, { name: "2학년 <b>홍길동</b>" });
-  const [who] = root.byClass("player-name");
-  assert.ok(who.shown);
-  assert.equal(who.textContent, "2학년 <b>홍길동</b>", "player text goes in as text");
-  assert.equal(who.innerHTML, "");
-  const [logout] = buttonsIn(root, "로그아웃");
-  assert.ok(logout.shown);
-  logout.click();
-  assert.equal(out, 1);
-  assert.equal(root.byClass("login")[0].shown, false);
+  const sent = [];
+  const ui = createOverlay(root, handlers({ ranking: true, onSubmitRanking: (v) => sent.push(v) }));
+  ui.showResult(SUMMARY, "산타");
+  const input = nickField(root);
+  input.dispatch("keydown", { key: "Enter", isComposing: true, repeat: false });
+  input.dispatch("keydown", { key: "Enter", isComposing: false, repeat: true });
+  input.dispatch("keydown", { key: "a", isComposing: false, repeat: false });
+  assert.deepEqual(sent, []);
+  input.dispatch("keydown", { key: "Enter", isComposing: false, repeat: false });
+  assert.deepEqual(sent, ["산타"]);
+  ui.setRankEntry({ status: "submitting" }, true);
+  input.dispatch("keydown", { key: "Enter", isComposing: false, repeat: false });
+  assert.deepEqual(sent, ["산타"], "locked: no second submit");
 });
 
-test("the result screen has no nickname entry; the ranking line and the login button follow the submit", () => {
+test("the status line and the lock follow the submit; a new result starts fresh", () => {
   const root = fakeDom();
-  const ui = createOverlay(root, handlers());
-  const summary = { cleared: true, delivered: 3, maxStreak: 2, score: 900, best: 900, rank: "인턴 요정", isNewBest: true };
-  ui.showResult(summary, false, []);
-  assert.equal(root.findAll((n) => n.tagName === "INPUT").length, 0);
-  assert.equal(buttonsIn(root, "랭킹 등록").length, 0);
+  const ui = createOverlay(root, handlers({ ranking: true }));
+  ui.showResult(SUMMARY, "산타");
   const [line] = root.byClass("rank-status");
-  const [relogin] = buttonsIn(root, "다시 로그인");
-  assert.equal(relogin.shown, false);
-  assert.equal(line.shown, false, "no empty line before the submit");
-  ui.setRankLine({ status: "dev" });
-  assert.ok(line.shown);
-  ui.setRankLine({ status: "ok", rank: 4, best: 900 });
-  assert.equal(line.textContent, "랭킹 4위 · 최고 900점");
-  ui.setRankLine({ status: "auth" });
-  assert.ok(relogin.shown);
-  ui.showResult(summary, false, []);
+  const [btn] = buttonsIn(root, "랭킹 등록");
   assert.equal(line.textContent, "");
-  assert.equal(relogin.shown, false);
+  ui.setRankEntry({ status: "submitting" }, true);
+  assert.equal(line.textContent, "등록 중...");
+  assert.equal(btn.disabled, true);
+  ui.setRankEntry({ status: "taken" }, false);
+  assert.equal(line.textContent, "이미 사용 중인 닉네임이에요");
+  assert.equal(btn.disabled, false);
+  ui.setRankEntry({ status: "invalid" }, false);
+  assert.equal(line.textContent, "닉네임은 한글·영문·숫자 1–10자");
+  ui.setRankEntry({ status: "ok", rank: 4, best: 900 }, true);
+  assert.equal(line.textContent, "등록 완료! 4위");
+  assert.equal(btn.disabled, true);
+  ui.showResult(SUMMARY, "산타");
+  assert.equal(line.textContent, "");
+  assert.equal(btn.disabled, false);
 });
 
-test("after a logout the login screen tells a shared PC to log out of DataGSM too; a first visit does not", () => {
+test("a versus result has no nickname entry; so does a build without the ranking", () => {
   const root = fakeDom();
-  const ui = createOverlay(root, handlers());
-  ui.showLogin({});
-  const [hint] = root.byClass("login-sso");
-  assert.equal(hint.shown, false, "first visit: no hint");
-  ui.showLogin({ loggedOut: true });
-  assert.ok(hint.shown);
-  assert.ok(hint.textContent.includes("공용 PC라면 DataGSM에서도 로그아웃하거나 브라우저를 모두 닫아 주세요"), hint.textContent);
-  const [link] = hint.findAll((n) => n.tagName === "A");
-  assert.equal(link.getAttribute("href"), "https://datagsm.kr");
-  assert.equal(link.getAttribute("target"), "_blank");
-  assert.equal(link.getAttribute("rel"), "noopener noreferrer");
-  ui.showLogin({ busy: true, loggedOut: true });
-  assert.ok(hint.shown);
+  const ui = createOverlay(root, handlers({ ranking: true }));
+  ui.showResult(SUMMARY, "산타", true);
+  assert.equal(nickField(root).shown, false);
+  assert.equal(buttonsIn(root, "랭킹 등록")[0].shown, false);
+  ui.showResult(SUMMARY, "산타", false);
+  assert.ok(nickField(root).shown);
+  const off = fakeDom();
+  createOverlay(off, handlers({ ranking: false })).showResult(SUMMARY, "산타");
+  assert.equal(nickField(off).shown, false);
+});
+
+test("the board shows nicknames as text and marks mine", () => {
+  const root = fakeDom();
+  const ui = createOverlay(root, handlers({ ranking: true }));
+  ui.showRanking();
+  ui.setBoard({ status: "ok", rows: [{ nickname: "<b>a</b>", score: 5 }, { nickname: "Santa", score: 3 }] }, "santa", null);
+  const items = root.findAll((n) => n.tagName === "LI");
+  assert.equal(items.length, 2);
+  assert.equal(items[0].byClass("name")[0].textContent, "<b>a</b>");
+  assert.equal(items[0].innerHTML, "");
+  assert.ok(items[1].classList.contains("me"));
+});
+
+test("backToResult shows the result as it was left (nickname and status line kept)", () => {
+  const root = fakeDom();
+  const ui = createOverlay(root, handlers({ ranking: true }));
+  ui.showResult(SUMMARY, "산타");
+  nickField(root).value = "루돌프";
+  ui.setRankEntry({ status: "ok", rank: 2, best: 900 }, true);
+  ui.showRanking();
+  assert.equal(root.byClass("result")[0].shown, false);
+  ui.backToResult();
+  assert.ok(root.byClass("result")[0].shown);
+  assert.equal(root.byClass("ranking")[0].shown, false);
+  assert.equal(nickField(root).value, "루돌프");
+  assert.equal(root.byClass("rank-status")[0].textContent, "등록 완료! 2위");
 });

@@ -110,33 +110,28 @@ export function opensWardrobe(e, mode) {
 const TOAST_MS = 2000;
 
 const STATUS_TEXT = {
-  submitting: "기록 올리는 중...",
-  auth: "로그인이 만료됐어요. 다시 로그인하면 이 기록을 올려요",
-  invalid: "기록을 올릴 수 없어요",
+  submitting: "등록 중...",
+  taken: "이미 사용 중인 닉네임이에요",
+  invalid: "닉네임은 한글·영문·숫자 1–10자",
   too_fast: "잠시 후 다시 시도해 주세요",
   error: "랭킹 서버에 연결할 수 없어요",
-  dev: "개발 모드: 기록은 저장되지 않아요",
 };
 
-const LOGIN_ERRORS = {
-  not_allowed: "GSM 학생·선생님 계정만 들어올 수 있어요",
-  failed: "로그인에 실패했어요. 다시 시도해 주세요",
-};
-
-/** The result screen's ranking line, for the automatic submit's state (`{ status, rank?, best? }`). */
+/** The result screen's line under the ranking entry, for a submit state (`{ status, rank? }`). */
 export function rankStatusText(r) {
   if (!r) return "";
-  return r.status === "ok" ? `랭킹 ${r.rank}위 · 최고 ${r.best}점` : STATUS_TEXT[r.status] ?? "";
+  return r.status === "ok" ? `등록 완료! ${r.rank}위` : STATUS_TEXT[r.status] ?? "";
 }
 
-/** TOP 20 rows for the board, with the title for each score and the player's own row (by display name) marked. */
-export function boardRows(rows, myName) {
+/** TOP 20 rows for the board, with the title for each score and the player's own nickname marked. */
+export function boardRows(rows, myNickname) {
+  const me = myNickname.toLowerCase();
   return rows.map((r, i) => ({
     no: i + 1,
-    name: r.display_name,
+    nickname: r.nickname,
     title: rankFor(r.score),
     score: r.score,
-    me: myName !== "" && r.display_name === myName,
+    me: me !== "" && r.nickname.toLowerCase() === me,
   }));
 }
 
@@ -179,28 +174,8 @@ function button(label, onClick, className = "") {
  */
 export function createOverlay(root, handlers) {
   const { onStart, onHowto, onHowtoClose, onRetry, onSaveCard, onCopy, onMute, onFullscreen } = handlers;
-  const { ranking: rankingOn, onRanking, onRankingClose, onLogin, onLogout } = handlers;
+  const { ranking: rankingOn, onRanking, onRankingClose, onSubmitRanking } = handlers;
   const { versus: versusOn, onVersus, onWardrobe, onKeys, onRestart, onQuit, onHome } = handlers;
-
-  // login: the only way in (except ?dev on localhost)
-  const login = el("section", "screen panel login");
-  const loginBtn = button("DataGSM으로 로그인", () => onLogin(), "primary");
-  const loginError = el("p", "login-error");
-  // after a logout: the DataGSM sign-in outlives ours, so on a shared PC the next login could be the last student's
-  const ssoHint = el("p", "login-sso", "공용 PC라면 DataGSM에서도 로그아웃하거나 브라우저를 모두 닫아 주세요");
-  const ssoLink = el("a", "", "datagsm.kr");
-  ssoLink.setAttribute("href", "https://datagsm.kr");
-  ssoLink.setAttribute("target", "_blank");
-  ssoLink.setAttribute("rel", "noopener noreferrer");
-  ssoHint.append(el("br"), ssoLink);
-  login.append(
-    el("h1", "", "산타의 야근"),
-    el("p", "lead", "크리스마스 이브, 오늘도 야근이다. 굴뚝에 선물을 배송하라!"),
-    el("p", "sub", "GSM 학생·선생님 계정으로 로그인해 주세요"),
-    loginBtn,
-    loginError,
-    ssoHint,
-  );
 
   // title
   const title = el("section", "screen panel title");
@@ -220,13 +195,7 @@ export function createOverlay(root, handlers) {
   titleButtons.append(keysBtn);
   const bestLine = el("p", "best");
   const titleKeys = el("p", "keys");
-  // who is playing (player text: textContent only) and 로그아웃
-  const playerLine = el("p", "player");
-  const playerName = el("span", "player-name");
-  const logoutBtn = button("로그아웃", () => onLogout(), "small");
-  playerLine.append(playerName, logoutBtn);
   title.append(
-    playerLine,
     el("h1", "", "산타의 야근"),
     el("p", "lead", "크리스마스 이브, 오늘도 야근이다. 굴뚝에 선물을 배송하라!"),
     titleButtons,
@@ -286,9 +255,20 @@ export function createOverlay(root, handlers) {
   buttons.append(button("카드 저장", onSaveCard), button("공유 문구 복사", onCopy), homeBtn, retryBtn);
   // a versus race's scores, verdict, 다시 대결 and 나가기 (filled by ui/versus.js)
   const versusSlot = el("div", "vs-slot");
-  // the run is sent by itself: its ranking line, and 다시 로그인 when the session ran out
+  // ranking entry: nickname + 랭킹 등록, and the outcome under it
+  const entry = el("div", "rank-entry");
+  const nickInput = el("input", "nick-input");
+  Object.assign(nickInput, { type: "text", maxLength: 10, placeholder: "닉네임", autocomplete: "off", spellcheck: false });
+  nickInput.setAttribute("aria-label", "닉네임");
+  const submitBtn = button("랭킹 등록", () => onSubmitRanking(nickInput.value));
+  // Enter in the field registers (the window's retry-on-Enter ignores text fields); not mid-IME-composition
+  nickInput.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing || e.repeat) return;
+    e.preventDefault();
+    if (!submitBtn.disabled) onSubmitRanking(nickInput.value);
+  });
+  entry.append(nickInput, submitBtn);
   const entryStatus = el("p", "rank-status");
-  const reloginBtn = button("다시 로그인", () => onLogin());
   result.append(
     heading,
     stats,
@@ -297,12 +277,12 @@ export function createOverlay(root, handlers) {
     rank,
     newBest,
     resultAch,
+    entry,
     entryStatus,
-    reloginBtn,
     buttons,
   );
 
-  // ranking board (TOP 20), opened from the title
+  // ranking board (TOP 20), opened from the title or after registering
   const board = el("section", "screen panel ranking");
   const boardMsg = el("p", "board-msg");
   const boardList = el("ol", "board");
@@ -320,7 +300,7 @@ export function createOverlay(root, handlers) {
   // the speaker in the bottom-right corner, over the ground and clear of the HUD; it stays on every screen
   const mute = button("", onMute, "mute");
 
-  const screens = [login, title, howto, banner, pause, result, board];
+  const screens = [title, howto, banner, pause, result, board];
   for (const s of screens) s.hidden = true;
   root.append(...screens, mute);
   // full screen, left of the speaker; none where the browser has no full screen (iPhone Safari)
@@ -349,22 +329,8 @@ export function createOverlay(root, handlers) {
       mute.before(screen);
     },
     resultSlot: versusSlot,
-    /** `busy`: on the way to DataGSM. `error`: "not_allowed" or "failed". `loggedOut`: this tab logged out (the hint). */
-    showLogin({ busy = false, error = null, loggedOut = false } = {}) {
+    showTitle(best) {
       hideAll();
-      ssoHint.hidden = !loggedOut;
-      loginBtn.disabled = busy;
-      loginError.textContent = LOGIN_ERRORS[error] ?? "";
-      loginError.hidden = !LOGIN_ERRORS[error];
-      login.hidden = false;
-      if (!busy) loginBtn.focus();
-    },
-    /** `name`: the player's display name; `logout`: show 로그아웃 (not for the ?dev player). */
-    showTitle(best, { name = "", logout = true } = {}) {
-      hideAll();
-      playerName.textContent = name;
-      playerLine.hidden = name === "";
-      logoutBtn.hidden = !logout;
       bestLine.hidden = !(best > 0);
       bestLine.textContent = `최고 기록 ${best}점`;
       title.hidden = false;
@@ -409,13 +375,18 @@ export function createOverlay(root, handlers) {
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => (toast.hidden = true), TOAST_MS);
     },
-    /** `versus`: a race's result. `achievements`: the names of the ones this run earned. */
-    showResult(summary, versus = false, achievements = []) {
+    /**
+     * `nickname` prefills the ranking entry, which starts fresh for every run (a race's result has none).
+     * `versus`: a race's result. `achievements`: the names of the ones this run earned.
+     */
+    showResult(summary, nickname = "", versus = false, achievements = []) {
       hideAll();
       retryBtn.hidden = homeBtn.hidden = versus;
       versusSlot.hidden = !versus;
+      entry.hidden = entryStatus.hidden = versus || !rankingOn;
+      nickInput.value = nickname;
       entryStatus.textContent = "";
-      entryStatus.hidden = reloginBtn.hidden = true;
+      submitBtn.disabled = false;
       heading.textContent = summary.cleared ? "오늘 밤 배송 완료!" : "과로로 조기 퇴근...";
       stats.textContent = `배송 ${summary.delivered}개 · 최고 콤보 x${summary.maxStreak} · ${summary.score}점`;
       resultBest.hidden = !(summary.best > 0);
@@ -426,11 +397,15 @@ export function createOverlay(root, handlers) {
       resultAch.hidden = achievements.length === 0;
       result.hidden = false;
     },
-    /** The ranking line for the run's submit state; an expired session also offers 다시 로그인. */
-    setRankLine(state) {
+    /** Back on the result screen as it was left (nickname, status line). */
+    backToResult() {
+      hideAll();
+      result.hidden = false;
+    },
+    /** The status line for a submit state; `locked` disables 랭킹 등록 (in flight, or this run is in). */
+    setRankEntry(state, locked) {
       entryStatus.textContent = rankStatusText(state);
-      entryStatus.hidden = entryStatus.textContent === "";
-      reloginBtn.hidden = state?.status !== "auth";
+      submitBtn.disabled = locked;
     },
     focusKeysButton() {
       keysBtn.focus();
@@ -453,18 +428,18 @@ export function createOverlay(root, handlers) {
       board.hidden = false;
       boardClose.focus();
     },
-    /** `top` is the api's top() answer; `myName` marks my row; `mine` is my last submit ({ rank, best }). */
-    setBoard(top, myName, mine) {
+    /** `top` is the api's top() answer; `nickname` marks my row; `mine` is my last submit ({ rank, best }). */
+    setBoard(top, nickname, mine) {
       if (top.status !== "ok" || top.rows.length === 0) {
         boardMsg.textContent = top.status === "ok" ? "아직 기록이 없어요" : "랭킹을 불러올 수 없어요";
         return;
       }
       boardMsg.hidden = true;
-      // names are player text: textContent only
+      // nicknames are player text: textContent only
       boardList.replaceChildren(
-        ...boardRows(top.rows, myName).map((r) => {
+        ...boardRows(top.rows, nickname).map((r) => {
           const li = el("li", r.me ? "me" : "");
-          li.append(el("span", "no", String(r.no)), el("span", "name", r.name), el("span", "tier", r.title), el("span", "pts", String(r.score)));
+          li.append(el("span", "no", String(r.no)), el("span", "name", r.nickname), el("span", "tier", r.title), el("span", "pts", String(r.score)));
           return li;
         }),
       );

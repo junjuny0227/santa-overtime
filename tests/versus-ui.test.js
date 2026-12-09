@@ -9,6 +9,7 @@ test("each room error has its message", () => {
   assert.equal(versusErrorText("full"), "방이 꽉 찼어요");
   assert.equal(versusErrorText("notfound"), "방을 찾을 수 없어요");
   assert.equal(versusErrorText("unreachable"), "연결할 수 없어요");
+  assert.equal(versusErrorText("nick"), "닉네임은 한글·영문·숫자 1–10자");
   assert.equal(versusErrorText("lost"), "상대와 연결이 끊겼어요");
   assert.equal(versusErrorText(null), "");
 });
@@ -43,7 +44,7 @@ test("the rematch button and note: waiting, the friend asking, or the friend gon
   assert.deepEqual(rematchView({ me: true, peer: false }, true), { label: "상대가 나갔어요", disabled: true, note: "" });
 });
 
-test("the entry has no nickname field; create and join work without one", () => {
+test("the entry asks for a nickname (prefilled) and passes it to create and join", () => {
   const root = fakeDom(), ui = fakeUi(root);
   const calls = [];
   const vs = createVersusUi(root, ui, {
@@ -54,17 +55,23 @@ test("the entry has no nickname field; create and join work without one", () => 
     onLeave() {},
     onRematch() {},
   });
-  vs.showEntry({ roomCode: "AB2C" });
+  vs.showEntry({ nickname: "산타", roomCode: "AB2C" });
   const panel = ui.screens[0];
   const inputs = panel.findAll((n) => n.tagName === "INPUT");
-  assert.equal(inputs.length, 1, "only the room code");
-  assert.equal(inputs[0].getAttribute("aria-label"), "방 코드");
-  assert.equal(inputs[0].value, "AB2C");
-  assert.ok(!panel.textContent.includes("닉네임"));
+  const [nick, code] = inputs;
+  assert.equal(inputs.length, 2);
+  assert.equal(nick.getAttribute("aria-label"), "닉네임");
+  assert.equal(nick.maxLength, 10);
+  assert.equal(nick.value, "산타");
+  assert.equal(code.getAttribute("aria-label"), "방 코드");
+  assert.equal(code.value, "AB2C");
   const btn = (label) => panel.findAll((n) => n.tagName === "BUTTON" && n.textContent === label)[0];
   btn("방 만들기").click();
-  inputs[0].value = "zz9q";
+  nick.value = "루돌프";
+  code.value = "zz9q";
   btn("참가").click();
-  inputs[0].dispatch("keydown", { key: "Enter", isComposing: false, repeat: false });
-  assert.deepEqual(calls, [["create"], ["join", "zz9q"], ["join", "zz9q"]]);
+  code.dispatch("keydown", { key: "Enter", isComposing: false, repeat: false });
+  assert.deepEqual(calls, [["create", "산타"], ["join", "루돌프", "zz9q"], ["join", "루돌프", "zz9q"]]);
+  vs.showEntry({ nickname: "", error: "nick" });
+  assert.ok(panel.textContent.includes("닉네임은 한글·영문·숫자 1–10자"));
 });
