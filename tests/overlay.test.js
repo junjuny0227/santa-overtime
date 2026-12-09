@@ -131,6 +131,21 @@ test("the pause panel names the current pause keys", () => {
   assert.equal(line(), "Enter로 복귀");
 });
 
+test("the pause panel offers 다시 시작 and 메인 화면으로", () => {
+  const root = fakeDom();
+  let restarts = 0;
+  let quits = 0;
+  const ui = createOverlay(root, handlers({ onRestart: () => restarts++, onQuit: () => quits++ }));
+  ui.showPause(true);
+  const pause = root.byClass("pause")[0];
+  const [restart] = buttonsIn(pause, "다시 시작");
+  const [quit] = buttonsIn(pause, "메인 화면으로");
+  assert.ok(restart && quit);
+  restart.click();
+  quit.click();
+  assert.deepEqual([restarts, quits], [1, 1]);
+});
+
 test("while paused, Enter always resumes (no pause key can trap the run); a focused button keeps its Enter", () => {
   assert.equal(resumesPause(key("Enter")), true);
   assert.equal(resumesPause(key("NumpadEnter")), true);

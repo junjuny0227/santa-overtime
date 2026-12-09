@@ -163,6 +163,14 @@ function startGameApp() {
       blip();
       begin();
     },
+    onRestart() {
+      blip();
+      if (abandonRun()) begin();
+    },
+    onQuit() {
+      blip();
+      if (abandonRun()) showTitle();
+    },
     async onSaveCard(btn) {
       if (!lastSummary) return;
       blip();
@@ -577,6 +585,19 @@ function startGameApp() {
       showTitle();
       ui.focusRankingButton();
     }
+  }
+
+  // the pause panel's 다시 시작 / 메인 화면으로: the paused solo run is dropped (no result, no submit, no coal)
+  function abandonRun() {
+    if (!game.paused || !pauseAllowed(game.mode, Boolean(vs))) return false;
+    runStats = null;
+    runAchievements = [];
+    toTitle(game);
+    ui.hideAll();
+    bannerShown = pauseShown = false; // hideAll cleared them
+    input.reset();
+    syncAudio();
+    return true;
   }
 
   function begin() {

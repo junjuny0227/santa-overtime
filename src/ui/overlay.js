@@ -180,7 +180,7 @@ function button(label, onClick, className = "") {
 export function createOverlay(root, handlers) {
   const { onStart, onHowto, onHowtoClose, onRetry, onSaveCard, onCopy, onMute, onFullscreen } = handlers;
   const { ranking: rankingOn, onRanking, onRankingClose, onLogin, onLogout } = handlers;
-  const { versus: versusOn, onVersus, onWardrobe, onKeys } = handlers;
+  const { versus: versusOn, onVersus, onWardrobe, onKeys, onRestart, onQuit } = handlers;
 
   // login: the only way in (except ?dev on localhost)
   const login = el("section", "screen panel login");
@@ -242,7 +242,10 @@ export function createOverlay(root, handlers) {
   // pause
   const pause = el("section", "screen panel pause");
   const pauseKeys = el("p", "keys");
-  pause.append(el("h2", "", "잠깐 커피 타임 ☕"), pauseKeys);
+  // leaving mid-run drops it: no score, no coal (achievements already earned stay)
+  const pauseButtons = el("div", "buttons");
+  pauseButtons.append(button("다시 시작", () => onRestart?.()), button("메인 화면으로", () => onQuit?.()));
+  pause.append(el("h2", "", "잠깐 커피 타임 ☕"), pauseKeys, pauseButtons);
 
   // the title's keys line, the how-to text and the pause line name the current keys; redrawn by setKeys
   function drawKeys(keys) {
