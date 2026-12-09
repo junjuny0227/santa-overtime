@@ -89,3 +89,9 @@ test("submit and top time out after about 6 seconds as status error", async (t) 
   for (const p of ps) assert.deepEqual(await p, { status: "error" });
   assert.equal(aborted, 2);
 });
+
+test("an empty 200 answer is status error for submit and top", async () => {
+  const api = createRankingApi({ url: URL, anonKey: KEY, fetch: fakeFetch(() => ({ ok: true, status: 200, text: async () => "" })) });
+  assert.deepEqual(await api.submit("a", "t", 1), { status: "error" });
+  assert.deepEqual(await api.top(), { status: "error" });
+});

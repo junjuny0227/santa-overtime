@@ -24,7 +24,7 @@ const chars = new Set();
 for (const f of files) for (const ch of readFileSync(f, "utf8")) if (ch >= " ") chars.add(ch);
 for (let c = 0x20; c <= 0x7e; c++) chars.add(String.fromCharCode(c));
 for (const ch of "·…☕—🎅") chars.add(ch);
-// player names (실명) are shown in the DOM: all 2,350 KS X 1001 Hangul syllables, the ones EUC-KR can encode
+// nicknames are shown in the DOM: all 2,350 KS X 1001 Hangul syllables, the ones EUC-KR can encode
 const euckr = new TextDecoder("euc-kr");
 for (let hi = 0xb0; hi <= 0xc8; hi++) {
   for (let lo = 0xa1; lo <= 0xfe; lo++) {

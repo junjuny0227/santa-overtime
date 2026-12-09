@@ -7,30 +7,23 @@ const answer = (r, statuses) => (r && statuses.includes(r.status) ? { status: r.
  * Every failure (network, HTTP, timeout, odd body) comes back as `{ status: "error" }`; nothing throws into the game.
  */
 export function createRankingApi({ url, anonKey, fetch, timeoutMs = 6000 }) {
-  // undefined on any failure; null for an empty (void) answer
-  async function post(target, headers, body) {
+  // the RPC's JSON answer, or undefined on any failure (network, HTTP, timeout, a body that is not JSON)
+  async function rpc(fn, body) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      const res = await fetch(target, {
+      const res = await fetch(`${url}/rest/v1/rpc/${fn}`, {
         method: "POST",
-        headers: { apikey: anonKey, ...headers, "Content-Type": "application/json" },
+        headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}`, "Content-Type": "application/json" },
         body: JSON.stringify(body),
         signal: ctrl.signal,
       });
-      const text = await res.text();
-      const json = text === "" ? null : JSON.parse(text);
-      return { ok: res.ok, status: res.status, json };
+      return res.ok ? JSON.parse(await res.text()) : undefined;
     } catch {
       return undefined;
     } finally {
       clearTimeout(timer);
     }
-  }
-
-  async function rpc(fn, body) {
-    const r = await post(`${url}/rest/v1/rpc/${fn}`, { Authorization: `Bearer ${anonKey}` }, body);
-    return r?.ok ? r.json : undefined;
   }
 
   return {

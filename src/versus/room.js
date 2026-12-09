@@ -9,7 +9,7 @@
 import { VIEW_H } from "../config.js";
 import { MAX_HEARTS } from "../game/score.js";
 import { STAGES } from "../game/stages.js";
-import { SCORE_CAP } from "../ranking/validate.js";
+import { cleanNickname, nicknameOk, SCORE_CAP } from "../ranking/validate.js";
 import { cleanLook } from "../game/cosmetics.js";
 
 /** Room code letters: no 0/O, 1/I/L. */
@@ -57,15 +57,13 @@ export function cleanRun(p) {
   };
 }
 
-const NAME_MAX = 40;
-
 /**
- * What a peer says about itself in a hello or welcome, cleaned: the name trimmed and cut to 40 characters ("친구" when
- * empty or not text; it is shown with textContent only), and a known look.
+ * What a peer says about itself in a hello or welcome, cleaned: a name under the ranking's nickname rules ("친구" when
+ * it breaks them or is not text; it is shown with textContent only), and a known look.
  */
 export function peerCard(p) {
-  const name = typeof p?.name === "string" ? p.name.trim().slice(0, NAME_MAX) : "";
-  return { name: name || "친구", look: cleanLook(p) };
+  const name = cleanNickname(typeof p?.name === "string" ? p.name : "");
+  return { name: nicknameOk(name) ? name : "친구", look: cleanLook(p) };
 }
 
 const idOk = (id) => typeof id === "string" && id.length > 0 && id.length <= 64;

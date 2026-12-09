@@ -424,17 +424,22 @@ test("hello and welcome carry name and look", () => {
   assert.deepEqual(h.room.peer.look, { sleigh: "blue", hat: "antler" });
 });
 
-test("a peer card with a 200-char name or an unknown hat is cleaned (40 chars, default hat)", () => {
-  assert.deepEqual(peerCard({ name: "가".repeat(200), sleigh: "gold", hat: "tophat" }), { name: "가".repeat(40), look: { sleigh: "gold", hat: "santa" } });
+test("a peer card's name follows the nickname rule (else 친구); an unknown hat is the default", () => {
+  assert.deepEqual(peerCard({ name: "가".repeat(40), sleigh: "gold", hat: "tophat" }), { name: "친구", look: { sleigh: "gold", hat: "santa" } });
   assert.deepEqual(peerCard({ name: "  김산타  ", sleigh: "green", hat: "crown" }), { name: "김산타", look: { sleigh: "green", hat: "crown" } });
+  assert.equal(peerCard({ name: "Santa_99" }).name, "Santa_99");
+  assert.equal(peerCard({ name: "가".repeat(10) }).name, "가".repeat(10));
+  assert.equal(peerCard({ name: "가".repeat(11) }).name, "친구", "11 characters");
+  assert.equal(peerCard({ name: "개새끼" }).name, "친구", "a bad word");
+  assert.equal(peerCard({ name: "xFuCkx" }).name, "친구", "a bad word, any case");
+  assert.equal(peerCard({ name: "a  b" }).name, "친구", "double space");
   for (const name of ["", "   ", 42, undefined, null, ["x"]]) assert.equal(peerCard({ name }).name, "친구", JSON.stringify(name));
   assert.deepEqual(peerCard(undefined), { name: "친구", look: { sleigh: "red", hat: "santa" } });
-  // player text is kept as text (the DOM shows it with textContent only)
-  assert.equal(peerCard({ name: "<b>x</b>" }).name, "<b>x</b>");
-  const h = run(run(createRoom({ role: "host", code: "ABCD", me: HOST }), { type: "joined", now: 0 }).room, from(GUEST, "hello", { name: "x".repeat(200), sleigh: 5, hat: "crown" }, 1));
-  assert.deepEqual(h.room.peer, { id: "g1", name: "x".repeat(40), look: { sleigh: "red", hat: "crown" } });
-  const g = run(run(createRoom({ role: "guest", code: "ABCD", me: GUEST }), { type: "joined", now: 0 }).room, from(HOST, "welcome", { nick: "산타", to: "g1" }, 1));
-  assert.deepEqual(g.room.peer, { id: "h1", name: "친구", look: { sleigh: "red", hat: "santa" } });
+  assert.equal(peerCard({ name: "<b>x</b>" }).name, "친구", "markup is not a nickname");
+  const h = run(run(createRoom({ role: "host", code: "ABCD", me: HOST }), { type: "joined", now: 0 }).room, from(GUEST, "hello", { name: "x".repeat(40), sleigh: 5, hat: "crown" }, 1));
+  assert.deepEqual(h.room.peer, { id: "g1", name: "친구", look: { sleigh: "red", hat: "crown" } });
+  const g = run(run(createRoom({ role: "guest", code: "ABCD", me: GUEST }), { type: "joined", now: 0 }).room, from(HOST, "welcome", { name: "산타", to: "g1" }, 1));
+  assert.deepEqual(g.room.peer, { id: "h1", name: "산타", look: { sleigh: "red", hat: "santa" } });
 });
 
 test("hostile race messages are dropped and never reach the game", () => {
