@@ -54,7 +54,7 @@ export async function submitPending(api, store, session, owner) {
     store.pendingResult.clear();
     return "discarded";
   }
-  const r = await api.submit(session, run.score);
+  const r = await api.sessionSubmit(session, run.score);
   if (RETRY.has(r.status)) return "kept";
   if (run.unlocked.length > 0 || run.coal > 0) {
     const p = await api.saveProgress(session, run.unlocked, run.coal);

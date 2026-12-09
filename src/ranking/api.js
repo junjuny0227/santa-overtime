@@ -3,7 +3,8 @@ const ERROR = { status: "error" };
 const answer = (r, statuses) => (r && statuses.includes(r.status) ? { status: r.status } : ERROR);
 
 /**
- * The school RPCs (supabase/school.sql) and the datagsm-login edge function over plain fetch (no supabase-js).
+ * The nickname leaderboard (supabase/nickname.sql: nick_submit, nick_top), and until the login code goes, the school
+ * RPCs (supabase/school.sql) and the datagsm-login edge function, over plain fetch (no supabase-js).
  * Every failure (network, HTTP, timeout, odd body) comes back as `{ status: "error" }`; nothing throws into the game.
  * `session` is the game session token from login; `auth` means it is unknown or expired.
  * The login call gets longer (`loginTimeoutMs`): a cold Edge Function makes three upstream calls, and by then the
@@ -37,6 +38,17 @@ export function createRankingApi({ url, anonKey, fetch, loginUrl = `${url}/funct
   }
 
   return {
+    /** `{ status: "ok", best, rank }`, or `{ status }` with taken / invalid / too_fast / error. */
+    async submit(nickname, token, score) {
+      const r = await rpc("nick_submit", { p_nickname: nickname, p_token: token, p_score: score });
+      if (r?.status === "ok") return Number.isFinite(r.best) && Number.isFinite(r.rank) ? { status: "ok", best: r.best, rank: r.rank } : ERROR;
+      return answer(r, ["taken", "invalid", "too_fast"]);
+    },
+    /** `{ status: "ok", rows: [{ nickname, score }] }` (TOP 20, best first) or `{ status: "error" }`. */
+    async top() {
+      const r = await rpc("nick_top", {});
+      return Array.isArray(r) ? { status: "ok", rows: r } : ERROR;
+    },
     /** `{ status: "ok", player }` ({ display_name, sleigh, hat, achievements, coal_total, best, keys }), or auth / error. */
     async me(session) {
       const r = await rpc("me", { p_session: session });
@@ -44,13 +56,13 @@ export function createRankingApi({ url, anonKey, fetch, loginUrl = `${url}/funct
       return answer(r, ["auth"]);
     },
     /** `{ status: "ok", best, rank }`, or `{ status }` with auth / invalid / too_fast / error. */
-    async submit(session, score) {
+    async sessionSubmit(session, score) {
       const r = await rpc("submit_score", { p_session: session, p_score: score });
       if (r?.status === "ok") return Number.isFinite(r.best) && Number.isFinite(r.rank) ? { status: "ok", best: r.best, rank: r.rank } : ERROR;
       return answer(r, ["auth", "invalid", "too_fast"]);
     },
     /** `{ status: "ok", rows: [{ display_name, score }] }` (TOP 20, best first), or auth (real names: players only) / error. */
-    async top(session) {
+    async sessionTop(session) {
       const r = await rpc("top_scores", { p_session: session });
       if (r?.status === "ok") return Array.isArray(r.rows) ? { status: "ok", rows: r.rows } : ERROR;
       return answer(r, ["auth"]);

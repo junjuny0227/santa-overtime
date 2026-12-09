@@ -52,7 +52,7 @@ test("submitPending: auth keeps it, ok clears it, a second call sends nothing", 
   const calls = [];
   let status = "auth";
   const api = {
-    submit: async (...a) => (calls.push(["submit", ...a]), { status }),
+    sessionSubmit: async (...a) => (calls.push(["submit", ...a]), { status }),
     saveProgress: async (...a) => (calls.push(["saveProgress", ...a]), { status }),
   };
   assert.equal(await submitPending(api, store, "s1", "A"), "none");
@@ -75,7 +75,7 @@ test("submitPending: no progress to save sends only the score; a network error k
   const calls = [];
   let status = "error";
   const api = {
-    submit: async (...a) => (calls.push(["submit", ...a]), { status }),
+    sessionSubmit: async (...a) => (calls.push(["submit", ...a]), { status }),
     saveProgress: async (...a) => (calls.push(["saveProgress", ...a]), { status: "ok" }),
   };
   store.pendingResult.set({ owner: "A", score: 50, unlocked: [], coal: 0 });
@@ -88,7 +88,7 @@ test("submitPending: no progress to save sends only the score; a network error k
 const recorder = () => {
   const calls = [];
   const api = {
-    submit: async (...a) => (calls.push(["submit", ...a]), { status: "ok", best: 1, rank: 1 }),
+    sessionSubmit: async (...a) => (calls.push(["submit", ...a]), { status: "ok", best: 1, rank: 1 }),
     saveProgress: async (...a) => (calls.push(["saveProgress", ...a]), { status: "ok" }),
   };
   return { calls, api };

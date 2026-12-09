@@ -554,7 +554,7 @@ function startGameApp() {
     const prog = progress;
     ui.setRankLine({ status: "submitting" });
     // both requests leave now, on the result screen: never once the next run has started
-    const [r, saved] = await Promise.all([rankingApi.submit(token, score), prog.flush()]);
+    const [r, saved] = await Promise.all([rankingApi.sessionSubmit(token, score), prog.flush()]);
     // an answer that arrives after logout (or someone else's login) is dropped whole
     const line = settleRun({ store, sentWith: token, current: session, owner, score, unsent: () => prog.unsent(), r, saved });
     if (!line) return;
@@ -572,7 +572,7 @@ function startGameApp() {
     ui.showRanking();
     const req = ++boardRequest;
     const token = session;
-    const top = await rankingApi.top(token);
+    const top = await rankingApi.sessionTop(token);
     if (req !== boardRequest || !rankingFrom) return;
     if (top.status === "auth" && token === session) {
       // like any other auth answer: the session is gone, so it is cleared and the login screen comes back
