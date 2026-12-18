@@ -34,11 +34,15 @@ test("items: an item is picked up and used", () => {
   assert.ok(of(events, "item-use").length >= 1);
 });
 
-test("danger: a warned crow flies in and the sleigh dodges it", () => {
+test("danger: a warned crow is dodged, a warned gust pushes the sleigh, then a cocoa gives a heart back", () => {
   const { events, game } = runScene("danger");
   assert.ok(of(events, "crow-warn").length >= 1);
   assert.ok(game.world.next.crow >= 1); // it entered the screen
   assert.equal(of(events, "crow-hit").length, 0);
+  const types = events.map((e) => e.type);
+  assert.ok(types.indexOf("gust-warn") >= 0 && types.indexOf("gust-warn") < types.indexOf("gust"));
+  assert.ok(types.indexOf("gust") < types.indexOf("cocoa")); // the pickup comes after the push
+  assert.equal(game.score.hearts, 3); // set up with 2
 });
 
 test("every scene stays in play for a few seconds and replays the same", () => {

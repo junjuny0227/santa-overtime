@@ -70,17 +70,20 @@ const SCENES = {
     script: [[1.8, { use: true }], [3.2, { throw: "bear" }], [4.4, { throw: "train" }]],
     duration: 6,
   },
-  // the red ! warns of a crow aimed at the sleigh; it flies in and the sleigh climbs out of its way
+  // a warned crow dodged, then a warned gust pushes the sleigh down, then a hot cocoa gives a heart back
   danger: {
     seed: 5,
     setup(g) {
       g.world.sleigh.y = 80;
+      g.score.hearts = 2;
       g.world.course = course([{ x: 150, kind: 0, lit: true, order: "train" }, { x: 260, kind: 1, lit: false, order: "bear" }], {
         crows: [{ t: 1.2, wave: STAGE.wave, birds: [{ dx: 0, dy: 0, ph: 0 }] }],
+        gusts: [{ t: 3.6, dir: 1, dur: 1.2 }],
+        cocoas: [{ t: 0.8, y: 90 }],
       });
     },
     script: [[1.3, { up: true }], [1.8, {}]],
-    duration: 5,
+    duration: 8,
   },
 };
 
