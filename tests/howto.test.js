@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createHowtoSeen, howtoSections, STAGE_TRAITS } from "../src/ui/howto.js";
-import { howtoKey, opensHowto, startsRun, titleKeysText, HOWTO_COLUMNS } from "../src/ui/overlay.js";
+import { createHowtoSeen, howtoPages, STAGE_TRAITS } from "../src/ui/howto.js";
+import { howtoKey, opensHowto, startsRun, titleKeysText } from "../src/ui/overlay.js";
+import { SCENE_IDS } from "../src/ui/howto-scenes.js";
 import { DEFAULT_KEYS, assignKey } from "../src/keymap.js";
 import { ITEM_DUR } from "../src/game/items.js";
-import { BASE_POINTS, LIT_BONUS, MAX_MULT, MAX_HEARTS, COMBO_STEP, HEIGHT_BONUS, multiplier } from "../src/game/score.js";
+import { BASE_POINTS, LIT_BONUS, MAX_MULT, MAX_HEARTS, COMBO_STEP, HEIGHT_BONUS, PERFECT_BONUS, multiplier } from "../src/game/score.js";
 import { RANKS } from "../src/game/rank.js";
 import { STAGES } from "../src/game/stages.js";
 
@@ -42,7 +43,8 @@ test("combo step is exported and drives the multiplier", () => {
   assert.equal(multiplier(COMBO_STEP), 2);
 });
 
-const flat = () => howtoSections().flatMap((s) => [s.title, ...s.items]).join("\n");
+const page = (id, keys) => howtoPages(keys).find((p) => p.id === id).items;
+const flat = () => howtoPages().flatMap((s) => [s.title, ...s.items]).join("\n");
 
 test("how-to text is built from the real constants", () => {
   const t = flat();
@@ -55,10 +57,30 @@ test("how-to text is built from the real constants", () => {
   assert.match(t, new RegExp(`${STAGES.length}개 스테이지`));
 });
 
-test("the score section has one line on the height bonus, with its multipliers from the constants", () => {
-  const score = howtoSections().find((s) => s.id === "score").items;
-  const lines = score.filter((l) => l.includes("높은 곳"));
-  assert.deepEqual(lines, [`높은 곳에서 던질수록 보너스 (↑x${HEIGHT_BONUS[1]}, 최대 ↑x${HEIGHT_BONUS[2]})`]);
+test("six pages in order; pages 1-5 have their scene, page 6 none", () => {
+  const pages = howtoPages();
+  assert.deepEqual(pages.map((p) => p.id), ["goal", "controls", "score", "items", "danger", "stages"]);
+  assert.deepEqual(pages.map((p) => p.title), ["목표", "조작", "점수", "아이템", "위험", "스테이지·칭호"]);
+  assert.deepEqual(pages.slice(0, 5).map((p) => p.scene), SCENE_IDS);
+  assert.equal(pages[5].scene, null);
+  for (const p of pages.slice(0, 5)) assert.ok(p.items.length >= 3 && p.items.length <= 5, `${p.id}: ${p.items.length} lines`);
+});
+
+test("page 6 is the stages then the titles, one row each", () => {
+  assert.deepEqual(page("stages"), [
+    ...STAGES.map((s) => `${s.id}. ${s.name} · ${STAGE_TRAITS[s.id]}`),
+    ...RANKS.map((r) => `${r.title} · ${r.min}점 이상`),
+  ]);
+});
+
+test("the score page: five lines from the constants, the height bonus's multipliers in it", () => {
+  assert.deepEqual(page("score"), [
+    `선물 1개 ${BASE_POINTS}점 · 한 집에는 선물 하나만 점수`,
+    `연속 배송 ${COMBO_STEP}개마다 콤보 배수 +1 (최대 x${MAX_MULT})`,
+    "놓치면 콤보 배수 -1, 맞으면 콤보 초기화",
+    `불 켜진 집은 x${LIT_BONUS} · 높이 던질수록 ↑x${HEIGHT_BONUS[1]}, 최대 ↑x${HEIGHT_BONUS[2]}`,
+    `굴뚝 정중앙에 넣으면 PERFECT! 점수 x${PERFECT_BONUS} (자석으로 끌린 선물 제외)`,
+  ]);
 });
 
 test("every stage has a trait", () => {
@@ -82,7 +104,7 @@ test("Enter on a focused button leaves the click to the button, Esc still closes
 });
 
 test("how-to says the crows aim at the sleigh, and the red ! follows the sleigh until the crow comes in", () => {
-  const danger = howtoSections().find((s) => s.id === "danger").items;
+  const danger = page("danger");
   assert.ok(danger.includes("까마귀는 썰매 높이를 노리고 와요"));
   assert.ok(danger.includes("오른쪽 끝 빨간 ! 표시는 썰매를 따라오다가, 까마귀가 나타나면 그 높이에 멈춰요"));
 });
@@ -102,17 +124,8 @@ test("Enter on a focused title button leaves the click to the button", () => {
   assert.equal(startsRun(key("Space", { target: onButton }), "title"), true);
 });
 
-test("the score section says only one gift per house scores", () => {
-  const score = howtoSections().find((s) => s.id === "score").items;
-  assert.ok(score.includes("한 집에는 선물 하나만 점수"));
-});
-
-test("the items section follows score and its numbers come from the constants", () => {
-  const secs = howtoSections();
-  const i = secs.findIndex((s) => s.id === "items");
-  assert.equal(i, secs.findIndex((s) => s.id === "score") + 1);
-  assert.equal(secs[i].title, "아이템");
-  assert.deepEqual(secs[i].items, [
+test("the items page's numbers come from the constants", () => {
+  assert.deepEqual(page("items"), [
     "Shift 키로 사용 · 한 번에 하나만 보관",
     `빨간 코: ${ITEM_DUR.nose}초 동안 모든 집이 불 켜진 집 (x${LIT_BONUS})`,
     `목도리: ${ITEM_DUR.scarf}초 동안 까마귀 한 번 막기`,
@@ -121,32 +134,26 @@ test("the items section follows score and its numbers come from the constants", 
   ]);
 });
 
-test("the Shift key is hinted in the controls and on the title screen", () => {
-  const controls = howtoSections().find((s) => s.id === "controls").items;
-  assert.equal(controls[1], "Esc/P 일시정지 · M 음소거 · Shift 아이템 · F 전체화면");
+test("the controls page: moving, the three gifts, then the other keys (Shift too, also on the title screen)", () => {
+  assert.deepEqual(page("controls"), ["↑ 위 · ↓ 아래", "A 곰인형 · S 기차 · D 석탄", "Esc/P 일시정지 · M 음소거 · Shift 아이템 · F 전체화면"]);
   assert.ok(titleKeysText(DEFAULT_KEYS).includes("Shift 아이템"));
   assert.ok(titleKeysText(DEFAULT_KEYS).endsWith(" · H 게임 방법 · C 꾸미기"));
 });
 
 test("the items line follows the use key", () => {
-  const items = howtoSections(assignKey(DEFAULT_KEYS, "use", 0, "KeyE")).find((s) => s.id === "items").items;
+  const items = page("items", assignKey(DEFAULT_KEYS, "use", 0, "KeyE"));
   assert.equal(items[0], "E/오른Shift 키로 사용 · 한 번에 하나만 보관");
-  const none = howtoSections({ ...DEFAULT_KEYS, use: [] }).find((s) => s.id === "items").items;
+  const none = page("items", { ...DEFAULT_KEYS, use: [] });
   assert.equal(none[0], "아이템 키 없음 · 키 설정에서 지정");
 });
 
-test("every how-to section is assigned to exactly one column", () => {
-  const ids = howtoSections().map((s) => s.id).sort();
-  assert.deepEqual(HOWTO_COLUMNS.flat().sort(), ids);
-});
-
 test("the how-to names each gift's key, the orders, coal and PERFECT; no Q or Space", () => {
-  const controls = howtoSections().find((s) => s.id === "controls").items;
+  const controls = page("controls");
   assert.ok(controls.some((l) => l.includes("A 곰인형")), "A in the controls");
   for (const l of controls) assert.ok(!/Q|Space/.test(l), l);
-  const custom = howtoSections(assignKey(DEFAULT_KEYS, "bear", 0, "KeyJ")).find((s) => s.id === "controls").items;
+  const custom = page("controls", assignKey(DEFAULT_KEYS, "bear", 0, "KeyJ"));
   assert.ok(custom.some((l) => l.includes("J 곰인형")), "the controls follow the current keys");
-  const lines = howtoSections().flatMap((s) => s.items);
+  const lines = howtoPages().flatMap((s) => s.items);
   // the order is told as the bubble's gift (the brief's verbatim copy has no "주문")
   for (const word of ["말풍선", "석탄", "PERFECT"]) assert.ok(lines.some((l) => l.includes(word)), word);
   assert.ok(lines.includes("말풍선의 선물을 그 선물 키로 던지기 (곰인형 · 기차 · 석탄)"));

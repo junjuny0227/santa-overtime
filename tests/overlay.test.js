@@ -1,6 +1,6 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
-import { bannerVisible, startsRun, howtoKey, resumesPause, blocksSpace, opensHowto, opensWardrobe, highlightParts, rankStatusText, boardRows, myRankText, createOverlay, titleKeysText } from "../src/ui/overlay.js";
+import { bannerVisible, startsRun, howtoKey, resumesPause, blocksSpace, opensHowto, howtoTurn, opensWardrobe, highlightParts, rankStatusText, boardRows, myRankText, createOverlay, titleKeysText } from "../src/ui/overlay.js";
 import { DEFAULT_KEYS, assignKey } from "../src/keymap.js";
 import { fakeDom } from "./fake-dom.js";
 
@@ -340,4 +340,135 @@ test("backToResult shows the result as it was left (nickname and status line kep
   assert.equal(root.byClass("ranking")[0].shown, false);
   assert.equal(nickField(root).value, "루돌프");
   assert.equal(root.byClass("rank-status")[0].textContent, "등록 완료! 2위");
+});
+
+// the paged how-to: one page at a time, ◀ 이전 / 다음 ▶ and N / 6 under it
+const howtoOf = (root) => {
+  const panel = root.byClass("howto")[0];
+  const btn = (label) => panel.findAll((n) => n.tagName === "BUTTON" && n.textContent === label)[0];
+  return {
+    panel,
+    count: () => panel.byClass("howto-count")[0].textContent,
+    title: () => panel.byClass("howto-title")[0].textContent,
+    prev: () => btn("◀ 이전"),
+    next: () => panel.byClass("howto-next")[0],
+    canvas: () => panel.findAll((n) => n.tagName === "CANVAS")[0],
+    rows: () => panel.findAll((n) => n.tagName === "TR").map((tr) => tr.children.map((td) => td.textContent)),
+  };
+};
+
+test("the how-to opens on page 1 of 6 with 이전 off, and 다음/이전 turn the pages", () => {
+  const root = fakeDom();
+  const pages = [];
+  const ui = createOverlay(root, handlers({ onHowtoPage: (scene) => pages.push(scene) }));
+  ui.showHowto(false);
+  const h = howtoOf(root);
+  assert.ok(h.panel.shown);
+  assert.equal(h.count(), "1 / 6");
+  assert.equal(h.title(), "목표");
+  assert.equal(h.prev().disabled, true);
+  assert.equal(h.next().textContent, "다음 ▶");
+  assert.deepEqual(pages, ["goal"]);
+  h.next().click();
+  assert.equal(h.count(), "2 / 6");
+  assert.equal(h.title(), "조작");
+  assert.equal(h.prev().disabled, false);
+  h.prev().click();
+  assert.equal(h.count(), "1 / 6");
+  assert.deepEqual(pages, ["goal", "controls", "goal"]);
+});
+
+test("onHowtoPage says whether the page was turned (a sound) or the how-to just opened", () => {
+  const root = fakeDom();
+  const calls = [];
+  const ui = createOverlay(root, handlers({ onHowtoPage: (scene, turned) => calls.push([scene, turned]) }));
+  ui.showHowto(false);
+  ui.turnHowto(1);
+  ui.turnHowto(-1);
+  ui.turnHowto(-1); // already on page 1: nothing
+  assert.deepEqual(calls, [["goal", false], ["controls", true], ["goal", true]]);
+});
+
+test("every page reports its scene; page 6 has none, shows the table and its button closes", () => {
+  const root = fakeDom();
+  const pages = [];
+  let closed = 0;
+  const ui = createOverlay(root, handlers({ onHowtoPage: (scene) => pages.push(scene), onHowtoClose: () => closed++ }));
+  ui.showHowto(false);
+  const h = howtoOf(root);
+  assert.equal(h.canvas().width, 320);
+  assert.equal(h.canvas().height, 180);
+  for (let i = 0; i < 5; i++) {
+    assert.ok(h.canvas().shown, `page ${i + 1}`);
+    h.next().click();
+  }
+  assert.deepEqual(pages, ["goal", "controls", "score", "items", "danger", null]);
+  assert.equal(h.count(), "6 / 6");
+  assert.equal(h.title(), "스테이지·칭호");
+  assert.equal(h.canvas().shown, false);
+  assert.deepEqual(h.rows()[0], ["1. 저녁 마을", "까마귀가 한 마리씩"]);
+  assert.deepEqual(h.rows().at(-1), ["산타 본부장", "85000점 이상"]);
+  assert.equal(h.next().textContent, "닫기");
+  assert.equal(closed, 0);
+  h.next().click();
+  assert.equal(closed, 1);
+});
+
+test("on the first visit the last page's button is 출근하기", () => {
+  const root = fakeDom();
+  const ui = createOverlay(root, handlers());
+  ui.showHowto(true);
+  const h = howtoOf(root);
+  for (let i = 0; i < 5; i++) ui.turnHowto(1);
+  assert.equal(h.next().textContent, "출근하기");
+});
+
+test("turnHowto stops at both ends; howtoForward is the right-hand button (next, then close)", () => {
+  const root = fakeDom();
+  let closed = 0;
+  const ui = createOverlay(root, handlers({ onHowtoClose: () => closed++ }));
+  ui.showHowto(false);
+  const h = howtoOf(root);
+  assert.equal(ui.turnHowto(-1), false);
+  assert.equal(h.count(), "1 / 6");
+  assert.equal(ui.turnHowto(1), true);
+  assert.equal(h.count(), "2 / 6");
+  for (let i = 0; i < 4; i++) ui.howtoForward();
+  assert.equal(h.count(), "6 / 6");
+  assert.equal(ui.turnHowto(1), false);
+  assert.equal(closed, 0);
+  ui.howtoForward();
+  assert.equal(closed, 1);
+});
+
+test("the how-to reopens on page 1", () => {
+  const root = fakeDom();
+  const pages = [];
+  const ui = createOverlay(root, handlers({ onHowtoPage: (scene) => pages.push(scene) }));
+  ui.showHowto(false);
+  ui.turnHowto(1);
+  ui.turnHowto(1);
+  ui.showTitle(0);
+  ui.showHowto(false);
+  assert.equal(howtoOf(root).count(), "1 / 6");
+  assert.equal(pages.at(-1), "goal");
+});
+
+test("the how-to follows the current keys", () => {
+  const root = fakeDom();
+  const ui = createOverlay(root, handlers());
+  ui.setKeys(assignKey(DEFAULT_KEYS, "bear", 0, "KeyJ"));
+  ui.showHowto(false);
+  ui.turnHowto(1);
+  assert.ok(howtoOf(root).panel.textContent.includes("J 곰인형"));
+});
+
+test("←/→ turn the how-to's pages; repeats, modifiers and text fields do not", () => {
+  assert.equal(howtoTurn(key("ArrowLeft")), -1);
+  assert.equal(howtoTurn(key("ArrowRight")), 1);
+  assert.equal(howtoTurn(key("ArrowRight", { repeat: true })), 0);
+  assert.equal(howtoTurn(key("ArrowRight", { metaKey: true })), 0);
+  assert.equal(howtoTurn(key("ArrowLeft", { target: inField })), 0);
+  assert.equal(howtoTurn(key("ArrowUp")), 0);
+  assert.equal(howtoTurn(key("Enter")), 0);
 });

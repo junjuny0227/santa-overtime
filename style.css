@@ -170,27 +170,51 @@ body {
 #overlay .mute:focus-visible { outline: calc(var(--s) * 1px) solid #fff; outline-offset: calc(var(--s) * 1px); }
 
 #overlay .howto {
-  gap: calc(var(--s) * 2px);
-  max-width: calc(var(--s) * 304px);
+  gap: calc(var(--s) * 3px);
+  width: calc(var(--s) * 296px);
+  max-width: none;
   max-height: calc(var(--s) * 172px);
-  overflow-y: auto;
   text-align: left;
 }
-#overlay .howto > * { flex-shrink: 0; } /* on a small screen the panel scrolls from its top instead of squeezing the heading */
-#overlay .howto h2 { align-self: center; }
+#overlay .howto > * { flex-shrink: 0; }
+/* one page: the scene beside its lines (or the last page's tables); the height stays put from page to page */
 #overlay .howto-body {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  gap: calc(var(--s) * 5px);
   width: 100%;
-  gap: calc(var(--s) * 2px) calc(var(--s) * 6px);
-  font-size: calc(var(--s) * 4px);
+  height: calc(var(--s) * 92px);
+  font-size: calc(var(--s) * 4.5px);
   word-break: keep-all;
 }
-#overlay .howto-col { display: flex; flex-direction: column; gap: calc(var(--s) * 2px); }
-#overlay .howto-sec { display: flex; flex-direction: column; gap: calc(var(--s) * 0.5px); }
-#overlay .howto h3 { margin: 0; font-size: calc(var(--s) * 4.5px); color: #ffd85a; }
+#overlay .howto-scene {
+  flex-shrink: 0;
+  width: calc(var(--s) * 160px);
+  height: calc(var(--s) * 90px);
+  border: calc(var(--s) * 1px) solid var(--edge);
+  image-rendering: pixelated;
+  background: #000;
+}
+#overlay .howto-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(var(--s) * 2px); }
+#overlay .howto h3 { margin: 0; font-size: calc(var(--s) * 5.5px); color: #ffd85a; }
+#overlay .howto-lines { display: flex; flex-direction: column; gap: calc(var(--s) * 1.5px); }
+#overlay .howto-lines p { position: relative; padding-left: calc(var(--s) * 4px); } /* wrapped lines hang under the text */
+#overlay .howto-lines p::before { content: "·"; position: absolute; left: 0; color: var(--edge); }
+#overlay .howto-lines.tables {
+  flex-direction: row;
+  justify-content: center;
+  align-items: flex-start;
+  gap: calc(var(--s) * 12px);
+  margin-top: calc(var(--s) * 6px);
+  font-size: calc(var(--s) * 5px);
+}
+#overlay .howto-text:has(.tables) h3 { align-self: center; }
+#overlay .howto-table { border-collapse: collapse; }
+#overlay .howto-table td { padding: calc(var(--s) * 1.5px) calc(var(--s) * 5px) calc(var(--s) * 1.5px) 0; border-bottom: calc(var(--s) * 0.5px) solid #24443a; }
+#overlay .howto-table td:first-child { color: #ffd85a; white-space: nowrap; }
 #overlay .howto .gold { color: #ffd85a; }
 #overlay .howto .ice { color: #7ad8ff; } /* the in-game height label's ICE */
+#overlay .howto-nav { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+#overlay .howto-count { font-size: calc(var(--s) * 5px); color: #a8bedc; }
 
 /* text fields (the nickname, the room code): nicknames are player text the font subset cannot cover, so they fall back cleanly */
 #overlay .rank-entry { display: flex; gap: calc(var(--s) * 3px); align-items: stretch; }

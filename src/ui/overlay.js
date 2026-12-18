@@ -1,4 +1,4 @@
-import { howtoSections } from "./howto.js";
+import { howtoPages } from "./howto.js";
 import { isTextEntry } from "../input.js";
 import { rankFor } from "../game/rank.js";
 import { DEFAULT_KEYS, keysText } from "../keymap.js";
@@ -32,11 +32,11 @@ export function blocksSpace(e) {
   return e.code === "Space" && Boolean(e.target?.closest?.("button")) && !e.target.closest(".keyset");
 }
 
-/** How-to sections per column, balanced by rendered line count (rows of a 2-column grid would pair tall with short). */
-export const HOWTO_COLUMNS = [
-  ["goal", "score", "danger"],
-  ["controls", "items", "stages", "ranks"],
-];
+/** ←/→ turn the how-to's pages: -1, +1, or 0 for any other key. */
+export function howtoTurn(e) {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || isTextEntry(e.target)) return 0;
+  return e.code === "ArrowLeft" ? -1 : e.code === "ArrowRight" ? 1 : 0;
+}
 
 const BANNER_SECONDS = 1.5;
 
@@ -173,7 +173,7 @@ function button(label, onClick, className = "") {
  * `root` is the overlay div laid over the canvas.
  */
 export function createOverlay(root, handlers) {
-  const { onStart, onHowto, onHowtoClose, onRetry, onSaveCard, onCopy, onMute, onFullscreen } = handlers;
+  const { onStart, onHowto, onHowtoClose, onHowtoPage, onRetry, onSaveCard, onCopy, onMute, onFullscreen } = handlers;
   const { ranking: rankingOn, onRanking, onRankingClose, onSubmitRanking } = handlers;
   const { versus: versusOn, onVersus, onWardrobe, onKeys, onRestart, onQuit, onHome } = handlers;
 
@@ -203,11 +203,72 @@ export function createOverlay(root, handlers) {
     bestLine,
   );
 
-  // how-to-play: text comes from the game's own constants (see howto.js)
+  // how-to-play, one page at a time: the page's live scene (drawn by main through onHowtoPage) beside its lines, or a
+  // table on the last page. The text comes from the game's own constants (see howto.js).
   const howto = el("section", "screen panel howto");
   const howtoBody = el("div", "howto-body");
-  const columns = HOWTO_COLUMNS.map(() => el("div", "howto-col"));
-  howtoBody.append(...columns);
+  const sceneCanvas = el("canvas", "howto-scene");
+  Object.assign(sceneCanvas, { width: 320, height: 180 });
+  const howtoText = el("div", "howto-text");
+  const howtoTitle = el("h3", "howto-title");
+  const howtoLines = el("div", "howto-lines");
+  howtoText.append(howtoTitle, howtoLines);
+  howtoBody.append(sceneCanvas, howtoText);
+  const howtoPrev = button("◀ 이전", () => turnHowto(-1));
+  const howtoCount = el("span", "howto-count");
+  const howtoNext = button("다음 ▶", () => howtoForward(), "primary howto-next");
+  const howtoNav = el("div", "howto-nav");
+  howtoNav.append(howtoPrev, howtoCount, howtoNext);
+  let pages = howtoPages(DEFAULT_KEYS);
+  let pageAt = 0;
+  let howtoStartsRun = false;
+
+  function drawPage() {
+    const page = pages[pageAt];
+    howtoTitle.textContent = page.title;
+    sceneCanvas.hidden = !page.scene;
+    howtoLines.replaceChildren();
+    if (page.scene) {
+      for (const line of page.items) {
+        const p = el("p");
+        for (const [text, cls] of highlightParts(line)) p.append(cls ? el("span", cls, text) : text);
+        howtoLines.append(p);
+      }
+    } else {
+      // rows of "cell · cell": the numbered stages in one table, the titles in another beside it
+      const tables = [el("table", "howto-table"), el("table", "howto-table")];
+      for (const line of page.items) {
+        const tr = el("tr");
+        for (const cell of line.split(" · ")) tr.append(el("td", "", cell));
+        tables[/^\d+\. /.test(line) ? 0 : 1].append(tr);
+      }
+      howtoLines.append(...tables);
+    }
+    howtoLines.className = page.scene ? "howto-lines" : "howto-lines tables";
+    howtoCount.textContent = `${pageAt + 1} / ${pages.length}`;
+    howtoPrev.disabled = pageAt === 0;
+    howtoNext.textContent = pageAt < pages.length - 1 ? "다음 ▶" : howtoStartsRun ? "출근하기" : "닫기";
+  }
+
+  // onHowtoPage(scene, turned): turned is false when the how-to opens, true on a page turn
+  function showPage(i, turned) {
+    pageAt = i;
+    drawPage();
+    onHowtoPage?.(pages[i].scene, turned);
+  }
+
+  /** Turn one page back (-1) or on (+1); false at either end. */
+  function turnHowto(dir) {
+    const i = pageAt + dir;
+    if (i < 0 || i >= pages.length) return false;
+    showPage(i, true);
+    return true;
+  }
+
+  // the right-hand button: 다음 ▶, and on the last page 닫기 (출근하기 on the first visit)
+  function howtoForward() {
+    if (!turnHowto(1)) onHowtoClose();
+  }
   // pause
   const pause = el("section", "screen panel pause");
   const pauseKeys = el("p", "keys");
@@ -220,21 +281,11 @@ export function createOverlay(root, handlers) {
   function drawKeys(keys) {
     titleKeys.textContent = titleKeysText(keys);
     pauseKeys.textContent = pauseKeysText(keys);
-    for (const col of columns) col.replaceChildren();
-    for (const sec of howtoSections(keys)) {
-      const box = el("div", `howto-sec ${sec.id}`);
-      box.append(el("h3", "", sec.title));
-      for (const line of sec.items) {
-        const p = el("p");
-        for (const [text, cls] of highlightParts(line)) p.append(cls ? el("span", cls, text) : text);
-        box.append(p);
-      }
-      columns[HOWTO_COLUMNS.findIndex((ids) => ids.includes(sec.id))].append(box);
-    }
+    pages = howtoPages(keys);
+    drawPage();
   }
   drawKeys(DEFAULT_KEYS);
-  const howtoClose = button("닫기", onHowtoClose, "primary");
-  howto.append(el("h2", "", "게임 방법"), howtoBody, howtoClose);
+  howto.append(el("h2", "", "게임 방법"), howtoBody, howtoNav);
 
   // stage banner
   const banner = el("div", "screen banner");
@@ -335,13 +386,19 @@ export function createOverlay(root, handlers) {
       bestLine.textContent = `최고 기록 ${best}점`;
       title.hidden = false;
     },
-    /** `startsRun`: the close button reads 출근하기 and the caller starts the run. */
+    /** Opens on page 1. `startsRun`: the last page's button reads 출근하기 and the caller starts the run. */
     showHowto(startsRun) {
       hideAll();
-      howtoClose.textContent = startsRun ? "출근하기" : "닫기";
+      howtoStartsRun = startsRun;
       howto.hidden = false;
-      howtoClose.focus();
+      showPage(0, false);
+      howtoNext.focus();
     },
+    /** The canvas the pages' scenes are drawn on. */
+    howtoCanvas: sceneCanvas,
+    turnHowto,
+    /** Enter on the how-to: the right-hand button. */
+    howtoForward,
     /** Back on the title after the how-to opened from its button: keep the keyboard place. */
     focusHowtoButton() {
       howtoBtn.focus();

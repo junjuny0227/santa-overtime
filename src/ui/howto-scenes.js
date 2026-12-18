@@ -151,20 +151,22 @@ export function createScenePlayer(canvas, { raf = requestAnimationFrame, caf = c
       restart(id);
       view = createView();
       last = null;
+      const render = () => {
+        const t = now() / 1000, dt = last === null ? 0 : Math.min(0.1, t - last);
+        last = t;
+        scene.fxm.setBackground(viewOf(scene.game).stage.bg);
+        view.render(scene.game, scene.fxm, dt, img.data);
+        ctx.putImageData(img, 0, 0);
+      };
       loop = createLoop({
         step(dt) {
           view.shake(scene.fxm.handle(scene.step(dt)));
           scene.fxm.update(dt);
           if (scene.time() >= scene.sc.duration - 1e-9) restart(id);
         },
-        render() {
-          const t = now() / 1000, dt = last === null ? 0 : Math.min(0.1, t - last);
-          last = t;
-          scene.fxm.setBackground(viewOf(scene.game).stage.bg);
-          view.render(scene.game, scene.fxm, dt, img.data);
-          ctx.putImageData(img, 0, 0);
-        },
+        render,
       });
+      render(); // the scene's first picture at once: the loop's first tick only starts its clock
       frameId = raf(frame);
     },
     stop,

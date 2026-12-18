@@ -7,8 +7,9 @@ import { keysFor } from "./keymap.js";
 import { createGame, startGame, setPaused, endRun, stepGame, toTitle } from "./game/state.js";
 import { createFxManager } from "./render/fx.js";
 import { createRenderer, viewOf } from "./render/renderer.js";
-import { createOverlay, bannerVisible, startsRun, howtoKey, resumesPause, opensHowto, opensWardrobe, pauseAllowed, versusExitAllowed, leavesVersus, nameplateVisible } from "./ui/overlay.js";
+import { createOverlay, bannerVisible, startsRun, howtoKey, howtoTurn, resumesPause, opensHowto, opensWardrobe, pauseAllowed, versusExitAllowed, leavesVersus, nameplateVisible } from "./ui/overlay.js";
 import { createHowtoSeen } from "./ui/howto.js";
+import { createScenePlayer } from "./ui/howto-scenes.js";
 import { STAGES } from "./game/stages.js";
 import { rankFor } from "./game/rank.js";
 import { loadBest, saveBest } from "./game/best.js";
@@ -108,6 +109,7 @@ function startGameApp() {
   let lastSummary = null;
   const howtoSeen = createHowtoSeen(storage);
   let howtoOpen = null; // null, or "start" (first visit: continues into the run) or "title"
+  let scenes = null; // the how-to's scene player, made on its first page
   // runStats/runAchievements follow the run in progress (null after its result)
   let runStats = null;
   let runAchievements = [];
@@ -141,6 +143,13 @@ function startGameApp() {
     onHowtoClose() {
       blip();
       closeHowto();
+    },
+    // each how-to page plays its scene (silent, the player's sleigh); the last page has none
+    onHowtoPage(scene, turned) {
+      if (turned) blip();
+      scenes ??= createScenePlayer(ui.howtoCanvas);
+      if (scene) scenes.play(scene, progress.look);
+      else scenes.stop();
     },
     onRetry() {
       blip();
@@ -430,6 +439,7 @@ function startGameApp() {
   function closeHowto() {
     const kind = howtoOpen;
     howtoOpen = null;
+    scenes?.stop();
     input.reset(); // a key pressed inside the how-to (Esc is "pause") must not leak into the game
     if (kind === "start") begin();
     else {
@@ -661,8 +671,8 @@ function startGameApp() {
   }
 
   // Space or Enter starts a run from the title screen; Enter retries from the result screen; Enter resumes a paused run.
-  // While the how-to, the ranking board or the wardrobe is open only Enter and Esc act (they close it), and Space starts
-  // nothing.
+  // While the how-to, the ranking board or the wardrobe is open only Enter and Esc act (they close it; in the how-to
+  // Enter turns to the next page first, and ←/→ turn the pages), and Space starts nothing.
   // Keys typed into a text field (the nickname, the room code) are text: startsRun, opensHowto and the input actions
   // all skip text fields.
   // The room panel takes only Esc (leave); its buttons and fields handle the rest.
@@ -687,10 +697,20 @@ function startGameApp() {
       return;
     }
     if (howtoOpen) {
+      // ←/→ only turn the pages; Enter is the right-hand button (다음 ▶, then 닫기 / 출근하기); Esc closes
+      const turn = howtoTurn(e);
+      if (turn) {
+        e.preventDefault();
+        ui.turnHowto(turn);
+        return;
+      }
       if (!howtoKey(e)) return;
       e.preventDefault();
-      blip();
-      closeHowto();
+      if (e.code === "Enter") ui.howtoForward();
+      else {
+        blip();
+        closeHowto();
+      }
       return;
     }
     if (wardrobeOpen) {

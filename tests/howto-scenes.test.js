@@ -109,3 +109,13 @@ test("a scene loops back to its start after its duration", () => {
   assert.ok(player.time() < duration);
   player.stop();
 });
+
+test("play draws the scene's first picture at once (no stale or blank frame)", () => {
+  const f = fakeRaf(), canvas = fakeCanvas();
+  const player = createScenePlayer(canvas, { raf: f.raf, caf: f.caf, now: f.now });
+  player.play("goal");
+  assert.deepEqual(canvas.puts, [true]);
+  player.play("danger");
+  assert.deepEqual(canvas.puts, [true, true]);
+  player.stop();
+});
