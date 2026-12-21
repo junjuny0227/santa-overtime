@@ -58,11 +58,24 @@ test("nick_top is the TOP 20 (nickname, score), best first, earlier first on tie
   assert.match(body, /limit 20;/);
 });
 
-test("anon gets execute on exactly the two nick RPCs", () => {
+test("anon gets execute on exactly the three nick RPCs", () => {
   const granted = [...sql.matchAll(/grant execute on function public\.(\w+\([^)]*\)) to (\w+);/g)].map((m) => `${m[1]} ${m[2]}`).sort();
-  assert.deepEqual(granted, ["nick_submit(text, text, int) anon", "nick_top() anon"]);
+  assert.deepEqual(granted, ["nick_me(text) anon", "nick_submit(text, text, int) anon", "nick_top() anon"]);
   assert.ok(sql.includes("revoke execute on function public.nick_submit(text, text, int) from public, authenticated;"));
   assert.ok(sql.includes("revoke execute on function public.nick_top() from public, authenticated;"));
+  assert.ok(sql.includes("revoke execute on function public.nick_me(text) from public, authenticated;"));
+});
+
+test("nick_me answers ok with the token's best and rank, invalid for a bad token, none when it owns no row", () => {
+  const body = fn("nick_me");
+  assert.ok(body, "nick_me");
+  assert.match(body, /^create or replace function public\.nick_me\(p_token text\)/);
+  assert.match(body, /security definer/);
+  assert.match(body, /set search_path = ''/);
+  for (const s of ["ok", "invalid", "none"]) assert.ok(body.includes(`'status', '${s}'`), s);
+  assert.match(body, /extensions\.digest\(p_token, 'sha256'\)/);
+  assert.match(body, /order by s\.score desc, s\.achieved_at asc\s+limit 1;/);
+  assert.match(body, /s\.score > v_row\.score or \(s\.score = v_row\.score and s\.achieved_at < v_row\.achieved_at\)/);
 });
 
 test("anon loses execute on the seven school RPCs", () => {

@@ -38,5 +38,11 @@ export function createRankingApi({ url, anonKey, fetch, timeoutMs = 6000 }) {
       const r = await rpc("nick_top", {});
       return Array.isArray(r) ? { status: "ok", rows: r } : ERROR;
     },
+    /** `{ status: "ok", best, rank }` for this token's best row, or `{ status }` with none / invalid / error. */
+    async me(token) {
+      const r = await rpc("nick_me", { p_token: token });
+      if (r?.status === "ok") return Number.isFinite(r.best) && Number.isFinite(r.rank) ? { status: "ok", best: r.best, rank: r.rank } : ERROR;
+      return answer(r, ["none", "invalid"]);
+    },
   };
 }

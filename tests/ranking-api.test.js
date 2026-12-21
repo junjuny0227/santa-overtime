@@ -17,9 +17,27 @@ function fakeFetch(respond) {
 }
 const json = (body, status = 200) => ({ ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) });
 
-test("the api is the nickname leaderboard only: submit and top (no login, session or progress RPCs)", () => {
+test("the api is the nickname leaderboard only: submit, top and me (no login, session or progress RPCs)", () => {
   const api = createRankingApi({ url: URL, anonKey: KEY, fetch: fakeFetch(() => json({})) });
-  assert.deepEqual(Object.keys(api).sort(), ["submit", "top"]);
+  assert.deepEqual(Object.keys(api).sort(), ["me", "submit", "top"]);
+});
+
+test("me posts the token to nick_me and passes ok, none and invalid through", async () => {
+  const f = fakeFetch(() => json({ status: "ok", best: 336, rank: 27 }));
+  const api = createRankingApi({ url: URL, anonKey: KEY, fetch: f });
+  assert.deepEqual(await api.me("ab".repeat(16)), { status: "ok", best: 336, rank: 27 });
+  assert.equal(f.calls[0].url, `${URL}/rest/v1/rpc/nick_me`);
+  assert.deepEqual(JSON.parse(f.calls[0].init.body), { p_token: "ab".repeat(16) });
+  for (const status of ["none", "invalid"]) {
+    const a = createRankingApi({ url: URL, anonKey: KEY, fetch: fakeFetch(() => json({ status })) });
+    assert.deepEqual(await a.me("t"), { status });
+  }
+  for (const body of [null, {}, { status: "ok" }, { status: "ok", best: 1 }, { status: "weird" }]) {
+    const a = createRankingApi({ url: URL, anonKey: KEY, fetch: fakeFetch(() => json(body)) });
+    assert.deepEqual(await a.me("t"), { status: "error" }, JSON.stringify(body));
+  }
+  const net = createRankingApi({ url: URL, anonKey: KEY, fetch: async () => { throw new TypeError("Failed to fetch"); } });
+  assert.deepEqual(await net.me("t"), { status: "error" });
 });
 
 test("the ranking config holds only the Supabase URL and publishable key", () => {

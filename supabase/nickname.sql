@@ -113,10 +113,45 @@ as $$
    limit 20;
 $$;
 
+-- The browser's own standing: the best row this token owns and its rank over all rows, the same way nick_submit ranks.
+-- Works outside the TOP 20 and after a reload, because the token itself is kept in localStorage.
+create or replace function public.nick_me(p_token text)
+returns json
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_row public.nick_scores%rowtype;
+  v_rank int;
+begin
+  if p_token is null or pg_catalog.char_length(p_token) not between 16 and 64 then
+    return pg_catalog.json_build_object('status', 'invalid');
+  end if;
+
+  select * into v_row
+    from public.nick_scores s
+   where s.token_hash = pg_catalog.encode(extensions.digest(p_token, 'sha256'), 'hex')
+   order by s.score desc, s.achieved_at asc
+   limit 1;
+  if not found then
+    return pg_catalog.json_build_object('status', 'none');
+  end if;
+
+  select 1 + pg_catalog.count(*) into v_rank
+    from public.nick_scores s
+   where s.score > v_row.score or (s.score = v_row.score and s.achieved_at < v_row.achieved_at);
+
+  return pg_catalog.json_build_object('status', 'ok', 'best', v_row.score, 'rank', v_rank);
+end;
+$$;
+
 revoke execute on function public.nick_submit(text, text, int) from public, authenticated;
 revoke execute on function public.nick_top() from public, authenticated;
+revoke execute on function public.nick_me(text) from public, authenticated;
 grant execute on function public.nick_submit(text, text, int) to anon;
 grant execute on function public.nick_top() to anon;
+grant execute on function public.nick_me(text) to anon;
 
 -- The school RPCs stay on the server (and the datagsm-login Edge Function keeps login_player through service_role),
 -- but the browser can no longer call them: they hand out real names and school progress behind a login that is gone.
