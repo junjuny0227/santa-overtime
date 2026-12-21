@@ -41,7 +41,8 @@ declare
   v_nick text := pg_catalog.btrim(p_nickname);
   v_hash text;
   v_row public.nick_scores%rowtype;
-  v_exists boolean;
+  v_own public.nick_scores%rowtype;
+  v_own_found boolean;
   v_best int;
   v_at timestamptz;
   v_rank int;
@@ -61,9 +62,12 @@ begin
 
   v_hash := pg_catalog.encode(extensions.digest(p_token, 'sha256'), 'hex');
 
+  -- the name this browser already holds (one row per token): a new name renames that row and keeps its best
+  select * into v_own from public.nick_scores s where s.token_hash = v_hash order by s.score desc, s.achieved_at asc limit 1 for update;
+  v_own_found := found;
+
   select * into v_row from public.nick_scores s where pg_catalog.lower(s.nickname) = pg_catalog.lower(v_nick) for update;
-  v_exists := found;
-  if v_exists and v_row.token_hash <> v_hash then
+  if found and v_row.token_hash <> v_hash then
     return pg_catalog.json_build_object('status', 'taken');
   end if;
 
@@ -74,13 +78,18 @@ begin
     return pg_catalog.json_build_object('status', 'too_fast');
   end if;
 
-  if v_exists then
-    update public.nick_scores s
-       set score = greatest(s.score, p_score),
-           achieved_at = case when p_score > s.score then pg_catalog.now() else s.achieved_at end,
-           last_submit = pg_catalog.now()
-     where s.nickname = v_row.nickname
-    returning s.score, s.achieved_at into v_best, v_at;
+  if v_own_found then
+    begin
+      update public.nick_scores s
+         set nickname = v_nick,
+             score = greatest(s.score, p_score),
+             achieved_at = case when p_score > s.score then pg_catalog.now() else s.achieved_at end,
+             last_submit = pg_catalog.now()
+       where s.nickname = v_own.nickname
+      returning s.score, s.achieved_at into v_best, v_at;
+    exception when unique_violation then
+      return pg_catalog.json_build_object('status', 'taken');
+    end;
   else
     begin
       insert into public.nick_scores (nickname, token_hash, score, achieved_at, last_submit)

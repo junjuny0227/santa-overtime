@@ -51,6 +51,15 @@ test("nick_submit answers ok, taken, invalid and too_fast, the latter within 10 
   assert.doesNotMatch(body, /public\.scores\b/);
 });
 
+test("nick_submit renames the row a token already owns instead of adding a second one", () => {
+  const body = fn("nick_submit");
+  assert.match(body, /select \* into v_own from public\.nick_scores s where s\.token_hash = v_hash/);
+  assert.match(body, /set nickname = v_nick,/);
+  assert.match(body, /where s\.nickname = v_own\.nickname/);
+  assert.match(body, /greatest\(s\.score, p_score\)/);
+  assert.equal((body.match(/insert into public\.nick_scores/g) || []).length, 1);
+});
+
 test("nick_top is the TOP 20 (nickname, score), best first, earlier first on ties", () => {
   const body = fn("nick_top");
   assert.match(body, /returns table \(nickname text, score int\)/);
