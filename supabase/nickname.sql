@@ -1,4 +1,4 @@
--- 산타의 야근: 로그인 없는 닉네임 랭킹 (public.nick_scores, nick_submit, nick_top). 아무것도 지우지 않으며 다시 실행해도 된다.
+-- 산타의 야근: 로그인 없는 닉네임 랭킹 (public.nick_scores, nick_submit, nick_top). 학교 데이터는 지우지 않으며 다시 실행해도 된다.
 -- 적용 순서: supabase/school.sql (이미 적용됨) 다음에 이 파일. 학교 테이블은 남긴다 (public.players, public.sessions와
 -- 그 함수들은 그대로 두고, 아래 끝에서 anon의 학교 RPC 실행 권한만 거둔다). 이후 school.sql을 다시 실행하면 anon에게
 -- 학교 RPC 권한이 다시 생기므로, 그 뒤에는 이 파일을 한 번 더 실행할 것.
@@ -109,7 +109,10 @@ begin
 end;
 $$;
 
-create or replace function public.nick_top()
+-- p_limit defaults to 20 so the old browser code (which sends no argument) still gets the TOP 20; the ranking screen asks for
+-- up to 1000 rows. The old no-argument function is dropped first, or the two would be ambiguous.
+drop function if exists public.nick_top();
+create or replace function public.nick_top(p_limit int default 20)
 returns table (nickname text, score int)
 language sql
 stable
@@ -119,7 +122,7 @@ as $$
   select s.nickname, s.score
     from public.nick_scores s
    order by s.score desc, s.achieved_at asc
-   limit 20;
+   limit least(greatest(coalesce(p_limit, 20), 1), 1000);
 $$;
 
 -- The browser's own standing: the best row this token owns and its rank over all rows, the same way nick_submit ranks.
@@ -156,10 +159,10 @@ end;
 $$;
 
 revoke execute on function public.nick_submit(text, text, int) from public, authenticated;
-revoke execute on function public.nick_top() from public, authenticated;
+revoke execute on function public.nick_top(int) from public, authenticated;
 revoke execute on function public.nick_me(text) from public, authenticated;
 grant execute on function public.nick_submit(text, text, int) to anon;
-grant execute on function public.nick_top() to anon;
+grant execute on function public.nick_top(int) to anon;
 grant execute on function public.nick_me(text) to anon;
 
 -- The school RPCs stay on the server (and the datagsm-login Edge Function keeps login_player through service_role),

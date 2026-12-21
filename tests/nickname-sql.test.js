@@ -33,7 +33,7 @@ test("both functions are security definer with an empty search_path", () => {
     assert.match(body, /set search_path = ''/, name);
   }
   assert.match(fn("nick_submit"), /^create or replace function public\.nick_submit\(p_nickname text, p_token text, p_score int\)/);
-  assert.match(fn("nick_top"), /^create or replace function public\.nick_top\(\)/);
+  assert.match(fn("nick_top"), /^create or replace function public\.nick_top\(p_limit int default 20\)/);
 });
 
 test("score_cap is 215000, equals SCORE_CAP and covers the bound", () => {
@@ -60,18 +60,20 @@ test("nick_submit renames the row a token already owns instead of adding a secon
   assert.equal((body.match(/insert into public\.nick_scores/g) || []).length, 1);
 });
 
-test("nick_top is the TOP 20 (nickname, score), best first, earlier first on ties", () => {
+test("nick_top(p_limit) defaults to the TOP 20 and caps at 1000, best first, earlier first on ties", () => {
   const body = fn("nick_top");
+  assert.match(body, /^create or replace function public\.nick_top\(p_limit int default 20\)/);
   assert.match(body, /returns table \(nickname text, score int\)/);
   assert.match(body, /order by s\.score desc, s\.achieved_at asc/);
-  assert.match(body, /limit 20;/);
+  assert.match(body, /limit least\(greatest\(coalesce\(p_limit, 20\), 1\), 1000\);/);
+  assert.match(sql, /drop function if exists public\.nick_top\(\);/);
 });
 
 test("anon gets execute on exactly the three nick RPCs", () => {
   const granted = [...sql.matchAll(/grant execute on function public\.(\w+\([^)]*\)) to (\w+);/g)].map((m) => `${m[1]} ${m[2]}`).sort();
-  assert.deepEqual(granted, ["nick_me(text) anon", "nick_submit(text, text, int) anon", "nick_top() anon"]);
+  assert.deepEqual(granted, ["nick_me(text) anon", "nick_submit(text, text, int) anon", "nick_top(int) anon"]);
   assert.ok(sql.includes("revoke execute on function public.nick_submit(text, text, int) from public, authenticated;"));
-  assert.ok(sql.includes("revoke execute on function public.nick_top() from public, authenticated;"));
+  assert.ok(sql.includes("revoke execute on function public.nick_top(int) from public, authenticated;"));
   assert.ok(sql.includes("revoke execute on function public.nick_me(text) from public, authenticated;"));
 });
 
@@ -93,8 +95,9 @@ test("anon loses execute on the seven school RPCs", () => {
   }
 });
 
-test("nothing is dropped: the school tables and functions stay", () => {
-  assert.doesNotMatch(sql, /\bdrop\b/i);
+test("nothing school-related is dropped: the only drop is the old nick_top() overload", () => {
+  const drops = sql.match(/\bdrop\b[^;]*/gi) || [];
+  assert.deepEqual(drops, ["drop function if exists public.nick_top()"]);
   assert.doesNotMatch(sql, /\btruncate\b/i);
   assert.doesNotMatch(sql, /\bdelete\s+from\b/i);
 });

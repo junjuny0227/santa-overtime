@@ -77,6 +77,8 @@ test("my rank line shows only after a submit that lands outside the TOP 20", () 
   assert.equal(myRankText(null), null);
   assert.equal(myRankText({ rank: 20, best: 500 }), null);
   assert.equal(myRankText({ rank: 21, best: 500 }), "내 순위 21위 · 500점");
+  assert.equal(myRankText({ rank: 21, best: 500 }, 50), null, "shown rows cover my rank: the line is not needed");
+  assert.equal(myRankText({ rank: 51, best: 500 }, 50), "내 순위 51위 · 500점");
 });
 
 test("the title keys hint each gift's own key and C", () => {

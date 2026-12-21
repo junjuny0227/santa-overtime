@@ -65,14 +65,16 @@ test("submit passes taken, invalid and too_fast through", async () => {
   }
 });
 
-test("top posts {} to nick_top and returns its rows", async () => {
+test("top posts p_limit to nick_top (default 20) and returns its rows", async () => {
   const rows = [{ nickname: "a", score: 300 }, { nickname: "b", score: 200 }];
   const f = fakeFetch(() => json(rows));
   const api = createRankingApi({ url: URL, anonKey: KEY, fetch: f });
   assert.deepEqual(await api.top(), { status: "ok", rows });
   assert.equal(f.calls[0].url, `${URL}/rest/v1/rpc/nick_top`);
   assert.equal(f.calls[0].init.method, "POST");
-  assert.deepEqual(JSON.parse(f.calls[0].init.body), {});
+  assert.deepEqual(JSON.parse(f.calls[0].init.body), { p_limit: 20 });
+  await api.top(1000);
+  assert.deepEqual(JSON.parse(f.calls[1].init.body), { p_limit: 1000 });
 });
 
 test("submit and top: HTTP error, network error and odd bodies are status error", async () => {

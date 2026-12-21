@@ -117,6 +117,7 @@ function startGameApp() {
   // global ranking (Supabase): a nickname and this browser's token; with no config every ranking control stays hidden
   const rankingOn = rankingEnabled(RANKING);
   const rankingApi = rankingOn ? createRankingApi({ ...RANKING, fetch: window.fetch.bind(window) }) : null;
+  const RANK_LIST_LIMIT = 1000; // the whole board, scrolled on the ranking screen (nick_top caps it at 1000 too)
   const identity = createIdentity(storage);
   let rankingFrom = null; // null, or "title" / "result": where the board was opened and returns to
   let boardRequest = 0; // a board answer that arrives after the board closed or reopened is dropped
@@ -501,7 +502,7 @@ function startGameApp() {
     const req = ++boardRequest;
     // my standing comes from the server, so it survives a reload and shows outside the TOP 20; the in-memory one is the fallback
     const nick = identity.nickname();
-    const [top, me] = await Promise.all([rankingApi.top(), nick ? rankingApi.me(identity.token()) : null]);
+    const [top, me] = await Promise.all([rankingApi.top(RANK_LIST_LIMIT), nick ? rankingApi.me(identity.token()) : null]);
     const mine = me?.status === "ok" ? { rank: me.rank, best: me.best } : myRank;
     if (req === boardRequest && rankingFrom) ui.setBoard(top, nick, mine);
   }

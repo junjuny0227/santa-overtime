@@ -33,9 +33,9 @@ export function createRankingApi({ url, anonKey, fetch, timeoutMs = 6000 }) {
       if (r?.status === "ok") return Number.isFinite(r.best) && Number.isFinite(r.rank) ? { status: "ok", best: r.best, rank: r.rank } : ERROR;
       return answer(r, ["taken", "invalid", "too_fast"]);
     },
-    /** `{ status: "ok", rows: [{ nickname, score }] }` (TOP 20, best first) or `{ status: "error" }`. */
-    async top() {
-      const r = await rpc("nick_top", {});
+    /** `{ status: "ok", rows: [{ nickname, score }] }` (best first, `limit` rows, default TOP 20) or `{ status: "error" }`. */
+    async top(limit = 20) {
+      const r = await rpc("nick_top", { p_limit: limit });
       return Array.isArray(r) ? { status: "ok", rows: r } : ERROR;
     },
     /** `{ status: "ok", best, rank }` for this token's best row, or `{ status }` with none / invalid / error. */

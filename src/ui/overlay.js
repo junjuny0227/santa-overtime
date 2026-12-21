@@ -135,9 +135,9 @@ export function boardRows(rows, myNickname) {
   }));
 }
 
-/** "내 순위" under the board, from the last submit this page load, only when it is outside the TOP 20. */
-export function myRankText(mine) {
-  return mine && mine.rank > 20 ? `내 순위 ${mine.rank}위 · ${mine.best}점` : null;
+/** "내 순위" under the board, only when my rank is outside the rows shown (`shown`, default the TOP 20). */
+export function myRankText(mine, shown = 20) {
+  return mine && mine.rank > shown ? `내 순위 ${mine.rank}위 · ${mine.best}점` : null;
 }
 
 // a pixel speaker, with sound waves or with a cross
@@ -333,7 +333,7 @@ export function createOverlay(root, handlers) {
     buttons,
   );
 
-  // ranking board (TOP 20), opened from the title or after registering
+  // ranking board (the whole list, scrollable), opened from the title or after registering
   const board = el("section", "screen panel ranking");
   const boardMsg = el("p", "board-msg");
   const boardList = el("ol", "board");
@@ -501,7 +501,7 @@ export function createOverlay(root, handlers) {
         }),
       );
       boardList.hidden = false;
-      const line = myRankText(mine);
+      const line = myRankText(mine, top.rows.length);
       boardMine.textContent = line ?? "";
       boardMine.hidden = line === null;
     },
