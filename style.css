@@ -246,6 +246,14 @@ body {
   font-size: calc(var(--s) * 4.5px);
   line-height: 1.25;
 }
+/* pixel scrollbar: square, dark track, gold thumb, like the panel edge */
+#overlay .board::-webkit-scrollbar { width: calc(var(--s) * 3px); }
+#overlay .board::-webkit-scrollbar-track { background: #06120e; border-left: calc(var(--s) * 0.5px) solid var(--edge); }
+#overlay .board::-webkit-scrollbar-thumb { background: var(--edge); border: calc(var(--s) * 0.5px) solid #06120e; border-radius: 0; }
+#overlay .board::-webkit-scrollbar-thumb:hover { background: #ffd85a; }
+@supports not selector(::-webkit-scrollbar) {
+  #overlay .board { scrollbar-color: var(--edge) #06120e; }
+}
 #overlay .board li {
   display: grid;
   grid-template-columns: calc(var(--s) * 9px) 1fr calc(var(--s) * 30px) calc(var(--s) * 22px);
