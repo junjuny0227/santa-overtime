@@ -32,7 +32,7 @@ test("both functions are security definer with an empty search_path", () => {
     assert.match(body, /security definer/, name);
     assert.match(body, /set search_path = ''/, name);
   }
-  assert.match(fn("nick_submit"), /^create or replace function public\.nick_submit\(p_nickname text, p_token text, p_score int\)/);
+  assert.match(fn("nick_submit"), /^create or replace function public\.nick_submit\(p_nickname text, p_token text, p_score int, p_max_streak int default null, p_delivered int default null\)/);
   assert.match(fn("nick_top"), /^create or replace function public\.nick_top\(p_limit int default 20\)/);
 });
 
@@ -60,6 +60,16 @@ test("nick_submit renames the row a token already owns instead of adding a secon
   assert.equal((body.match(/insert into public\.nick_scores/g) || []).length, 1);
 });
 
+test("nick_submit stores the combo and gift count with the best score, and the old three-argument overload is dropped", () => {
+  const body = fn("nick_submit");
+  assert.ok(sql.includes("drop function if exists public.nick_submit(text, text, int);"));
+  assert.match(body, /insert into public\.nick_scores \(nickname, token_hash, score, achieved_at, last_submit, max_streak, delivered\)/);
+  assert.match(body, /max_streak = case when p_score > s\.score then p_max_streak else s\.max_streak end,/);
+  assert.match(body, /delivered = case when p_score > s\.score then p_delivered else s\.delivered end,/);
+  assert.match(body, /or p_max_streak < 0/);
+  assert.match(body, /or p_delivered < 0/);
+});
+
 test("nick_top(p_limit) defaults to the TOP 20 and caps at 1000, best first, earlier first on ties", () => {
   const body = fn("nick_top");
   assert.match(body, /^create or replace function public\.nick_top\(p_limit int default 20\)/);
@@ -71,8 +81,8 @@ test("nick_top(p_limit) defaults to the TOP 20 and caps at 1000, best first, ear
 
 test("anon gets execute on exactly the three nick RPCs", () => {
   const granted = [...sql.matchAll(/grant execute on function public\.(\w+\([^)]*\)) to (\w+);/g)].map((m) => `${m[1]} ${m[2]}`).sort();
-  assert.deepEqual(granted, ["nick_me(text) anon", "nick_submit(text, text, int) anon", "nick_top(int) anon"]);
-  assert.ok(sql.includes("revoke execute on function public.nick_submit(text, text, int) from public, authenticated;"));
+  assert.deepEqual(granted, ["nick_me(text) anon", "nick_submit(text, text, int, int, int) anon", "nick_top(int) anon"]);
+  assert.ok(sql.includes("revoke execute on function public.nick_submit(text, text, int, int, int) from public, authenticated;"));
   assert.ok(sql.includes("revoke execute on function public.nick_top(int) from public, authenticated;"));
   assert.ok(sql.includes("revoke execute on function public.nick_me(text) from public, authenticated;"));
 });
@@ -95,9 +105,9 @@ test("anon loses execute on the seven school RPCs", () => {
   }
 });
 
-test("nothing school-related is dropped: the only drop is the old nick_top() overload", () => {
+test("nothing school-related is dropped: the only drops are the old nick_top() and nick_submit(text, text, int) overloads", () => {
   const drops = sql.match(/\bdrop\b[^;]*/gi) || [];
-  assert.deepEqual(drops, ["drop function if exists public.nick_top()"]);
+  assert.deepEqual(drops, ["drop function if exists public.nick_submit(text, text, int)", "drop function if exists public.nick_top()"]);
   assert.doesNotMatch(sql, /\btruncate\b/i);
   assert.doesNotMatch(sql, /\bdelete\s+from\b/i);
 });

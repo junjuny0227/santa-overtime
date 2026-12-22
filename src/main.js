@@ -483,7 +483,7 @@ function startGameApp() {
     const run = resultRun;
     entryLocked = true;
     ui.setRankEntry({ status: "submitting" }, true);
-    const r = await rankingApi.submit(nickname, identity.token(), lastSummary.score);
+    const r = await rankingApi.submit(nickname, identity.token(), lastSummary.score, { maxStreak: lastSummary.maxStreak, delivered: lastSummary.delivered });
     if (r.status === "ok") {
       identity.setNickname(nickname);
       myRank = { rank: r.rank, best: r.best };

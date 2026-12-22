@@ -28,8 +28,8 @@ export function createRankingApi({ url, anonKey, fetch, timeoutMs = 6000 }) {
 
   return {
     /** `{ status: "ok", best, rank }`, or `{ status }` with taken / invalid / too_fast / error. */
-    async submit(nickname, token, score) {
-      const r = await rpc("nick_submit", { p_nickname: nickname, p_token: token, p_score: score });
+    async submit(nickname, token, score, { maxStreak, delivered } = {}) {
+      const r = await rpc("nick_submit", { p_nickname: nickname, p_token: token, p_score: score, p_max_streak: maxStreak, p_delivered: delivered });
       if (r?.status === "ok") return Number.isFinite(r.best) && Number.isFinite(r.rank) ? { status: "ok", best: r.best, rank: r.rank } : ERROR;
       return answer(r, ["taken", "invalid", "too_fast"]);
     },

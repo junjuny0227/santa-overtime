@@ -58,6 +58,13 @@ test("submit posts nickname, token and score to nick_submit with the anon key", 
   assert.deepEqual(JSON.parse(init.body), { p_nickname: "산타", p_token: "ab".repeat(16), p_score: 1200 });
 });
 
+test("submit sends the combo and gift count when given, and leaves them out otherwise", async () => {
+  const f = fakeFetch(() => json({ status: "ok", best: 1200, rank: 3 }));
+  const api = createRankingApi({ url: URL, anonKey: KEY, fetch: f });
+  await api.submit("산타", "ab".repeat(16), 1200, { maxStreak: 149, delivered: 149 });
+  assert.deepEqual(JSON.parse(f.calls[0].init.body), { p_nickname: "산타", p_token: "ab".repeat(16), p_score: 1200, p_max_streak: 149, p_delivered: 149 });
+});
+
 test("submit passes taken, invalid and too_fast through", async () => {
   for (const status of ["taken", "invalid", "too_fast"]) {
     const api = createRankingApi({ url: URL, anonKey: KEY, fetch: fakeFetch(() => json({ status })) });

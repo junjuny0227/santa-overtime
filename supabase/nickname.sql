@@ -15,6 +15,10 @@ create table if not exists public.nick_scores (
   last_submit timestamptz
 );
 
+-- the best run's combo and gift count, as the browser reported them (null for rows from before these columns)
+alter table public.nick_scores add column if not exists max_streak int;
+alter table public.nick_scores add column if not exists delivered int;
+
 create unique index if not exists nick_scores_nickname_lower_idx on public.nick_scores (lower(nickname));
 create index if not exists nick_scores_board_idx on public.nick_scores (score desc, achieved_at asc);
 create index if not exists nick_scores_token_idx on public.nick_scores (token_hash);
@@ -22,7 +26,10 @@ create index if not exists nick_scores_token_idx on public.nick_scores (token_ha
 alter table public.nick_scores enable row level security;
 revoke all on table public.nick_scores from anon, authenticated;
 
-create or replace function public.nick_submit(p_nickname text, p_token text, p_score int)
+-- The old three-argument nick_submit is dropped first: the new one has defaults, so the two would be ambiguous. Old
+-- browser code that sends only the three arguments still reaches the new function, with the combo and gifts left null.
+drop function if exists public.nick_submit(text, text, int);
+create or replace function public.nick_submit(p_nickname text, p_token text, p_score int, p_max_streak int default null, p_delivered int default null)
 returns json
 language plpgsql
 security definer
@@ -56,6 +63,8 @@ begin
      or pg_catalog.char_length(p_token) not between 16 and 64
      or p_score is null
      or p_score not between 0 and score_cap
+     or p_max_streak < 0
+     or p_delivered < 0
   then
     return pg_catalog.json_build_object('status', 'invalid');
   end if;
@@ -84,6 +93,8 @@ begin
          set nickname = v_nick,
              score = greatest(s.score, p_score),
              achieved_at = case when p_score > s.score then pg_catalog.now() else s.achieved_at end,
+             max_streak = case when p_score > s.score then p_max_streak else s.max_streak end,
+             delivered = case when p_score > s.score then p_delivered else s.delivered end,
              last_submit = pg_catalog.now()
        where s.nickname = v_own.nickname
       returning s.score, s.achieved_at into v_best, v_at;
@@ -92,8 +103,8 @@ begin
     end;
   else
     begin
-      insert into public.nick_scores (nickname, token_hash, score, achieved_at, last_submit)
-      values (v_nick, v_hash, p_score, pg_catalog.now(), pg_catalog.now())
+      insert into public.nick_scores (nickname, token_hash, score, achieved_at, last_submit, max_streak, delivered)
+      values (v_nick, v_hash, p_score, pg_catalog.now(), pg_catalog.now(), p_max_streak, p_delivered)
       returning score, achieved_at into v_best, v_at;
     exception when unique_violation then
       -- someone registered the same name (any case) a moment earlier
@@ -158,10 +169,10 @@ begin
 end;
 $$;
 
-revoke execute on function public.nick_submit(text, text, int) from public, authenticated;
+revoke execute on function public.nick_submit(text, text, int, int, int) from public, authenticated;
 revoke execute on function public.nick_top(int) from public, authenticated;
 revoke execute on function public.nick_me(text) from public, authenticated;
-grant execute on function public.nick_submit(text, text, int) to anon;
+grant execute on function public.nick_submit(text, text, int, int, int) to anon;
 grant execute on function public.nick_top(int) to anon;
 grant execute on function public.nick_me(text) to anon;
 
